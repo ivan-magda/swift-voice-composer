@@ -61,7 +61,7 @@
   }
 
   extension ComposerSurface {
-    func arrange(duration: TimeInterval) {
+    func arrange(duration: TimeInterval, timelineStart: NSRect? = nil) {
       let width = max(1, min(680, bounds.width - 24))
       let row = NSRect(
         x: floor((bounds.width - width) / 2),
@@ -73,7 +73,7 @@
       let lastTop = bubble.layer?.presentation()?.frame.minY ?? bubble.frame.minY
       let top: CGFloat
       if state.showsRecorder {
-        top = layoutVoice(row, duration: duration)
+        top = layoutVoice(row, duration: duration, start: timelineStart)
       } else {
         top = layoutEditor(row, duration: duration)
       }
@@ -89,7 +89,11 @@
   // MARK: - Main controls
 
   extension ComposerSurface {
-    private func layoutVoice(_ row: NSRect, duration: TimeInterval) -> CGFloat {
+    private func layoutVoice(
+      _ row: NSRect,
+      duration: TimeInterval,
+      start timelineStart: NSRect?
+    ) -> CGFloat {
       owner?.leadingView?.isHidden = true
       owner?.trailingView?.isHidden = true
 
@@ -119,7 +123,7 @@
       let end = state.showsPlayer ? send.minX - 6 : capture.minX - 6
       let width = state.showsPicker ? row.width : max(1, end - start)
       let playerFrame = NSRect(x: start, y: trackRow.minY, width: width, height: 36)
-      layoutPlayer(playerFrame, duration: duration)
+      layoutPlayer(playerFrame, duration: duration, start: timelineStart)
       owner?.resize(to: state.showsPicker ? 96 : 54)
 
       let trash = NSRect(x: row.minX, y: trackRow.minY, width: 36, height: 36)
@@ -137,8 +141,8 @@
       return placeBubble(in: line, duration: duration)
     }
 
-    private func layoutPlayer(_ frame: NSRect, duration: TimeInterval) {
-      playback.place(frame, duration: duration)
+    private func layoutPlayer(_ frame: NSRect, duration: TimeInterval, start: NSRect?) {
+      playback.place(frame, duration: duration, from: start)
       let playing = state.showsPlayer
       let width = min(78, frame.width)
       let button = NSRect(x: (frame.width - width) / 2, y: 4, width: width, height: 28)
@@ -244,13 +248,17 @@
   // MARK: - Interrupted transitions
 
   extension NSView {
-    fileprivate func place(_ target: NSRect, duration: TimeInterval) {
+    fileprivate func place(_ target: NSRect, duration: TimeInterval, from start: NSRect? = nil) {
+      if let start {
+        frame = start
+      }
       guard frame != target else {
         return
       }
 
       let positioned = !frame.isEmpty
-      let current = layer?.presentation() ?? layer
+      // The presentation still holds the last committed frame, not an explicit start.
+      let current = start == nil ? layer?.presentation() ?? layer : layer
       let origin = current?.position
       let extent = current?.bounds.size
       frame = target

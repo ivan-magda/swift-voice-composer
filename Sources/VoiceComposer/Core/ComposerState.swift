@@ -51,6 +51,11 @@ struct VoiceDraft {
   var awaitingPresentation = false
   var recognition = RecognitionState.disabled
 
+  /// Readings of one packet arrive together. The light should answer the loudest of them.
+  var loudness: Float {
+    levels.suffix(3).max() ?? 0
+  }
+
   var transcript: String {
     [prefix, fragment].filter { !$0.isEmpty }.joined(separator: " ")
   }

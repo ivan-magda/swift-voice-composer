@@ -64,6 +64,31 @@
     }
 
     @Test
+    func theTimelineGrowsOutOfTheFieldBesideAnAccessory() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      fixture.bar.leadingView = NSButton(title: "Date", target: nil, action: nil)
+      fixture.content.layoutSubtreeIfNeeded()
+      let field = surface.bubble.frame
+      // Commits the layers, so an earlier frame is on record when the take starts.
+      CATransaction.flush()
+
+      // when
+      surface.buttons.capture.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      let motion = surface.playback.layer?.animation(forKey: "composerMove") as? CAAnimationGroup
+      let steps = try #require(motion?.animations as? [CABasicAnimation])
+      let start = try #require(steps.first { $0.keyPath == "position" }?.fromValue as? NSPoint)
+      let size = try #require(steps.first { $0.keyPath == "bounds.size" }?.fromValue as? NSSize)
+      #expect(field.minX > surface.playback.frame.minX)
+      #expect(start.x == field.minX)
+      #expect(size.width == field.width)
+    }
+
+    @Test
     func earlyPauseAndReturnNeverLeaveTheEditorTransparent() throws {
       // given
       let fixture = try ComposerWindow()

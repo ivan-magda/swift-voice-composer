@@ -18,6 +18,7 @@
       didSet {
         if theme != oldValue {
           motion.refreshAppearance()
+          hideInsertionPoint(insertionPointColor == .clear)
         }
       }
     }
@@ -168,7 +169,7 @@
     }
 
     func hideInsertionPoint(_ hide: Bool) {
-      insertionPointColor = hide ? .clear : .textColor
+      insertionPointColor = hide ? .clear : theme.tint == nil ? .textColor : theme.mainColor
     }
 
     func replaceValue(_ text: String) {

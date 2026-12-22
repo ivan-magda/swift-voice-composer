@@ -97,7 +97,8 @@ struct AudioCaptureTests {
 
     let syllable = try packet()
     let channel = try #require(syllable.floatChannelData?.pointee)
-    channel.advanced(by: 1600).update(repeating: 0, count: 3200)
+    channel.update(repeating: 0, count: 1600)
+    channel.advanced(by: 3200).update(repeating: 0, count: 1600)
     input.receive(syllable, sampleRate: 48_000)
     let first = try await input.firstChunk()
     input.finish()
@@ -109,12 +110,15 @@ struct AudioCaptureTests {
       if case .progress(let time, let level) = event {
         duration = time
         levels.append(level)
+        // A busy main actor receives the rest of the packet later.
+        usleep(20_000)
       }
     }
 
     // then
-    #expect(levels.count >= 3)
-    #expect(try #require(levels.first) > 0.7)
+    try #require(levels.count >= 3)
+    #expect(levels[0] < 0.1)
+    #expect(levels[1] > 0.7)
     #expect(try #require(levels.last) < 0.1)
     #expect(duration == 0.1)
   }

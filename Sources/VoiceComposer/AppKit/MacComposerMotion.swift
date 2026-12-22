@@ -38,9 +38,7 @@
       if previous.showsRecorder != state.showsRecorder {
         duration = reduced ? 0 : 0.55
       }
-      if !reduced && previous.stage == .preparing && previous.voice == nil
-        && state.stage == .recording
-      {
+      if !reduced && previous.isOpening && state.stage == .recording {
         nextDrop = .card
       }
     }
@@ -87,13 +85,14 @@
 
     func layout(_ view: ComposerSurface) {
       let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      var field: NSRect?
       if nextDrop == .card && !view.bubble.frame.isEmpty {
         // The idle field itself becomes the timeline. The card is a new object above it.
-        view.playback.frame = view.bubble.frame
+        field = view.bubble.frame
         view.bubble.frame = .zero
         view.scroll.frame = .zero
       }
-      view.arrange(duration: reduced ? 0 : duration)
+      view.arrange(duration: reduced ? 0 : duration, timelineStart: field)
       duration = 0
       submission.align()
       view.track.reanchor(in: view)

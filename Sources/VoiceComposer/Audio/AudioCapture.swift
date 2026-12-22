@@ -34,10 +34,11 @@ struct AudioCapture: Sendable {
     first: [Float],
     onEvent: @MainActor @Sendable (AudioEvent) -> Void
   ) async -> CaptureResult {
-    // A busy main actor can miss a meter update, but must never delay a disk write.
+    // A busy main actor can miss old meter updates, but must never delay a disk write.
+    // One packet yields several readings at once, so a single slot would lose most of them.
     let (levels, meter) = AsyncStream.makeStream(
       of: AudioEvent.self,
-      bufferingPolicy: .bufferingNewest(1)
+      bufferingPolicy: .bufferingNewest(16)
     )
     async let delivery: Void = deliver(levels, to: onEvent)
     let result = await write(first, meter: meter)
@@ -135,7 +136,8 @@ extension AudioCapture {
     onSamples(samples)
 
     // A live packet lasts about 100 ms, longer than a syllable's attack.
-    let windows = max(1, Int(Double(samples.count) * 30 / AudioSegment.sampleRate))
+    // Resampling makes the first one a few frames shorter.
+    let windows = max(1, Int((Double(samples.count) * 30 / AudioSegment.sampleRate).rounded()))
     let start = previousFrames + frames - samples.count
     for window in 0..<windows {
       let lower = window * samples.count / windows

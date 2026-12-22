@@ -66,7 +66,7 @@ struct GlowEnvelope {
       }
     }
 
-    voice = recording ? Double(state.voice?.levels.last ?? 0) : 0
+    voice = recording ? Double(state.voice?.loudness ?? 0) : 0
     if state.phase == .enhancing {
       if processingSince == nil {
         processingSince = time

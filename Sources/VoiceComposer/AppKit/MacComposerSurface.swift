@@ -101,7 +101,7 @@
       waves.update(
         around: buttons.capture,
         in: self,
-        level: next.voice?.levels.last ?? 0,
+        level: next.voice?.loudness ?? 0,
         active: next.stage == .recording
       )
       field.processingSince = glow.sheenEpoch
