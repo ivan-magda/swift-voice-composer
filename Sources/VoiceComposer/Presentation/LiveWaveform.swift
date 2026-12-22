@@ -109,11 +109,16 @@ extension LiveWaveform {
   }
 
   private func advance(animated: Bool) {
-    let now = CACurrentMediaTime()
     let target = CGPoint(x: size.width - head, y: 0)
+    guard strip.position != target else {
+      // New words also lay out the track. Only new audio sets the pace.
+      return
+    }
+
+    let now = CACurrentMediaTime()
     let current = strip.presentation()?.position.x ?? strip.position.x
     let interval = min(0.2, max(1 / 60, now - lastUpdate))
-    let continues = animated && lastUpdate > 0 && strip.position.x != target.x
+    let continues = animated && lastUpdate > 0
     lastUpdate = now
 
     for shape in [strip, rest] {
@@ -157,7 +162,7 @@ struct LevelHistory {
     duration = time
     let slice = Int(((time / step) - 0.000_001).rounded(.down))
     while peaks.count <= slice {
-      peaks.append(0)
+      peaks.append(CGFloat(level))
     }
     peaks[slice] = max(peaks[slice], CGFloat(level))
   }

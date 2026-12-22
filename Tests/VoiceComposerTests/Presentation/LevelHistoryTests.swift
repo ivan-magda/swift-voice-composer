@@ -4,8 +4,8 @@ import Testing
 @testable import VoiceComposer
 
 struct LevelHistoryTests {
-  /// Counting readings instead of time would make the strip race on small hardware buffers.
-  @Test(arguments: [10, 30, 125])
+  /// Sparse readings must not leave silent gaps. Frequent ones must not make the strip race.
+  @Test(arguments: [4, 10, 30, 125])
   func scrollSpeedIsIndependentOfTheMeterRate(_ rate: Int) {
     // given
     var history = LevelHistory(step: 0.1)

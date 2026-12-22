@@ -81,9 +81,9 @@ struct AudioCaptureTests {
     #expect(result.segment?.frames == 3000)
   }
 
-  /// Hardware buffers are shorter than one meter reading.
+  /// One level per live packet would turn quick syllables into a flat line.
   @Test
-  func aShortPeakBetweenMeterReadingsStaysVisible() async throws {
+  func aPacketReportsTheLoudnessOfItsParts() async throws {
     // given
     let input = MicrophoneInput()
     let capture = AudioCapture(
@@ -95,26 +95,28 @@ struct AudioCaptureTests {
       onSamples: { _ in }
     )
 
-    let quiet = try packet(frames: 480, amplitude: 0)
-    input.receive(quiet, sampleRate: 48_000)
+    let syllable = try packet()
+    let channel = try #require(syllable.floatChannelData?.pointee)
+    channel.advanced(by: 1600).update(repeating: 0, count: 3200)
+    input.receive(syllable, sampleRate: 48_000)
     let first = try await input.firstChunk()
-    input.receive(try packet(frames: 480, amplitude: 1), sampleRate: 48_000)
-    for _ in 0..<8 {
-      input.receive(quiet, sampleRate: 48_000)
-    }
     input.finish()
 
     // when
     var levels: [Float] = []
+    var duration: TimeInterval = 0
     _ = await capture.record(first: first) { event in
-      if case .progress(_, let level) = event {
+      if case .progress(let time, let level) = event {
+        duration = time
         levels.append(level)
       }
     }
 
     // then
-    #expect(levels.count < 6)
-    #expect(try #require(levels.max()) > 0.9)
+    #expect(levels.count >= 3)
+    #expect(try #require(levels.first) > 0.7)
+    #expect(try #require(levels.last) < 0.1)
+    #expect(duration == 0.1)
   }
 
   @Test(arguments: [true, false])
@@ -196,16 +198,13 @@ struct AudioCaptureTests {
 // MARK: - Captured audio
 
 extension AudioCaptureTests {
-  private func packet(
-    frames: AVAudioFrameCount = 4800,
-    amplitude: Float = 0.3
-  ) throws -> AVAudioPCMBuffer {
+  private func packet() throws -> AVAudioPCMBuffer {
     let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
-    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
-    buffer.frameLength = frames
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800))
+    buffer.frameLength = 4800
 
     let channel = try #require(buffer.floatChannelData?.pointee)
-    channel.update(repeating: amplitude, count: Int(frames))
+    channel.update(repeating: 0.3, count: 4800)
     return buffer
   }
 }
