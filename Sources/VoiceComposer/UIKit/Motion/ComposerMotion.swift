@@ -31,8 +31,9 @@
 
         let options: UIView.AnimationOptions = [.transitionCrossDissolve, .allowUserInteraction]
         UIView.transition(with: self, duration: 0.12, options: options) {
-          self.setNeedsLayout()
-          self.layoutIfNeeded()
+          UIView.performWithoutAnimation {
+            self.settle()
+          }
         }
         return
       }
@@ -49,6 +50,17 @@
       }
       movement = animator
       animator.startAnimation()
+    }
+
+    private func settle() {
+      setNeedsLayout()
+      layoutIfNeeded()
+
+      // A button that was sized inside a transition keeps the title it had room for before.
+      for case let button as PanelButton in subviews {
+        button.setNeedsLayout()
+        button.layoutIfNeeded()
+      }
     }
   }
 #endif

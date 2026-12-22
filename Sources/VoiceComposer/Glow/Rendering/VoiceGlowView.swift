@@ -182,7 +182,8 @@ extension VoiceGlowView {
     #if os(macOS)
       guard let layer else { return }
     #endif
-    let size = layer.presentation()?.bounds.size ?? bounds.size
+    // A single still frame has no motion to follow, so it takes the final size.
+    let size = reduced ? bounds.size : layer.presentation()?.bounds.size ?? bounds.size
     guard min(size.width, size.height) > GlowEnvelope.margin * 2 else {
       return
     }
