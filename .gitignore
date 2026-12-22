@@ -60,3 +60,11 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# SwiftPM and Xcode local state
+.swiftpm/
+DerivedData/
+
+# macOS and agents
+.DS_Store
+.claude/settings.local.json

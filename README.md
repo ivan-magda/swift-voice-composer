@@ -28,3 +28,10 @@ MessagesList()
 Это пример проектируемого API. Обработчик приложения может использовать обычный `async throws`. При ошибке приёма черновик останется доступен для повторной попытки.
 
 [План поддержки платформ](docs/VoiceComposer-PRD.md#план-поддержки-платформ) · [Настройка в Swift](docs/VoiceComposer-PRD.md#настройка-способа-отправки) · [Архитектура](docs/VoiceComposer-PRD.md#общее-ядро-и-нативные-панели) · [Исследования, видео и проверки](docs/README.md)
+
+## Разработка
+
+Нужны Xcode 26 или новее и SwiftLint (`brew install swiftlint`). Пакет пока пустой.
+
+- `make format` исправляет форматирование, `make check` запускает линтер и тесты.
+- `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'` выбирает другой симулятор.

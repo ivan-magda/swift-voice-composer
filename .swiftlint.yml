@@ -1,0 +1,16 @@
+included:
+  - Sources
+  - Tests
+  - Package.swift
+
+disabled_rules:
+  # swift-format decides these.
+  - opening_brace
+  - trailing_comma
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - unhandled_throwing_task
