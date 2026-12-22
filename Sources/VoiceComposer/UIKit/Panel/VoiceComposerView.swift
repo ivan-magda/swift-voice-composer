@@ -94,6 +94,7 @@
     }
 
     func relinquishPanel() {
+      commitInput()
       surface.presented = false
       surface.drop.stop()
       surface.submission.cancel()
@@ -209,6 +210,15 @@
   // MARK: - Document overlay
 
   extension VoiceComposerView {
+    /// Characters still being composed are already on screen, so a leaving panel keeps them.
+    /// Beside a recording they would count as the edit that retires it.
+    private func commitInput() {
+      let state = session.state
+      if state.editor.isComposing && state.voice == nil && state.externalText == nil {
+        surface.field.unmarkText()
+      }
+    }
+
     private func replace(_ previous: UIView?, with view: UIView?) {
       guard view !== previous else {
         return

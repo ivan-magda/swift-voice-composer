@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 
 @testable import VoiceComposer
@@ -32,4 +33,77 @@ struct ComposerContainerTests {
     #expect(cardHit === card)
     #expect(documentHit == nil)
   }
+
+  @Test
+  func leavingTheScreenKeepsCharactersStillBeingComposed() async {
+    // given
+    var draft = "hello "
+    let binding = Binding(
+      get: { draft },
+      set: { draft = $0 }
+    )
+    let coordinator = ComposerCoordinator { _ in }
+    let session = VoiceComposerSession(media: MediaScript())
+    let window = makeWindow()
+    let container = ComposerContainer(frame: window.frame)
+    let view = VoiceComposerView(overlayContainer: container, session: session)
+    view.delegate = coordinator
+    container.install(view, inset: .constant(0))
+    attach(container, to: window)
+    coordinator.update(view, text: binding, onError: nil) { _ in }
+    await coordinator.pendingTextUpdate?.value
+    compose("nihon", in: container)
+    #expect(session.state.editor.isComposing)
+
+    // when
+    container.detach()
+
+    // then
+    #expect(session.state.editor.text == "hello nihon")
+    #expect(draft == "hello nihon")
+    withExtendedLifetime(window) {}
+  }
+}
+
+// MARK: - Input method
+
+extension ComposerContainerTests {
+  #if os(macOS)
+    private func makeWindow() -> NSWindow {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 390, height: 600),
+        styleMask: .borderless,
+        backing: .buffered,
+        defer: false
+      )
+      window.isReleasedWhenClosed = false
+      return window
+    }
+
+    private func attach(_ container: ComposerContainer, to window: NSWindow) {
+      window.contentView = container
+    }
+
+    private func compose(_ text: String, in container: ComposerContainer) {
+      let field = container.subviews.compactMap { $0 as? ComposerSurface }.first?.field
+      field?.setMarkedText(
+        text,
+        selectedRange: NSRange(location: text.utf16.count, length: 0),
+        replacementRange: NSRange(location: NSNotFound, length: 0)
+      )
+    }
+  #else
+    private func makeWindow() -> UIWindow {
+      UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+    }
+
+    private func attach(_ container: ComposerContainer, to window: UIWindow) {
+      window.addSubview(container)
+    }
+
+    private func compose(_ text: String, in container: ComposerContainer) {
+      let field = container.subviews.compactMap { $0 as? ComposerSurface }.first?.field
+      field?.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0))
+    }
+  #endif
 }

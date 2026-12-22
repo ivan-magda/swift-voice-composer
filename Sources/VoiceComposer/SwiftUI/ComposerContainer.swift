@@ -29,8 +29,9 @@ final class ComposerContainer: ComposerContainerView {
 
   func detach() {
     inset = nil
-    composer?.delegate = nil
+    // Leaving the window commits unfinished input, which the binding must still receive.
     composer?.removeFromSuperview()
+    composer?.delegate = nil
     composer = nil
   }
 
