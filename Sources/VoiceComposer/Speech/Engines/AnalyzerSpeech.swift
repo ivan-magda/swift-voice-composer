@@ -57,11 +57,27 @@ extension AnalyzerSpeech {
     return (language, module)
   }
 
-  private static func pipeline<Module: SpeechModule>(
+  /// The system lets an app reserve only a few locales, and reservations survive relaunch.
+  /// Without a free one, a new language fails even when its model is installed.
+  private static func makeRoom(for module: some LocaleDependentSpeechModule) async {
+    let reserved = await AssetInventory.reservedLocales
+    let needed = module.selectedLocales
+    guard reserved.count >= AssetInventory.maximumReservedLocales,
+      !needed.allSatisfy(reserved.contains),
+      let spare = reserved.first(where: { !needed.contains($0) })
+    else {
+      return
+    }
+
+    await AssetInventory.release(reservedLocale: spare)
+  }
+
+  private static func pipeline<Module: LocaleDependentSpeechModule>(
     for module: Module,
     text: @escaping @Sendable (Module.Result) -> AttributedString
   ) -> SpeechPipeline {
     SpeechPipeline { samples, progress in
+      await makeRoom(for: module)
       if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
         try Task.checkCancellation()
         try await request.downloadAndInstall()
