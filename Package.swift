@@ -9,7 +9,7 @@ let swiftSettings: [SwiftSetting] = [
 
 let package = Package(
   name: "swift-voice-composer",
-  platforms: [.iOS(.v16)],
+  platforms: [.iOS(.v16), .macOS(.v13), .macCatalyst(.v16)],
   products: [
     .library(name: "VoiceComposer", targets: ["VoiceComposer"])
   ],

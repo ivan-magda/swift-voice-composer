@@ -1,6 +1,6 @@
 # Agent instructions
 
-VoiceComposer is an open-source Swift package for iOS 16+: a ready-made input panel where the user speaks first, then chooses text or voice.
+VoiceComposer is an open-source Swift package for iOS and iPadOS 16+ and macOS 13+: a ready-made input panel where the user speaks first, then chooses text or voice.
 
 ## Read before changing
 
@@ -11,7 +11,7 @@ VoiceComposer is an open-source Swift package for iOS 16+: a ready-made input pa
 ## Commands
 
 - `make format`, inspect the diff, then `make check` (strict lint, simulator tests) before calling a Swift change done.
-- Use `make test`, not `swift build` or `swift test`: the package is iOS-only and those target macOS. Override the simulator with `DESTINATION`.
+- Use `make test` for simulator tests and `make test DESTINATION='platform=macOS'` for native Mac tests. Keep both paths on Xcode. Override the simulator with `DESTINATION`.
 
 ## Code style
 

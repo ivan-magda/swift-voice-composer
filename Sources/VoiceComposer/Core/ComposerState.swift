@@ -1,0 +1,206 @@
+import Foundation
+
+/// Observable lifecycle of a document's composer.
+public enum VoiceComposerPhase: Equatable, Sendable {
+  case idle
+  case preparing
+  case recording
+  case finishing
+  case reviewing
+  case editing
+  case enhancing
+  case submitting
+}
+
+enum RecognitionState: Equatable {
+  case disabled
+  case preparing
+  case listening
+  case finalizing
+  case ready
+  case incomplete
+
+  var isPending: Bool {
+    self == .listening || self == .preparing || self == .finalizing
+  }
+}
+
+enum PlaybackState: Equatable {
+  case stopped
+  case starting(UUID)
+  case playing(UUID)
+}
+
+enum ComposerNotice: Equatable {
+  case failure(VoiceComposerError)
+  case rejected
+}
+
+struct VoiceDraft {
+  var attempt = UUID()
+  var duration: TimeInterval = 0
+  var levels: [Float] = []
+  var isReadable = false
+  var isComplete = true
+  var audioSettled = false
+  var atLimit = false
+
+  var prefix = ""
+  var fragment = ""
+  var missingWords = false
+  var recognition = RecognitionState.disabled
+
+  var transcript: String {
+    [prefix, fragment].filter { !$0.isEmpty }.joined(separator: " ")
+  }
+}
+
+struct Suggestion {
+  let id: UUID
+  let text: String
+}
+
+struct EditorState {
+  var text = ""
+  var selection = NSRange(location: 0, length: 0)
+  var isComposing = false
+  var request: UUID?
+  var reveal: Suggestion?
+
+  var visibleText: String {
+    reveal?.text ?? text
+  }
+
+  mutating func finishReveal() {
+    guard let reveal else {
+      return
+    }
+
+    text = reveal.text
+    selection = NSRange(location: text.utf16.count, length: 0)
+    self.reveal = nil
+  }
+}
+
+struct ComposerState {
+  var configuration = VoiceComposerConfiguration()
+  var draftMode: SubmissionMode?
+  var selection: MessageFormat?
+  var stage = VoiceComposerPhase.idle
+  var voice: VoiceDraft?
+  var pendingStart: UUID?
+  var editor = EditorState()
+  var playback = PlaybackState.stopped
+  var position: TimeInterval = 0
+  var submission: UUID?
+  var notice: ComposerNotice?
+  var externalText: String?
+  var syncedText = ""
+
+  var phase: VoiceComposerPhase {
+    if submission != nil {
+      return .submitting
+    }
+
+    if editor.request != nil || editor.reveal != nil {
+      return .enhancing
+    }
+
+    return stage
+  }
+
+  var hasDraft: Bool {
+    stage != .idle
+  }
+
+  var mode: SubmissionMode {
+    draftMode ?? configuration.submissionMode
+  }
+
+  var allowsText: Bool {
+    mode != .audioOnly && configuration.submissionMode != .audioOnly
+  }
+
+  var allowsAudio: Bool {
+    mode != .textOnly && configuration.submissionMode != .textOnly
+  }
+
+  var canStart: Bool {
+    phase == .idle && !editor.isComposing && (allowsText || allowsAudio)
+  }
+
+  var canPlay: Bool {
+    guard phase == .reviewing, voice?.isReadable == true else {
+      return false
+    }
+
+    if case .starting = playback {
+      return false
+    }
+
+    return true
+  }
+
+  var canResume: Bool {
+    guard phase == .reviewing, let voice else {
+      return false
+    }
+
+    return voice.audioSettled && !voice.recognition.isPending && !voice.atLimit
+      && voice.duration < configuration.maximumRecordingDuration && (allowsAudio || allowsText)
+  }
+
+  var canEdit: Bool {
+    guard allowsText, phase == .reviewing, let voice else {
+      return false
+    }
+
+    return !voice.recognition.isPending
+  }
+
+  var canEnhance: Bool {
+    if case .disabled = configuration.textEnhancement {
+      return false
+    }
+
+    guard allowsText, !editor.isComposing else {
+      return false
+    }
+
+    switch phase {
+    case .reviewing:
+      return voice?.recognition == .ready
+    case .editing:
+      return !editor.text.isBlank
+    default:
+      return false
+    }
+  }
+
+  var canReturn: Bool {
+    stage == .editing && voice != nil && submission == nil
+  }
+
+  func canSubmit(_ format: MessageFormat) -> Bool {
+    if phase == .editing {
+      return format == .text && allowsText && !editor.isComposing && !editor.text.isBlank
+    }
+
+    guard phase == .reviewing, let voice, selection == nil || selection == format else {
+      return false
+    }
+
+    switch format {
+    case .audio:
+      return allowsAudio && voice.isReadable && voice.isComplete
+    case .text:
+      return allowsText && voice.recognition == .ready && !voice.transcript.isBlank
+    }
+  }
+}
+
+extension String {
+  var isBlank: Bool {
+    allSatisfy(\.isWhitespace)
+  }
+}

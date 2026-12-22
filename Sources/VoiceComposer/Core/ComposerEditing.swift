@@ -1,0 +1,184 @@
+import Foundation
+
+// MARK: - Text and selection
+
+extension ComposerState {
+  mutating func openEditor(_ offset: Int) -> [ComposerEffect] {
+    guard canEdit, let voice else {
+      return []
+    }
+
+    let text = voice.transcript
+    let cursor = max(0, min(offset, text.utf16.count))
+    editor = EditorState(text: text, selection: NSRange(location: cursor, length: 0))
+    stage = .editing
+    notice = nil
+    return stopPlayback()
+  }
+
+  mutating func edit(
+    _ text: String,
+    selection: NSRange,
+    composing: Bool
+  ) -> [ComposerEffect] {
+    guard stage == .editing || stage == .idle, allowsText else {
+      return []
+    }
+
+    editor.selection = selection
+    editor.isComposing = composing
+    if !composing && stage == .idle && text.isEmpty {
+      applyDeferredText()
+      return []
+    }
+
+    guard composing || text != editor.text else {
+      return []
+    }
+
+    var effects: [ComposerEffect] = []
+    if editor.request != nil || editor.reveal != nil {
+      editor.request = nil
+      editor.reveal = nil
+      effects.append(.cancelEnhancement)
+    }
+
+    // Keep the committed string until the input method confirms its marked range.
+    guard !composing else {
+      return effects
+    }
+
+    if voice != nil {
+      voice = nil
+      self.selection = nil
+      effects.append(.discardAudio)
+    }
+
+    editor.text = text
+    notice = nil
+    stage = text.isEmpty ? .idle : .editing
+    draftMode = text.isEmpty ? nil : mode
+
+    if let externalText, text.isEmpty {
+      self.externalText = nil
+      setOrdinaryText(externalText)
+    } else if externalText == nil {
+      syncedText = text
+      effects.append(.notifyText(text))
+    }
+
+    return effects
+  }
+
+  mutating func applyDeferredText() {
+    guard let externalText, stage == .idle, !editor.isComposing, allowsText else {
+      return
+    }
+
+    self.externalText = nil
+    setOrdinaryText(externalText)
+  }
+
+  mutating func receiveExternalText(_ text: String) -> [ComposerEffect] {
+    guard allowsText else {
+      return []
+    }
+
+    guard text != (externalText ?? syncedText) else {
+      return []
+    }
+
+    if voice != nil || stage == .preparing || submission != nil || externalText != nil
+      || editor.isComposing
+    {
+      externalText = text
+      return []
+    }
+
+    setOrdinaryText(text)
+    return [.cancelEnhancement]
+  }
+
+  mutating func setOrdinaryText(_ text: String) {
+    syncedText = text
+    editor = EditorState(text: text, selection: NSRange(location: text.utf16.count, length: 0))
+    stage = text.isEmpty ? .idle : .editing
+    draftMode = text.isEmpty ? nil : configuration.submissionMode
+    notice = nil
+  }
+}
+
+// MARK: - Suggestions
+
+extension ComposerState {
+  mutating func enhance() -> [ComposerEffect] {
+    guard canEnhance else {
+      return []
+    }
+
+    let effects = openEditor(0)
+    let id = UUID()
+    editor.request = id
+    notice = nil
+    return effects + [.enhance(id, editor.text)]
+  }
+
+  mutating func applyEnhancement(_ id: UUID, _ result: String?) -> [ComposerEffect] {
+    guard editor.request == id else {
+      return []
+    }
+
+    editor.request = nil
+    guard let result, !result.isBlank else {
+      return report(.enhancementFailed)
+    }
+
+    editor.reveal = Suggestion(id: id, text: result)
+    return []
+  }
+}
+
+// MARK: - Playback
+
+extension ComposerState {
+  mutating func togglePlayback() -> [ComposerEffect] {
+    guard canPlay else {
+      return []
+    }
+
+    if playback != .stopped {
+      return stopPlayback()
+    }
+
+    let id = UUID()
+    playback = .starting(id)
+    if let voice, position >= voice.duration {
+      position = 0
+    }
+
+    return [.play(id, position)]
+  }
+
+  mutating func seek(_ time: TimeInterval) -> [ComposerEffect] {
+    guard canPlay, let voice, time.isFinite else {
+      return []
+    }
+
+    position = max(0, min(time, voice.duration))
+    guard playback != .stopped else {
+      return []
+    }
+
+    let effects = stopPlayback()
+    return position < voice.duration ? effects + togglePlayback() : effects
+  }
+
+  mutating func stopPlayback() -> [ComposerEffect] {
+    guard playback != .stopped else {
+      return []
+    }
+
+    playback = .stopped
+    return [.stopPlayback]
+  }
+}
