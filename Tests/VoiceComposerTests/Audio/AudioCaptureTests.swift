@@ -81,6 +81,42 @@ struct AudioCaptureTests {
     #expect(result.segment?.frames == 3000)
   }
 
+  /// Hardware buffers are shorter than one meter reading.
+  @Test
+  func aShortPeakBetweenMeterReadingsStaysVisible() async throws {
+    // given
+    let input = MicrophoneInput()
+    let capture = AudioCapture(
+      input: input,
+      sampleRate: 48_000,
+      previousFrames: 0,
+      remainingFrames: 48_000,
+      workspace: nil,
+      onSamples: { _ in }
+    )
+
+    let quiet = try packet(frames: 480, amplitude: 0)
+    input.receive(quiet, sampleRate: 48_000)
+    let first = try await input.firstChunk()
+    input.receive(try packet(frames: 480, amplitude: 1), sampleRate: 48_000)
+    for _ in 0..<8 {
+      input.receive(quiet, sampleRate: 48_000)
+    }
+    input.finish()
+
+    // when
+    var levels: [Float] = []
+    _ = await capture.record(first: first) { event in
+      if case .progress(_, let level) = event {
+        levels.append(level)
+      }
+    }
+
+    // then
+    #expect(levels.count < 6)
+    #expect(try #require(levels.max()) > 0.9)
+  }
+
   @Test(arguments: [true, false])
   func mixesAllChannelsBeforeTheTapBufferIsReused(interleaved: Bool) async throws {
     // given
@@ -160,13 +196,16 @@ struct AudioCaptureTests {
 // MARK: - Captured audio
 
 extension AudioCaptureTests {
-  private func packet() throws -> AVAudioPCMBuffer {
+  private func packet(
+    frames: AVAudioFrameCount = 4800,
+    amplitude: Float = 0.3
+  ) throws -> AVAudioPCMBuffer {
     let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
-    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800))
-    buffer.frameLength = 4800
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+    buffer.frameLength = frames
 
     let channel = try #require(buffer.floatChannelData?.pointee)
-    channel.update(repeating: 0.3, count: 4800)
+    channel.update(repeating: amplitude, count: Int(frames))
     return buffer
   }
 }

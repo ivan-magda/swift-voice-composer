@@ -70,7 +70,12 @@ extension AudioCapture {
         maximumFrames: remainingFrames
       )
 
-      var failure = await drain(first: first, into: writer, meter: meter)
+      var pace = MeterPace()
+      var failure = await drain(first: first, into: writer, pace: &pace, meter: meter)
+      if let level = pace.remainder(at: writer.frames) {
+        meter.yield(.progress(duration: time(at: writer.frames), level: level))
+      }
+
       if writer.reachedLimit {
         failure = .recordingLimitReached
       }
@@ -92,12 +97,13 @@ extension AudioCapture {
   private func drain(
     first: [Float],
     into writer: SegmentWriter,
+    pace: inout MeterPace,
     meter: AsyncStream<AudioEvent>.Continuation
   ) async -> VoiceComposerError? {
     do {
       try Task.checkCancellation()
       let samples = try writer.append(first)
-      publish(samples, frames: writer.frames, meter: meter)
+      publish(samples, frames: writer.frames, pace: &pace, meter: meter)
       guard !writer.reachedLimit else {
         return .recordingLimitReached
       }
@@ -106,7 +112,7 @@ extension AudioCapture {
       do {
         for try await chunk in input.chunks {
           let samples = try writer.append(chunk)
-          publish(samples, frames: writer.frames, meter: meter)
+          publish(samples, frames: writer.frames, pace: &pace, meter: meter)
           if writer.reachedLimit {
             return .recordingLimitReached
           }
@@ -116,7 +122,7 @@ extension AudioCapture {
       }
 
       let final = try writer.flush()
-      publish(final, frames: writer.frames, meter: meter)
+      publish(final, frames: writer.frames, pace: &pace, meter: meter)
       return failure
     } catch {
       return audioFileError(error, fallback: .recordingFailed)
@@ -126,6 +132,7 @@ extension AudioCapture {
   private func publish(
     _ samples: [Float],
     frames: Int,
+    pace: inout MeterPace,
     meter: AsyncStream<AudioEvent>.Continuation
   ) {
     guard !samples.isEmpty else {
@@ -135,9 +142,38 @@ extension AudioCapture {
     let power = samples.reduce(Float.zero) { $0 + $1 * $1 } / Float(samples.count)
     let decibels = 10 * log10(max(power, 0.000_001))
     let level = min(max((decibels + 60) / 60, 0), 1)
-    let duration = Double(previousFrames + frames) / AudioSegment.sampleRate
-
     onSamples(samples)
-    meter.yield(.progress(duration: duration, level: level))
+    guard let peak = pace.peak(adding: level, at: frames) else {
+      return
+    }
+
+    meter.yield(.progress(duration: time(at: frames), level: peak))
+  }
+
+  private func time(at frames: Int) -> TimeInterval {
+    Double(previousFrames + frames) / AudioSegment.sampleRate
+  }
+}
+
+/// Hardware delivers a buffer every few milliseconds. The panel needs thirty readings a second.
+private struct MeterPace {
+  private static let framesPerReading = Int(AudioSegment.sampleRate / 30)
+  private var reportedFrames: Int?
+  private var loudest: Float = 0
+
+  mutating func peak(adding level: Float, at frames: Int) -> Float? {
+    loudest = max(loudest, level)
+    if let reportedFrames, frames < reportedFrames + Self.framesPerReading {
+      return nil
+    }
+
+    defer { loudest = 0 }
+    reportedFrames = frames
+    return loudest
+  }
+
+  /// The counter must end on the exact length of the take.
+  func remainder(at frames: Int) -> Float? {
+    frames > (reportedFrames ?? 0) ? loudest : nil
   }
 }
