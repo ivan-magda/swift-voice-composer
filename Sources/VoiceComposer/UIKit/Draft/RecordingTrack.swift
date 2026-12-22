@@ -43,7 +43,7 @@
     func update(_ state: ComposerState) {
       dust.update(state)
       theme = state.configuration.theme
-      isEnabled = state.canPlay
+      isEnabled = state.offersPlayback
       if !isEnabled {
         preview = nil
       }

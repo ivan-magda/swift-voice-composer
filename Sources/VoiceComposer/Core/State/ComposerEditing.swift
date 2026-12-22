@@ -165,7 +165,7 @@ extension ComposerState {
   }
 
   mutating func seek(_ time: TimeInterval) -> [ComposerEffect] {
-    guard canPlay, let voice, time.isFinite else {
+    guard offersPlayback, let voice, time.isFinite else {
       return []
     }
 

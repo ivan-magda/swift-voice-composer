@@ -99,6 +99,21 @@ struct ComposerStateTests {
     #expect(state.confirm(.text).submittedTexts == ["Seven by the station."])
   }
 
+  @Test func aSecondSeekCountsWhilePlaybackRestarts() throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.send(.action(.player(.togglePlayback)))
+
+    // when
+    state.send(.action(.player(.seek(0.5))))
+    state.send(.action(.player(.seek(1))))
+
+    // then
+    #expect(state.position == 1)
+    #expect(state.playback != .stopped)
+  }
+
   @Test func resumeKeepsChoiceAndStopsPlayback() throws {
     // given
     var state = ComposerState()
