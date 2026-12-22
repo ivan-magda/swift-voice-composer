@@ -23,8 +23,8 @@
 
     private let haptics = ComposerHaptics()
     private var applying = false
-    private(set) var presented = false
-    private var focusAfterLayout = false
+    var presented = false
+    var focusAfterLayout = false
     var movement: UIViewPropertyAnimator?
 
     override init(frame: CGRect) {

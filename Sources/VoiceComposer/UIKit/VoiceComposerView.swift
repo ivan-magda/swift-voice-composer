@@ -84,6 +84,7 @@
     }
 
     func relinquishPanel() {
+      surface.presented = false
       surface.drop.stop()
       surface.track.cancelParticles()
       surface.waves.stop()

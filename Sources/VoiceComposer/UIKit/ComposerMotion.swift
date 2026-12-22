@@ -25,7 +25,12 @@
       movement = nil
 
       if UIAccessibility.isReduceMotionEnabled {
-        UIView.transition(with: self, duration: 0.12, options: .transitionCrossDissolve) {
+        guard stageChanged || transition.changesControls(in: self) else {
+          return
+        }
+
+        let options: UIView.AnimationOptions = [.transitionCrossDissolve, .allowUserInteraction]
+        UIView.transition(with: self, duration: 0.12, options: options) {
           self.setNeedsLayout()
           self.layoutIfNeeded()
         }

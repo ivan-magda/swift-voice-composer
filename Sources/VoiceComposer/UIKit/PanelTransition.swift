@@ -34,14 +34,22 @@
         return
       }
 
-      let clears = next.stage == .idle && previous.stage != .idle && !surface.bubble.isHidden
+      // After typing, the field is already empty and has nothing to say goodbye to.
+      let clears =
+        next.stage == .idle && previous.stage != .idle && !surface.bubble.isHidden
+        && !surface.field.text.isEmpty
       departures = (controls + (clears ? [surface.viewport] : [])).compactMap { view in
         guard !view.isHidden, let copy = Self.copy(of: view) else {
           return nil
         }
 
         let layer = view.layer.presentation() ?? view.layer
+        guard layer.opacity > 0.05 else {
+          return nil
+        }
+
         let parent = view.superview ?? surface
+        copy.alpha = CGFloat(layer.opacity)
         return Departure(view: view, copy: copy, frame: parent.convert(layer.frame, to: surface))
       }
     }
@@ -59,10 +67,14 @@
       let track = surface.track.frame
       let confirmation = actions.submitText.frame
 
+      // The keyboard should slide in with the animated pass that follows this measurement.
+      let focuses = surface.focusAfterLayout
+      surface.focusAfterLayout = false
       UIView.performWithoutAnimation {
         surface.setNeedsLayout()
         surface.layoutIfNeeded()
       }
+      surface.focusAfterLayout = focuses
 
       let opens = previous.isOpening && surface.state.stage == .recording
       if opens {
@@ -206,7 +218,7 @@
 
         if clears {
           // The placeholder waits until the sent words have left its line.
-          view.layer.add(.appearance(after: 0.16), forKey: "composerEntrance")
+          surface.placeholder.layer.add(.appearance(after: 0.16), forKey: "composerEntrance")
         }
 
         let copy = departure.copy
