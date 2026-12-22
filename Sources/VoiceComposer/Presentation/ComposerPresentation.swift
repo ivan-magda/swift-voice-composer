@@ -1,8 +1,18 @@
 import Foundation
 
 extension ComposerState {
+  /// The first take has nothing to show yet. The idle field stays until audio really arrives.
+  var isOpening: Bool {
+    stage == .preparing && voice == nil && mode != .audioOnly
+  }
+
   var showsRecorder: Bool {
-    stage != .idle && stage != .editing
+    stage != .idle && stage != .editing && !isOpening
+  }
+
+  /// The timeline survives the short preparation of another take.
+  var showsTrack: Bool {
+    showsRecorder && (stage != .preparing || voice != nil)
   }
 
   var showsPlayer: Bool {
@@ -55,7 +65,8 @@ extension ComposerState {
 
     switch stage {
     case .preparing:
-      return .preparing
+      // The field itself says so before the first take.
+      return isOpening ? nil : .preparing
     case .finishing:
       return .preparingAudio
     case .recording:
@@ -67,7 +78,7 @@ extension ComposerState {
         return .restricted
       }
 
-      return canReturn ? .warning : nil
+      return canReturn && phase != .enhancing ? .warning : nil
     default:
       return nil
     }
@@ -98,11 +109,20 @@ extension ComposerState {
   }
 }
 
-/// Scale each visible column to the loudest sample it represents.
+/// One visual scale for the live strip and the player.
 struct Waveform {
+  /// Decibels flatten speech into a wall of equal bars. The curve restores its rhythm.
+  static func height(_ level: CGFloat) -> CGFloat {
+    2.5 + 25.5 * pow(min(1, max(0, level)), 2.1)
+  }
+
   static func peaks(_ samples: [Float], columns: Int) -> [CGFloat] {
     guard columns > 0, !samples.isEmpty else {
       return []
+    }
+
+    guard samples.count > columns else {
+      return stretched(samples, columns: columns)
     }
 
     return (0..<columns).map { column in
@@ -115,5 +135,22 @@ struct Waveform {
   static func time(_ seconds: TimeInterval) -> String {
     let total = Int(max(0, seconds))
     return String(format: "%d:%02d", total / 60, total % 60)
+  }
+
+  /// Tenths keep the counter alive between words.
+  static func elapsed(_ seconds: TimeInterval) -> String {
+    let separator = Locale.current.decimalSeparator ?? "."
+    return time(seconds) + separator + String(Int(max(0, seconds) * 10) % 10)
+  }
+
+  /// A short phrase has fewer samples than columns. Interpolate instead of drawing steps.
+  private static func stretched(_ samples: [Float], columns: Int) -> [CGFloat] {
+    (0..<columns).map { column in
+      let place = Double(column) * Double(samples.count - 1) / Double(max(1, columns - 1))
+      let left = Int(place)
+      let right = min(samples.count - 1, left + 1)
+      let blend = Float(place - Double(left))
+      return CGFloat(samples[left] + (samples[right] - samples[left]) * blend)
+    }
   }
 }
