@@ -76,7 +76,7 @@ The binding tracks ordinary editable text. Interim words and unedited suggestion
 
 ## UIKit and AppKit
 
-Add the self-sizing view to a vertical stack at the bottom of the document. Pass an ancestor that spans the space above the bar, so the floating transcript can receive taps and clicks. In UIKit, place the stack above the keyboard layout guide. [Complete native integration](Example/App/NativeDocument.swift)
+Add the self-sizing view to a vertical stack at the bottom of the document. Pass an ancestor that spans the space above the bar, so the floating transcript can receive taps and clicks. In UIKit, place the stack above the keyboard layout guide. [Complete native integration](Example/App/Hosts/NativeDocument.swift)
 
 ```swift
 let composer = VoiceComposerView(overlayContainer: view)
@@ -103,7 +103,7 @@ func accept(_ output: VoiceComposerOutput) async throws {
 }
 ```
 
-**Copy the temporary M4A before returning.** The library keeps the file readable until the handler exits, including when the user switches documents. Perform the copy off the main actor and roll back partial writes on failure. The sample uses [an asynchronous copy](Example/App/DemoRecording.swift) and an [in-memory outbox](Example/App/DemoDocument.swift). Only the selected representation reaches the handler. Choosing text never exports audio.
+**Copy the temporary M4A before returning.** The library keeps the file readable until the handler exits, including when the user switches documents. Perform the copy off the main actor and roll back partial writes on failure. The sample uses [an asynchronous copy](Example/App/Documents/DemoRecording.swift) and an [in-memory outbox](Example/App/Documents/DemoDocument.swift). Only the selected representation reaches the handler. Choosing text never exports audio.
 
 SwiftUI's optional `onError` and the native delegate report `VoiceComposerError` separately. The app's own thrown error isn't sent back to it. Include `@unknown default` when switching over composer errors.
 
