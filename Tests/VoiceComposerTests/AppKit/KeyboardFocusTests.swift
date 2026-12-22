@@ -1,0 +1,93 @@
+#if os(macOS)
+  import AppKit
+  import Testing
+
+  @testable import VoiceComposer
+
+  /// Focus that leaves a disabled button must never reach the host's document.
+  @MainActor
+  @Suite(.serialized)
+  struct KeyboardFocusTests {
+    @Test(arguments: [true, false])
+    func submittingATypedDraftReturnsFocusToTheField(_ accepts: Bool) throws {
+      // given
+      let fixture = try ComposerWindow()
+      let document = addDocument(to: fixture)
+      let receiver = Receiver()
+      fixture.bar.delegate = receiver
+      fixture.bar.text = "Hello"
+      fixture.window.makeFirstResponder(fixture.surface.buttons.submit)
+
+      // when
+      fixture.surface.buttons.submit.performClick(nil)
+      let attempt = try #require(fixture.session.state.submission)
+      #expect(fixture.window.firstResponder !== document)
+      fixture.session.send(.submitted(attempt, accepts ? .accepted : .rejected))
+
+      // then
+      #expect(fixture.window.firstResponder === fixture.surface.field)
+    }
+
+    @Test(arguments: [true, false])
+    func submittingARecordingReturnsFocusToItsControls(_ accepts: Bool) throws {
+      // given
+      let fixture = try ComposerWindow()
+      let document = addDocument(to: fixture)
+      let receiver = Receiver()
+      fixture.bar.delegate = receiver
+      try fixture.review()
+      let buttons = fixture.surface.buttons
+      try #require(fixture.window.firstResponder === buttons.play)
+
+      // when
+      buttons.submit.performClick(nil)
+      let attempt = try #require(fixture.session.state.submission)
+      #expect(fixture.window.firstResponder !== document)
+      fixture.session.send(.submitted(attempt, accepts ? .accepted : .rejected))
+
+      // then
+      #expect(fixture.window.firstResponder === (accepts ? buttons.capture : buttons.play))
+    }
+
+    @Test
+    func theSameKeyStartsAndPausesPlayback() throws {
+      // given
+      let fixture = try ComposerWindow()
+      _ = addDocument(to: fixture)
+      try fixture.review()
+      let play = fixture.surface.buttons.play
+      try #require(fixture.window.firstResponder === play)
+
+      // when
+      play.performClick(nil)
+      fixture.beginPlayback()
+
+      // then
+      #expect(fixture.window.firstResponder === play)
+      play.performClick(nil)
+      #expect(fixture.session.state.playback == .stopped)
+    }
+  }
+
+  // MARK: - Host
+
+  extension KeyboardFocusTests {
+    private func addDocument(to fixture: ComposerWindow) -> NSTextView {
+      let document = NSTextView(usingTextLayoutManager: true)
+      document.frame = NSRect(x: 0, y: 500, width: 200, height: 50)
+      fixture.content.addSubview(document)
+      fixture.window.recalculateKeyViewLoop()
+      return document
+    }
+  }
+
+  /// Keeps the submission pending until the test decides.
+  private final class Receiver: VoiceComposerViewDelegate {
+    func voiceComposerView(
+      _ view: VoiceComposerView,
+      submit output: VoiceComposerOutput
+    ) async throws {
+      try await Task.sleep(for: .seconds(60))
+    }
+  }
+#endif

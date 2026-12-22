@@ -241,17 +241,13 @@
       fixture.window.isReleasedWhenClosed = false
       fixture.window.orderFrontRegardless()
       defer { fixture.window.close() }
-      let changes = NotificationCenter.default.notifications(
-        named: NSWindow.didChangeOcclusionStateNotification,
-        object: fixture.window
-      )
       fixture.surface.buttons.capture.performClick(nil)
       try #require(fixture.session.phase == .recording)
 
       // when
       fixture.window.orderOut(nil)
-      for await _ in changes.map({ _ in true }) where !fixture.window.isVisible {
-        break
+      while fixture.session.phase == .recording {
+        try await Task.sleep(for: .milliseconds(10))
       }
 
       // then

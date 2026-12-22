@@ -2,16 +2,8 @@
   import AppKit
 
   extension ComposerSurface {
-    func yieldCaptureFocus(_ previous: ComposerState) {
-      guard previous.stage == .recording, state.showsPlayer,
-        window?.firstResponder === buttons.capture
-      else {
-        return
-      }
-
-      // Before the pause button is disabled, keep AppKit from advancing to an
-      // unrelated document control. A deliberate focus change still wins.
-      window?.makeFirstResponder(nil)
+    var containsFocus: Bool {
+      (window?.firstResponder as? NSView)?.isDescendant(of: self) == true
     }
 
     func updateFocus(_ previous: ComposerState) {
@@ -20,25 +12,34 @@
       }
 
       if previous.showsRecorder && state.stage == .editing {
-        window.makeFirstResponder(field)
+        focus(field)
         field.scrollRangeToVisible(state.editor.selection)
         return
       }
 
-      if let focus = window.firstResponder, focus !== window {
-        guard let control = focus as? NSView, control.isDescendant(of: self) else {
+      if let responder = window.firstResponder, responder !== window {
+        // A deliberate focus change still wins.
+        returnsFocus = false
+        guard containsFocus else {
           return
         }
       }
 
       let enteringReview = previous.stage != .reviewing || previous.voice?.isReadable != true
-      if state.canPlay && enteringReview {
-        window.makeFirstResponder(buttons.play)
+      if state.canPlay && (enteringReview || returnsFocus) {
+        focus(buttons.play)
       } else if state.stage == .recording && previous.stage != .recording {
-        window.makeFirstResponder(buttons.capture)
+        focus(buttons.capture)
       } else if state.stage == .idle && (previous.showsRecorder || previous.isOpening) {
-        window.makeFirstResponder(buttons.capture)
+        focus(buttons.capture)
+      } else if returnsFocus && field.isEditable {
+        focus(field)
       }
+    }
+
+    private func focus(_ view: NSView) {
+      returnsFocus = false
+      window?.makeFirstResponder(view)
     }
 
     func announceStatus(_ previous: ComposerState) {
@@ -69,4 +70,15 @@
     }
   }
 
+  extension NSView {
+    /// Call before disabling or hiding a control. AppKit would move its focus to the next
+    /// key view, which can be the host's document.
+    func yieldFocus() {
+      guard let focused = window?.firstResponder as? NSView, focused.isDescendant(of: self) else {
+        return
+      }
+
+      window?.makeFirstResponder(nil)
+    }
+  }
 #endif

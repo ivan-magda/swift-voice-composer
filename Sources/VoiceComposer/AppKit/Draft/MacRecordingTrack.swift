@@ -65,12 +65,10 @@
         doubleValue = state.position
       }
 
-      // Seeking restarts playback. Disabling the slider in that interval drops focus.
-      if case .starting = state.playback {
-        isEnabled = true
-      } else {
-        isEnabled = state.canPlay
+      if !state.offersPlayback {
+        yieldFocus()
       }
+      isEnabled = state.offersPlayback
       setAccessibilityRole(.slider)
       setAccessibilityElement(state.showsPlayer)
       setAccessibilityValueDescription(Waveform.time(state.position))

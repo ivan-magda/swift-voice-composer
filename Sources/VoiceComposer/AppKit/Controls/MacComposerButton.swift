@@ -7,7 +7,20 @@
     private var pointer: NSTrackingArea?
     private var hovering = false
 
+    override var isHidden: Bool {
+      willSet {
+        if newValue {
+          yieldFocus()
+        }
+      }
+    }
+
     override var isEnabled: Bool {
+      willSet {
+        if !newValue {
+          yieldFocus()
+        }
+      }
       didSet {
         if !isEnabled && oldValue {
           resetResponse()
@@ -225,7 +238,7 @@
       remove.configure("trash", label: ComposerLabel.delete.title)
       remove.isHidden = !state.showsRecorder || state.stage == .preparing
       remove.isEnabled = state.submission == nil
-      play.isEnabled = state.canPlay
+      play.isEnabled = state.offersPlayback
       play.isHidden = !state.showsPlayer
     }
   }

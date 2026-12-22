@@ -145,16 +145,17 @@ struct ComposerState {
     phase == .idle && !editor.isComposing && (allowsText || allowsAudio)
   }
 
-  var canPlay: Bool {
-    guard phase == .reviewing, voice?.isReadable == true else {
-      return false
-    }
+  /// Stays true while playback starts. Disabling its controls for that moment drops focus.
+  var offersPlayback: Bool {
+    phase == .reviewing && voice?.isReadable == true
+  }
 
+  var canPlay: Bool {
     if case .starting = playback {
       return false
     }
 
-    return true
+    return offersPlayback
   }
 
   var canResume: Bool {

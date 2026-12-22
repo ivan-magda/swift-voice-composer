@@ -25,6 +25,8 @@
     private var applying = false
     /// False until the panel has been laid out on screen. Nothing moves from an unseen state.
     var presented = false
+    /// A control of the panel had focus when it was disabled or hidden.
+    var returnsFocus = false
     private var backdropTop: CGFloat = 0
 
     var launchedButton: ComposerButton? { motion.submission.launched }
@@ -121,9 +123,12 @@
       applying = true
       defer { applying = false }
       motion.prepare(previous, in: self)
-      yieldCaptureFocus(previous)
+      let hadFocus = containsFocus
       updateControls()
       updateField()
+      if hadFocus && !containsFocus {
+        returnsFocus = true
+      }
       if previous.stage == .recording && state.showsPlayer {
         field.sweepAfterPause()
       }
@@ -261,11 +266,17 @@
 
     private func updateControls() {
       let visible = state.showsTrack
+      if !visible {
+        playback.yieldFocus()
+      }
       playback.isHidden = !visible
       track.isHidden = !visible
       playback.playerColor = state.configuration.theme.mainColor
       playback.isPlayer = state.showsPlayer
       updatePlayer()
+      if !state.showsPicker || state.phase != .reviewing {
+        picker.yieldFocus()
+      }
       picker.isHidden = !state.showsPicker
       picker.isEnabled = state.phase == .reviewing
       picker.selectedSegment = state.selection == .audio ? 1 : 0
