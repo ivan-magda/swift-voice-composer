@@ -63,6 +63,27 @@ struct WordRevealTests {
     #expect(words.arrivals.isEmpty)
   }
 
+  @Test(arguments: [
+    ("今日は天気が", "今日は天気がいいです。"),
+    ("ฉันจะไป", "ฉันจะไปโรงเรียน"),
+    ("Meet at 東京駅", "Meet at 東京駅の前"),
+  ])
+  func appendingWithoutSpacesLeavesTheReadPhraseAlone(_ spoken: String, _ longer: String) throws {
+    // given
+    var words = WordReveal()
+    words.transcribe(spoken, replacing: "", provisional: true, at: 0)
+
+    // when
+    words.transcribe(longer, replacing: spoken, provisional: true, at: 5)
+
+    // then
+    let read = spoken.utf16.count
+    #expect(words.arrivals.first?.range.location == read)
+    #expect(words.arrivals.last.map { NSMaxRange($0.range) } == longer.utf16.count)
+    let provisional = try #require(words.provisionalRange)
+    #expect(provisional.location >= read)
+  }
+
   @Test func correctingTheMiddleRevealsOnlyThatWordAndShiftsTheTail() {
     // given
     var words = WordReveal()

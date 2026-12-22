@@ -76,8 +76,35 @@ struct WordReveal {
 
 extension WordReveal {
   private static func words(in text: String) -> [NSRange] {
-    text.split(whereSeparator: \.isWhitespace).map { word in
-      NSRange(word.startIndex..<word.endIndex, in: text)
+    text.split(whereSeparator: \.isWhitespace).flatMap { run in
+      let range = NSRange(run.startIndex..<run.endIndex, in: text)
+      return run.unicodeScalars.contains(where: isWrittenWithoutSpaces)
+        ? segments(of: range, in: text) : [range]
+    }
+  }
+
+  /// Dictionary words. Punctuation belongs to the word before it.
+  private static func segments(of run: NSRange, in text: String) -> [NSRange] {
+    var starts: [Int] = []
+    (text as NSString).enumerateSubstrings(
+      in: run,
+      options: [.byWords, .substringNotRequired]
+    ) { _, word, _, _ in
+      starts.append(word.location)
+    }
+
+    let edges = [run.location] + starts.dropFirst() + [NSMaxRange(run)]
+    return zip(edges, edges.dropFirst()).map { NSRange(location: $0, length: $1 - $0) }
+  }
+
+  private static func isWrittenWithoutSpaces(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.value {
+    case 0x0E00...0x0EFF, 0x1000...0x109F, 0x1780...0x17FF:
+      return true  // Thai, Lao, Burmese and Khmer.
+    case 0x3040...0x30FF:
+      return true  // Kana.
+    default:
+      return scalar.properties.isIdeographic
     }
   }
 
