@@ -51,7 +51,8 @@ final class VoiceGlowView: MotionView {
     theme = state.configuration.theme
     let wasActive = envelope.wantsLight
     envelope.update(state, at: CACurrentMediaTime())
-    if state.mode != .audioOnly && (state.phase == .preparing || envelope.wantsLight) {
+    // The first launch compiles the shader, which can take longer than a card needs to open.
+    if state.mode != .audioOnly {
       prewarm()
     }
 

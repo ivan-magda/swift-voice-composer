@@ -111,6 +111,9 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
   for (int i = 0; i < 3; ++i) {
     float4 source = field.emitters[i];
     float4 color = float4(lively ? hue : field.tint[i].rgb, 1.f) * source.z;
+    // Inside, hues taken by angle would meet in a point. A pool keeps the hue of its source.
+    float4 pooled = lively
+      ? float4(flowing(source.xy - center, halfField, field, stops), 1.f) * source.z : color;
     float2 delta = edge - source.xy;
     float across = dot(normal, delta);
     float along = dot(float2(-normal.y, normal.x), delta);
@@ -129,8 +132,8 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
       float2 inward = xy - source.xy;
       float wash = exp(-0.5f * dot(inward, inward) / square(spread))
                  * exp(-depth / (9.f + 12.f * level));
-      body += color * (0.69f * exp(-dot(pool, pool) / 1280.f) + 0.86f * wash);
-      mirror += color * smoothstep(18.f, 36.f, across) * exp(-square(along) / 410.f);
+      body += pooled * (0.69f * exp(-dot(pool, pool) / 1280.f) + 0.86f * wash);
+      mirror += pooled * smoothstep(18.f, 36.f, across) * exp(-square(along) / 410.f);
     }
   }
 
@@ -146,8 +149,9 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
   float4 sweep = float4(0);
   if (moving && field.sweep.z > 0.f) {
     float2 q = xy - field.size.w;
-    sweep = field.sweep.z * (ribbon(q, halfField.y, field.ribbons[0], hue, field)
-                          + ribbon(q, halfField.y, field.ribbons[1], hue, field));
+    float3 above = flowing(float2(p.x, -halfField.y), halfField, field, stops);
+    sweep = field.sweep.z * (ribbon(q, halfField.y, field.ribbons[0], above, field)
+                          + ribbon(q, halfField.y, field.ribbons[1], above, field));
   }
 
   float4 base = float4(hue, 1.f);
@@ -167,6 +171,8 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
 
   float4 tint = mix(body, float4(body.a), 0.24f * (1.f - dark));
   float inward = exp(-depth / (8.f + 11.f * level + 4.f * processing));
+  // Opposite edges of a low card fade out before they meet in the middle.
+  inward *= 1.f - smoothstep(0.25f, 0.95f, depth / min(halfField.x, halfField.y));
   float shimmer = moving ? 0.95f + 0.05f * sin(p.x * 0.049f + field.animation.x * 1.2f) : 1.f;
   float4 fill = base * (ambient * (0.058f + level * 0.065f) + ring * 0.19f) * inward * shimmer;
   fill += tint * (0.106f + level * 0.082f) + sweep * 0.28f;
