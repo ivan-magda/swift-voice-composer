@@ -1,0 +1,124 @@
+import AVFAudio
+import CoreMedia
+import Speech
+import Testing
+
+@testable import VoiceComposer
+
+struct SpeechPipelineTests {
+  @Test
+  func audioCapturedDuringModelPreparationIsDrainedBeforeFinalizing() async throws {
+    // given
+    let (loaded, model) = AsyncStream.makeStream(of: Bool.self)
+    let speech = SpeechPipeline { samples, progress in
+      _ = await loaded.first(where: { $0 })
+      await progress.ready()
+
+      var frames: [Float] = []
+      for try await chunk in samples {
+        frames.append(contentsOf: chunk)
+      }
+      #expect(frames == [0.25, 0.5, -0.5])
+      await progress.update("У метро")
+    }
+
+    // when
+    speech.append([0.25, 0.5])
+    speech.append([-0.5])
+    speech.finish()
+    model.yield(true)
+
+    // then
+    let events = await speech.events.reduce(into: []) { $0.append($1) }
+    #expect(events.last == .final("У метро"))
+  }
+
+  @Test
+  func bufferOverrunNeverCertifiesAPartialTranscript() async {
+    // given
+    let (loaded, model) = AsyncStream.makeStream(of: Bool.self)
+    let speech = SpeechPipeline { samples, progress in
+      _ = await loaded.first(where: { $0 })
+      for try await _ in samples {
+        await progress.update("У ме")
+      }
+    }
+
+    // when
+    for _ in 0..<10_000 {
+      speech.append([0])
+    }
+    speech.finish()
+    model.yield(true)
+
+    // then
+    let events = await speech.events.reduce(into: []) { $0.append($1) }
+    #expect(events.last == .failed("У ме"))
+  }
+
+  @Test
+  func cancellingWhileWaitingForAudioProducesNoTerminalTextOrError() async throws {
+    // given
+    let speech = SpeechPipeline { samples, progress in
+      await progress.ready()
+      for try await _ in samples {
+        await progress.update("Hello")
+      }
+      throw SpeechFailure.failed
+    }
+    var events = speech.events.makeAsyncIterator()
+    try #require(await events.next() == .ready)
+
+    // when
+    speech.cancel()
+
+    // then
+    #expect(await events.next() == nil)
+  }
+
+  @available(iOS 26, macOS 26, macCatalyst 26, *)
+  @Test(arguments: [8_000, 16_000])
+  func resamplingDrainsTheFilterTail(rate: Int) async throws {
+    // given
+    let format = try #require(
+      AVAudioFormat(
+        commonFormat: .pcmFormatInt16,
+        sampleRate: Double(rate),
+        channels: 1,
+        interleaved: false
+      )
+    )
+    let (samples, input) = SpeechPipeline.Samples.makeStream()
+    let audio = AnalyzerAudio(samples: samples, format: format)
+
+    // when
+    for _ in 0..<23 {
+      input.yield(Array(repeating: 0.5, count: 1_013))
+    }
+    input.yield(Array(repeating: 0.5, count: 701))
+    input.finish()
+
+    var duration = 0.0
+    for try await frame in audio {
+      duration += seconds(in: frame)
+    }
+
+    // then
+    #expect(abs(duration - 1) < 0.000_001)
+  }
+}
+
+// MARK: - Buffer duration
+
+extension SpeechPipelineTests {
+  @available(iOS 26, macOS 26, macCatalyst 26, *)
+  private func seconds(in frame: AnalyzerInput) -> Double {
+    #if compiler(>=6.4)
+      if #available(iOS 27, macOS 27, macCatalyst 27, *) {
+        return frame.bufferDuration.seconds
+      }
+    #endif
+
+    return Double(frame.buffer.frameLength) / frame.buffer.format.sampleRate
+  }
+}
