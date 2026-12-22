@@ -74,7 +74,12 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     processingEvents = true
     defer { processingEvents = false }
     while !pending.isEmpty {
-      let effects = state.transition(pending.removeFirst())
+      var effects = state.transition(pending.removeFirst())
+      // Freeze the timestamp before a panel redraw can move the recording boundary.
+      if case .pause? = effects.first {
+        perform(effects.removeFirst())
+      }
+
       publish()
       for effect in effects {
         perform(effect)

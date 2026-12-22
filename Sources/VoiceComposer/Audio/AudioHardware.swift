@@ -8,6 +8,7 @@ actor AudioHardware {
 
   private var player: AVAudioPlayerNode?
   private var hasTap = false
+  private var sink: InputSink?
   private var closed = false
   private var playing: [AudioSegment] = []
   #if !os(macOS)
@@ -42,11 +43,17 @@ actor AudioHardware {
   func record(into input: MicrophoneInput) throws -> Double {
     try checkOpen()
 
-    let rate = try input.install(on: engine.inputNode)
-    hasTap = true
-    try engine.start()
+    if engine.isInManualRenderingMode {
+      let rate = try input.install(on: engine.inputNode)
+      hasTap = true
+      try engine.start()
+      return rate
+    }
 
-    return rate
+    let sink = try input.attachSink(to: engine)
+    self.sink = sink
+    try engine.start()
+    return sink.rate
   }
 
   func play(
@@ -99,6 +106,10 @@ actor AudioHardware {
     player?.stop()
     engine.stop()
 
+    if let sink {
+      sink.close(afterStopping: engine)
+      self.sink = nil
+    }
     if hasTap {
       engine.inputNode.removeTap(onBus: 0)
     }

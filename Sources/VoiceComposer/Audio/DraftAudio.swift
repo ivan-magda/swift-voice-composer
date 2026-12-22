@@ -27,6 +27,7 @@ final class DraftAudio {
     AudioWorkspace.removeOrphans()
   }
 
+  private(set) var lastCaptureTiming: CaptureTiming?
   private var reservation: AudioAccess?
   private var capture: Capture?
   private var playback: Playback?
@@ -76,6 +77,7 @@ final class DraftAudio {
     }
 
     stopPlayback()
+    lastCaptureTiming = nil
     let take = try Capture(access: reservation ?? AudioAccess(.record))
     reservation = nil
     capture = take
@@ -160,6 +162,7 @@ extension DraftAudio {
         return
       }
 
+      lastCaptureTiming = take.input.live.timing
       capture = nil
       if let segment = result.segment {
         segments.append(segment)

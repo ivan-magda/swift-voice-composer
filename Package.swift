@@ -15,14 +15,19 @@ let package = Package(
     .library(name: "VoiceComposer", targets: ["VoiceComposer"])
   ],
   targets: [
+    .target(name: "VoiceComposerAudioIO"),
     .target(
       name: "VoiceComposer",
-      resources: [.process("Presentation/en.lproj"), .process("Presentation/ru.lproj")],
+      dependencies: ["VoiceComposerAudioIO"],
+      resources: [
+        .process("Presentation/en.lproj"), .process("Presentation/ru.lproj"),
+        .copy("PrivacyInfo.xcprivacy"),
+      ],
       swiftSettings: swiftSettings
     ),
     .testTarget(
       name: "VoiceComposerTests",
-      dependencies: ["VoiceComposer"],
+      dependencies: ["VoiceComposer", "VoiceComposerAudioIO"],
       swiftSettings: swiftSettings
     ),
   ]

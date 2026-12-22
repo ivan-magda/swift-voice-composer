@@ -1,11 +1,19 @@
 import AVFAudio
 import Foundation
 
-/// The tap only copies samples. File I/O, rate conversion and UI updates happen downstream.
+/// Live capture comes from the sink. Manual rendering supports taps but not sink nodes.
 struct MicrophoneInput: Sendable {
   private let channel = AsyncThrowingStream<[Float], Error>.makeStream(
     bufferingPolicy: .bufferingOldest(24)
   )
+
+  let live = LiveInput()
+
+  func attachSink(to engine: AVAudioEngine) throws -> InputSink {
+    let sink = try InputSink(engine: engine)
+    try live.start(sink.ring, rate: sink.rate, output: channel.continuation)
+    return sink
+  }
 
   var chunks: AsyncThrowingStream<[Float], Error> {
     channel.stream
@@ -41,7 +49,7 @@ struct MicrophoneInput: Sendable {
   func firstChunk() async throws -> [Float] {
     let timeout = Task {
       try await Task.sleep(for: .seconds(5))
-      finish(.audioInputUnavailable)
+      channel.continuation.finish(throwing: VoiceComposerError.audioInputUnavailable)
     }
     defer { timeout.cancel() }
 
@@ -52,7 +60,9 @@ struct MicrophoneInput: Sendable {
   }
 
   func finish(_ error: VoiceComposerError? = nil) {
-    channel.continuation.finish(throwing: error)
+    if !live.pause(error) {
+      channel.continuation.finish(throwing: error)
+    }
   }
 }
 
