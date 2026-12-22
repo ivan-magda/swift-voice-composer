@@ -40,6 +40,13 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     pause()
   }
 
+  func interruptCapture() {
+    media.interruptCapture()
+    if state.stage == .recording {
+      pause()
+    }
+  }
+
   var offersEnhancement: Bool {
     state.canEnhance && media.supportsEnhancement(state.configuration)
   }

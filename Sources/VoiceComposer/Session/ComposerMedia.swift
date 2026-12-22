@@ -14,6 +14,8 @@ protocol ComposerMedia: AnyObject {
   /// Cancel any pending start, stop all media operations and release the draft.
   func discard()
   func revokeAccess()
+  /// Stop a capture that the user did not stop, and report why.
+  func interruptCapture()
 
   func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement)
   func stopPlayback()

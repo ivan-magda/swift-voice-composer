@@ -118,6 +118,11 @@ final class DraftAudio {
     finishPlayback(.audioAccessDenied)
   }
 
+  func interruptCapture() {
+    let access = reservation ?? capture?.access
+    access?.interrupt()
+  }
+
   func discard() {
     capture?.writer?.cancel()
     pause()

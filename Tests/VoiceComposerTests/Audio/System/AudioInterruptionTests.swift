@@ -64,6 +64,24 @@ extension AudioCaptureTests {
     }
   }
 
+  @Test
+  func hidingTheWindowWhilePreparingExplainsWhyNothingWasRecorded() throws {
+    // given
+    let session = VoiceComposerSession()
+    var configuration = VoiceComposerConfiguration()
+    configuration.submissionMode = .audioOnly
+    configuration.audioSessionManagement = .manual { _ in nil }
+    session.send(.configure(configuration))
+    session.send(.action(.capture(.start)))
+    try #require(session.phase == .preparing)
+
+    // when
+    session.interruptCapture()
+
+    // then
+    #expect(session.phase == .idle)
+    #expect(session.state.notice == .failure(.recordingInterrupted))
+  }
 }
 
 // MARK: - System events

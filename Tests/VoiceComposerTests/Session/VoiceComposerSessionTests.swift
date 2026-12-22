@@ -148,6 +148,7 @@ final class MediaScript: ComposerMedia {
 
   func discard() {}
   func revokeAccess() {}
+  func interruptCapture() {}
   func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement) {}
   func stopPlayback() {}
 

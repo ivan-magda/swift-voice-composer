@@ -213,6 +213,8 @@
       segments.removeAll()
     }
 
+    func interruptCapture() {}
+
     func revokeAccess() {
       audio.revokeAccess()
     }

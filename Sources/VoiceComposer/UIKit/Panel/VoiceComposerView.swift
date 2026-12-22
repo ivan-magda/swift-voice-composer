@@ -163,7 +163,9 @@
 
     @objc private func windowWasHidden() {
       // The app stays in the foreground while another of its windows is open.
-      act(.capture(.pause))
+      if session.observer === self {
+        session.interruptCapture()
+      }
     }
 
     private func observeAncestors() {

@@ -201,7 +201,7 @@ extension AudioAccess {
 // MARK: - Interruptions
 
 extension AudioAccess {
-  private func interrupt() {
+  func interrupt() {
     guard Self.owner === self else {
       return
     }

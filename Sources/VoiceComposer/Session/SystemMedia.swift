@@ -97,6 +97,10 @@ final class SystemMedia: ComposerMedia {
     audio.revokeAccess()
   }
 
+  func interruptCapture() {
+    audio.interruptCapture()
+  }
+
   func export() async throws -> any RecordingLease {
     try await audio.export()
   }
