@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: make lint
+
+  test:
+    name: Test on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iPhone
+            runner: macos-26
+            destination: platform=iOS Simulator,name=iPhone 17 Pro
+          - name: iPad
+            runner: macos-26
+            destination: platform=iOS Simulator,name=iPad (A16)
+          - name: Mac
+            runner: macos-26
+            destination: platform=macOS
+          # The older system draws the panel without Liquid Glass.
+          - name: iPhone with iOS 18
+            runner: macos-15
+            xcode: /Applications/Xcode_26.3.app
+            destination: platform=iOS Simulator,name=iPhone 16 Pro,OS=18.6
+          - name: Mac with macOS 15
+            runner: macos-15
+            xcode: /Applications/Xcode_26.3.app
+            destination: platform=macOS
+    env:
+      # An empty value keeps the runner's default Xcode.
+      DEVELOPER_DIR: ${{ matrix.xcode }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test DESTINATION='${{ matrix.destination }}'
+
+  demo:
+    name: Demo scenarios
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test-ui
+
+  consumer:
+    name: Clean app for ${{ matrix.platform }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, macos, catalyst]
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: Tests/Consumer/check.sh ${{ matrix.platform }}
