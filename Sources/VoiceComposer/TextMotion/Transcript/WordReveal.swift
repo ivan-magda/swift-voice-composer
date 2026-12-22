@@ -55,6 +55,12 @@ struct WordReveal {
     arrivals.removeAll()
   }
 
+  /// The whole text comes into focus at once, as when the original words return.
+  mutating func refocus(_ text: String, at time: TimeInterval) {
+    arrivals = Self.words(in: text).map { Arrival(range: $0, birth: time) }
+    provisionalRange = nil
+  }
+
   mutating func rewrite(_ text: String, at time: TimeInterval) {
     let words = Self.words(in: text)
     // Bound even long rewrites. Their complete string is already in the text view.

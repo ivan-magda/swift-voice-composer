@@ -103,7 +103,32 @@ enum InkLayers {
     old.add(group, forKey: "dissolve")
   }
 
-  static func caret(_ frame: CGRect, in parent: CALayer, tint: CGColor, start: TimeInterval) {
+  /// Hides parts of the real text while their animated copies are on screen.
+  static func cutout(
+    of rects: [CGRect],
+    in bounds: CGRect,
+    visible: CGRect? = nil
+  ) -> CAShapeLayer {
+    let holes = CGMutablePath()
+    for rect in rects {
+      holes.addRect(rect)
+    }
+
+    let mask = CAShapeLayer()
+    mask.frame = bounds
+    mask.bounds = bounds
+    // Boxes of neighboring lines overlap, so an even-odd fill would show the words again there.
+    mask.path = CGPath(rect: visible ?? bounds, transform: nil).subtracting(holes)
+    return mask
+  }
+
+  static func caret(
+    _ frame: CGRect,
+    in parent: CALayer,
+    tint: CGColor,
+    start: TimeInterval,
+    delay: TimeInterval
+  ) {
     let caret = CALayer()
     caret.frame = frame
     caret.cornerRadius = 1
@@ -116,8 +141,19 @@ enum InkLayers {
     blink.duration = 1
     blink.beginTime = caret.convertTime(start + 0.5, from: nil)
     blink.repeatCount = .infinity
-    blink.fillMode = .backwards
     caret.add(blink, forKey: "blink")
+
+    guard delay > 0 else {
+      return
+    }
+
+    let entrance = CABasicAnimation(keyPath: "opacity")
+    entrance.fromValue = 0
+    entrance.toValue = 1
+    entrance.beginTime = caret.convertTime(start + delay, from: nil)
+    entrance.duration = 0.1
+    entrance.fillMode = .backwards
+    caret.add(entrance, forKey: "entrance")
   }
 }
 

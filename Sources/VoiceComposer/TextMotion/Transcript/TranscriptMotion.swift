@@ -32,11 +32,15 @@ final class TranscriptMotion {
   private var departure: (image: InkBitmap, time: TimeInterval)?
   private var suggestionID: UUID?
   private var completion: (() -> Void)?
+  /// Accepted words whose color has not settled yet.
+  private var cooling: String?
   private var settle: Task<Void, Never>?
   private var sweepEnd: Task<Void, Never>?
   private var overlay: CALayer?
   private var drawnViewport: CGRect?
   private var cutout: CAShapeLayer?
+  private var caretLine: CGFloat?
+  private var wrappedAt: CFTimeInterval?
   private var readiness: Task<Void, Never>?
   private var onVisible: (() -> Void)?
 
@@ -48,7 +52,7 @@ final class TranscriptMotion {
   }
 
   func delayEntrance() {
-    plan.notBefore = CACurrentMediaTime() + 0.31
+    plan.notBefore = CACurrentMediaTime() + 0.5
   }
 
   func pauseSweep() {
@@ -80,6 +84,8 @@ final class TranscriptMotion {
     }
 
     let restoringOriginal = !transcript && !listening && !provisional
+    let improved = restoringOriginal && words != previous && field.animatesInk
+    let old = improved ? TextGeometry(field)?.bitmap() : nil
     if !transcript {
       let entrance = plan.notBefore
       cancel()
@@ -91,7 +97,10 @@ final class TranscriptMotion {
     transcript = true
     self.provisional = provisional
     lastUpdate = CACurrentMediaTime()
-    if !restoringOriginal {
+    if let old {
+      departure = (old, lastUpdate)
+      plan.refocus(words, at: lastUpdate + 0.12)
+    } else if !restoringOriginal {
       plan.transcribe(words, replacing: previous, provisional: provisional, at: lastUpdate)
     }
     clearOverlay()
@@ -105,7 +114,8 @@ final class TranscriptMotion {
       return
     }
 
-    if transcript || suggestionID != nil || field.plainText != value {
+    let stale = cooling != nil && cooling != value
+    if transcript || suggestionID != nil || stale || field.plainText != value {
       cancel()
       field.replaceValue(value)
       requestLayout()
@@ -172,11 +182,26 @@ final class TranscriptMotion {
 
   func finishSuggestion() {
     guard let completion else {
+      if cooling != nil {
+        cancel()
+      }
       return
     }
 
     cancel()
     completion()
+  }
+
+  /// The words can be read, so the panel returns to work while their color cools.
+  private func concludeSuggestion() {
+    let notify = completion
+    completion = nil
+    suggestionID = nil
+    cooling = field?.plainText
+    field?.hideInsertionPoint(false)
+    scheduleSettlement()
+    requestLayout()
+    notify?()
   }
 
   func cancel() {
@@ -190,6 +215,7 @@ final class TranscriptMotion {
     sweepEpoch = nil
     completion = nil
     suggestionID = nil
+    cooling = nil
     departure = nil
     transcript = false
     plan = WordReveal()
@@ -218,7 +244,7 @@ extension TranscriptMotion {
     defer { CATransaction.commit() }
     clearOverlay()
     drawnViewport = geometry.viewport
-    guard transcript || suggestionID != nil || processingSince != nil else {
+    guard transcript || suggestionID != nil || cooling != nil || processingSince != nil else {
       return
     }
 
@@ -253,8 +279,20 @@ extension TranscriptMotion {
     }
 
     if listening && transcript, let caret = geometry.caret(), caret.intersects(geometry.viewport) {
-      InkLayers.caret(caret, in: parent, tint: palette.tint, start: lastUpdate)
+      paintCaret(caret, in: parent, tint: palette.tint)
     }
+  }
+
+  private func paintCaret(_ caret: CGRect, in parent: CALayer, tint: CGColor) {
+    if let caretLine, caret.minY > caretLine + 1 {
+      wrappedAt = lastUpdate
+    }
+    caretLine = caret.minY
+
+    // The card opens a new line first. The caret does not wait in the space below it.
+    let wrap = wrappedAt == lastUpdate ? 0.2 : 0
+    let delay = max(wrap, plan.notBefore - lastUpdate)
+    InkLayers.caret(caret, in: parent, tint: tint, start: lastUpdate, delay: delay)
   }
 
   private func clearOverlay() {
@@ -284,7 +322,8 @@ extension TranscriptMotion {
 
   private func scheduleSettlement() {
     settle?.cancel()
-    guard field?.animatesInk == true, let end = plan.end else {
+    let moment = completion == nil ? plan.end : plan.readableAt
+    guard field?.animatesInk == true, let end = moment else {
       return
     }
 
@@ -296,8 +335,9 @@ extension TranscriptMotion {
       }
 
       if completion != nil {
-        finishSuggestion()
+        concludeSuggestion()
       } else {
+        cooling = nil
         plan.settle()
         requestLayout()
       }
@@ -313,17 +353,7 @@ extension TranscriptMotion {
       return
     }
 
-    let path = CGMutablePath()
-    path.addRect(backing.bounds)
-    for rect in rects {
-      path.addRect(rect)
-    }
-
-    let mask = CAShapeLayer()
-    mask.frame = backing.bounds
-    mask.bounds = backing.bounds
-    mask.path = path
-    mask.fillRule = .evenOdd
+    let mask = InkLayers.cutout(of: rects, in: backing.bounds)
     mask.backgroundColor = CGColor(gray: 0, alpha: 0.58)
     backing.mask = mask
     cutout = mask
@@ -336,9 +366,7 @@ extension TranscriptMotion {
   ) {
     let now = CACurrentMediaTime()
     let palette = geometry.palette()
-    let path = CGMutablePath()
-    path.addRect(geometry.viewport)
-    var covered = false
+    var covered: [CGRect] = []
     for arrival in plan.arrivals {
       let range = arrival.range
       guard arrival.birth + WordReveal.focus + WordReveal.cooling > now,
@@ -356,21 +384,16 @@ extension TranscriptMotion {
         let ink = range == plan.provisionalRange ? palette.provisional : palette.ink
         let place = word.frame.midX / max(1, geometry.viewport.width)
         let tint = palette.light.ink(across: place)
-        InkLayers.word(word, born: arrival.birth, ink: ink, tint: tint, in: parent)
-        path.addRect(word.frame)
-        covered = true
+        InkLayers.word(word.padded(by: 6), born: arrival.birth, ink: ink, tint: tint, in: parent)
+        covered.append(word.frame)
       }
     }
 
-    guard covered, let field else {
+    guard !covered.isEmpty, let field else {
       return
     }
 
-    let mask = CAShapeLayer()
-    mask.frame = field.bounds
-    mask.bounds = field.bounds
-    mask.path = path
-    mask.fillRule = .evenOdd
+    let mask = InkLayers.cutout(of: covered, in: field.bounds, visible: geometry.viewport)
     field.inkLayer?.mask = mask
     cutout = mask
   }

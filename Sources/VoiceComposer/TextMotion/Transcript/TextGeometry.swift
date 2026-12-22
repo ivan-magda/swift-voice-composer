@@ -93,7 +93,9 @@ struct TextGeometry {
   func rectangles(for range: NSTextRange) -> [CGRect] {
     var rects: [CGRect] = []
     manager.enumerateTextSegments(in: range, type: .standard) { _, rect, _, _ in
-      let frame = rect.offsetBy(dx: origin.x, dy: origin.y)
+      var frame = rect.offsetBy(dx: origin.x, dy: origin.y)
+      // Descenders can reach just below the segment that TextKit reports.
+      frame.size.height += 1
       if frame.intersects(viewport), !rects.contains(frame) {
         rects.append(frame)
       }

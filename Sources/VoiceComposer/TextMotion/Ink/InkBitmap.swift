@@ -42,6 +42,27 @@ struct InkBitmap {
     return Self(image: crop, frame: area, scale: scale)
   }
 
+  /// Empty room around the glyphs, so a blurred word spreads instead of ending at its box.
+  func padded(by margin: CGFloat) -> Self {
+    let area = frame.insetBy(dx: -margin, dy: -margin)
+    guard let context = Self.context(for: area.size, scale: scale) else {
+      return self
+    }
+
+    let place = CGRect(
+      x: margin * scale,
+      y: margin * scale,
+      width: CGFloat(image.width),
+      height: CGFloat(image.height)
+    )
+    context.draw(image, in: place)
+    guard let image = context.makeImage() else {
+      return self
+    }
+
+    return Self(image: image, frame: area, scale: scale)
+  }
+
   /// Build the focus steps once, leaving interpolation and timing to Core Animation.
   func focusSteps() -> [CGImage] {
     let width = image.width
