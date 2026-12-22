@@ -35,7 +35,7 @@ extension View {
   ///   - onError: Receives component errors, excluding errors thrown by `onSubmit`.
   ///   - onSubmit: Accepts one explicitly confirmed result. Copy an audio file before
   ///     returning. Throw on failure to keep the draft available for a manual retry.
-  @MainActor
+  @preconcurrency @MainActor
   public func voiceComposer<Leading: View, Trailing: View>(
     text: Binding<String>? = nil,
     configuration: VoiceComposerConfiguration = .init(),
