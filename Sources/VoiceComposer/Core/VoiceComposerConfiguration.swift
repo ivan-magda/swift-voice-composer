@@ -50,9 +50,23 @@ public enum AudioOperation: Sendable, Equatable {
 public enum AudioSessionManagement: Sendable {
   case automatic
 
-  /// Configure and activate the session before returning true.
-  /// Call `VoiceComposerSession/revokeAudioAccess()` when access ends.
-  case manual(@MainActor @Sendable (AudioOperation) async -> Bool)
+  /// Requests can overlap after cancellation. Count outstanding grants and deactivate
+  /// the shared session only after the last one returns.
+  /// Activate the app's audio session and return a grant, or return nil to deny the operation.
+  /// Call `VoiceComposerSession/revokeAudioAccess()` to interrupt an active operation.
+  case manual(@MainActor @Sendable (AudioOperation) async -> AudioSessionGrant?)
+}
+
+/// One use of the host's audio session. Create a new grant for each successful request.
+public struct AudioSessionGrant: Sendable {
+  let release: @MainActor @Sendable () async -> Void
+
+  /// Called once when the composer no longer uses this grant, including a late grant
+  /// after cancellation. A newer grant may already be active. Release only this request’s
+  /// resources. A new operation waits for the previous active grant to finish releasing.
+  public init(onRelease: @escaping @MainActor @Sendable () async -> Void) {
+    self.release = onRelease
+  }
 }
 
 /// Options for a composer. The default offers both formats with text selected.

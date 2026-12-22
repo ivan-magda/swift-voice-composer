@@ -20,6 +20,7 @@ final class AudioAccess {
 
   private(set) var stopError: any Error = CancellationError()
   private let operation: AudioOperation
+  private var grant: AudioSessionGrant?
   private var cancelPermission: (() -> Void)?
   private var onInterruption: (@MainActor @Sendable () -> Void)?
   private var removeObservers: [() -> Void] = []
@@ -57,13 +58,7 @@ final class AudioAccess {
     #endif
 
     if case .manual(let request) = management {
-      let granted = try await permission { [operation] in
-        await request(operation)
-      }
-
-      guard granted else {
-        throw VoiceComposerError.audioAccessDenied
-      }
+      try await acquireGrant(request)
     }
 
     if operation == .record {
@@ -116,17 +111,48 @@ final class AudioAccess {
     removeObservers.removeAll()
 
     // A new owner can reserve immediately, but must not activate before deactivation finishes.
-    shutdown = Task { [previous = Self.teardown, hardware] in
-      await previous?.value
+    let stopped = Task { [hardware] in
       await hardware.stop()
     }
-    Self.teardown = shutdown
+    shutdown = stopped
+
+    // The next operation must respect the host's release. Finalizing this draft
+    // only requires the engine to stop, even when the host is still busy.
+    Self.teardown = Task { [previous = Self.teardown, grant] in
+      await previous?.value
+      await stopped.value
+      await grant?.release()
+    }
+    grant = nil
   }
 }
 
 // MARK: - Permissions
 
 extension AudioAccess {
+  private func acquireGrant(
+    _ request: @escaping @MainActor @Sendable (AudioOperation) async -> AudioSessionGrant?
+  ) async throws {
+    let granted = try await permission { [weak self, operation] in
+      guard let grant = await request(operation) else {
+        return false
+      }
+
+      // The app may finish activating its session after a cancellation or window switch.
+      guard let self, Self.owner === self else {
+        await grant.release()
+        return false
+      }
+
+      self.grant = grant
+      return true
+    }
+
+    guard granted else {
+      throw VoiceComposerError.audioAccessDenied
+    }
+  }
+
   /// Neither a system alert nor a suspended host handler has to respond to cancellation.
   private func permission(
     _ request: @escaping @MainActor @Sendable () async -> Bool

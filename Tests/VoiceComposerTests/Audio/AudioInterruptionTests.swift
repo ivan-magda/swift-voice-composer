@@ -29,7 +29,7 @@ extension AudioCaptureTests {
     try other.reserveInput()
     defer { other.pause() }
 
-    let denied = AudioSessionManagement.manual { _ in false }
+    let denied = AudioSessionManagement.manual { _ in nil }
     await #expect(throws: VoiceComposerError.recordingInterrupted) {
       try await audio.start(maximumDuration: 1, management: denied) { _ in }
     }
@@ -47,7 +47,8 @@ extension AudioCaptureTests {
     defer { reply.finish() }
     let suspended = AudioSessionManagement.manual { _ in
       Self.interrupt()
-      return await replies.first { @Sendable _ in true } ?? false
+      _ = await replies.first { @Sendable _ in true }
+      return nil
     }
 
     // when

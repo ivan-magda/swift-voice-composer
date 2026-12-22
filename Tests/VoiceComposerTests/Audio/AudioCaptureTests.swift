@@ -122,7 +122,8 @@ struct AudioCaptureTests {
     let (responses, respond) = AsyncStream<Bool>.makeStream()
     let delayed = AudioSessionManagement.manual { operation in
       requested.yield(operation)
-      return await responses.first { @Sendable _ in true } ?? false
+      _ = await responses.first { @Sendable _ in true }
+      return nil
     }
 
     try first.reserveInput()
@@ -137,7 +138,7 @@ struct AudioCaptureTests {
     }
     let operation = await requests.first { @Sendable _ in true }
     try #require(operation == .record)
-    let denied = AudioSessionManagement.manual { _ in false }
+    let denied = AudioSessionManagement.manual { _ in nil }
     await #expect(throws: VoiceComposerError.microphoneBusy) {
       try await other.start(maximumDuration: 1, management: denied) { _ in }
     }

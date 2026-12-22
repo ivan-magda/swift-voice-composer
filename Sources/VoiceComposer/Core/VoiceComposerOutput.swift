@@ -16,6 +16,9 @@ public struct VoiceRecording: Sendable, Equatable {
 }
 
 /// A composer failure. Errors thrown by the receiver stay with the receiving app.
+#if hasAttribute(nonexhaustive)
+  @nonexhaustive
+#endif
 public enum VoiceComposerError: Error, Equatable, Sendable {
   case microphoneAccessDenied
   case microphoneBusy
