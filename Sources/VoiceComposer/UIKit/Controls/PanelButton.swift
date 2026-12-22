@@ -97,7 +97,7 @@
       }
 
       let changing = lastStage == .recording || lastStage == .reviewing || lastStage == .finishing
-      glyph.tintColor = state.showsPlayer ? .label : .white
+      glyph.tintColor = .label
       glyph.alpha = isEnabled ? 1 : 0.53
       glyph.showMicrophone(state.showsPlayer, animated: changing)
       lastStage = state.stage

@@ -99,6 +99,26 @@
       return value * value * (3 - 2 * value)
     }
 
+    /// White on the recording red. The ink turns early, together with the button under it.
+    private var ink: UIColor {
+      let rest = tintColor.resolvedColor(with: traitCollection)
+      let turn = target == 1 ? stage(0, 0.5) : stage(0.5, 1)
+      var red: CGFloat = 0
+      var green: CGFloat = 0
+      var blue: CGFloat = 0
+      var alpha: CGFloat = 0
+      guard rest.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+        return rest
+      }
+
+      return UIColor(
+        red: 1 + (red - 1) * turn,
+        green: 1 + (green - 1) * turn,
+        blue: 1 + (blue - 1) * turn,
+        alpha: 1 + (alpha - 1) * turn
+      )
+    }
+
     private func render() {
       guard !bounds.isEmpty else {
         return
@@ -109,7 +129,7 @@
       let radius = 5.6 - 1.2 * progress
       let straight = 6.1 - 2.6 * progress
       let curl = stage(0.10, 0.80)
-      let ink = tintColor.resolvedColor(with: traitCollection).cgColor
+      let ink = ink.cgColor
 
       CATransaction.begin()
       CATransaction.setDisableActions(true)
