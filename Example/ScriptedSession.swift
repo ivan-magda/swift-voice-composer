@@ -95,9 +95,10 @@
         return 0
       }
 
+      // The live microphone reports the same decibel scale.
       let frames = samples[(end - Phrase.framesPerTick)..<end]
-      let peak = frames.reduce(Float.zero) { max($0, abs($1)) }
-      return sqrt(peak)
+      let power = frames.reduce(Float.zero) { $0 + $1 * $1 } / Float(frames.count)
+      return min(max((10 * log10(max(power, 0.000_001)) + 60) / 60, 0), 1)
     }
 
     @concurrent
