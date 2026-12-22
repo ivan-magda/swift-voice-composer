@@ -7,6 +7,7 @@
     weak var owner: VoiceComposerView?
     private(set) var state = ComposerState()
     let field = TranscriptField(usingTextLayoutManager: true)
+    private(set) lazy var viewport = TranscriptViewport(field: field)
     let bubble = UIView()
     let glow = VoiceGlowView(frame: .zero)
     var revealHeight: CGFloat = 0
@@ -19,6 +20,7 @@
     let actions = PanelButtons()
     let picker = UISegmentedControl(items: [ComposerLabel.text.title, ComposerLabel.audio.title])
 
+    private let haptics = ComposerHaptics()
     private var applying = false
     private(set) var presented = false
     private var focusAfterLayout = false
@@ -63,6 +65,9 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+      if presented {
+        haptics.update(next, from: previous)
+      }
       updateEffects(next, from: previous)
 
       if previous.isPlaying && next.isPlaying && previous.position != next.position {
@@ -81,25 +86,18 @@
 
       applying = true
       defer { applying = false }
+      let transition = PanelTransition(in: self, from: previous)
       updateField(previous)
       if previous.stage == .recording && next.showsPlayer {
         field.sweepAfterPause()
       }
-      let enhancementHidden = actions.enhance.isHidden
       updateControls(previous)
       if previous.stage != state.stage {
         drop.stop()
       }
 
-      if enhancementHidden && !actions.enhance.isHidden && state.phase == .reviewing
-        && previous.showsRecorder && previous.submission == nil && presented
-      {
-        setNeedsLayout()
-        layoutIfNeeded()
-        drop.rise(.enhancement, from: bubble, into: actions.enhance)
-      }
       setNeedsLayout()
-      updateMotion(previous)
+      updateMotion(previous, transition: transition)
       announceChanges(previous)
       presented = window != nil && bounds.width > 0
     }
@@ -109,7 +107,7 @@
 
   extension ComposerSurface {
     private func configureField() {
-      bubble.backgroundColor = .secondarySystemGroupedBackground
+      bubble.backgroundColor = .composerSurface
       bubble.layer.cornerCurve = .continuous
       bubble.layer.cornerRadius = 23
       bubble.layer.shadowOpacity = 0.1
@@ -129,7 +127,7 @@
         self?.openEditor(offset)
       }
       bubble.addSubview(glow)
-      bubble.addSubview(field)
+      bubble.addSubview(viewport)
 
       placeholder.font = .preferredFont(forTextStyle: .body)
       placeholder.adjustsFontForContentSizeCategory = true
@@ -141,7 +139,6 @@
       status.font = .preferredFont(forTextStyle: .footnote)
       status.adjustsFontForContentSizeCategory = true
       status.numberOfLines = 0
-      status.backgroundColor = .secondarySystemGroupedBackground
       status.textAlignment = .center
       status.layer.cornerRadius = 13
       status.clipsToBounds = true
@@ -204,7 +201,8 @@
     private func updateField(_ previous: ComposerState) {
       let recording = state.showsRecorder
       let enteringEditor = previous.showsRecorder && state.stage == .editing
-      let editable = !recording && state.submission == nil && state.allowsText
+      let editable =
+        !recording && !state.isOpening && state.submission == nil && state.allowsText
       if !state.editor.isComposing && field.markedTextRange != nil {
         field.unmarkText()
       }
@@ -239,9 +237,11 @@
       field.accessibilityLabel =
         state.voice?.recognition.isPending == true
         ? ComposerLabel.partial.title : input.title
-      placeholder.text = recording ? ComposerLabel.listening.title : input.title
+      let prompt: ComposerLabel =
+        state.isOpening ? .preparing : recording ? .listening : input
+      placeholder.text = prompt.title
       placeholder.isHidden = !field.text.isEmpty
-      bubble.isHidden = state.mode == .audioOnly || state.stage == .preparing && state.voice == nil
+      bubble.isHidden = state.mode == .audioOnly
     }
 
     private func revealSuggestion() {
@@ -266,7 +266,7 @@
         }
       }
 
-      track.isHidden = !state.showsRecorder || state.stage == .preparing
+      track.isHidden = !state.showsTrack
       track.update(state)
       picker.isHidden = !state.showsPicker
       picker.isEnabled = state.phase == .reviewing
@@ -293,7 +293,12 @@
         UIAccessibility.post(notification: .layoutChanged, argument: actions.play)
       }
 
-      if let status = state.status, previous.status != status {
+      if state.isOpening && !previous.isOpening {
+        UIAccessibility.post(
+          notification: .announcement,
+          argument: ComposerLabel.preparing.title
+        )
+      } else if let status = state.status, previous.status != status {
         UIAccessibility.post(notification: .announcement, argument: status.title)
       } else if previous.voice?.recognition.isPending == true && state.canEdit {
         UIAccessibility.post(notification: .announcement, argument: ComposerLabel.edit.title)
@@ -316,8 +321,12 @@
       acceptInput()
     }
 
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      viewport.updateFade(for: scrollView)
+    }
+
     private func acceptInput() {
-      guard !applying, !state.showsRecorder, state.submission == nil else {
+      guard !applying, field.isEditable, state.submission == nil else {
         return
       }
 

@@ -81,17 +81,18 @@
       motion.showTranscript(words, provisional: provisional)
     }
 
-    func followTailIfNeeded() {
+    /// Returns how far the lines moved, so the card can carry them there.
+    func followTailIfNeeded() -> CGFloat {
       guard followTail && !text.isEmpty else {
-        return
+        return 0
       }
 
       followTail = false
       layoutIfNeeded()
-      setContentOffset(
-        CGPoint(x: 0, y: max(0, contentSize.height - bounds.height)),
-        animated: false
-      )
+      let start = contentOffset.y
+      let end = max(0, contentSize.height - bounds.height)
+      setContentOffset(CGPoint(x: 0, y: end), animated: false)
+      return end - start
     }
 
     func showEditor(_ value: String, selection: NSRange) {

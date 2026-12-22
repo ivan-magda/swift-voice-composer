@@ -10,6 +10,7 @@ import QuartzCore
 /// A transparent, non-interactive surface underneath the text. Its parent owns all geometry.
 @MainActor
 final class VoiceGlowView: MotionView {
+  static let margin = GlowEnvelope.margin
   var radius: CGFloat = 23
   var sheenEpoch: CFTimeInterval? { envelope.sheenEpoch }
 

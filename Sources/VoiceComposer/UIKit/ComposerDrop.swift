@@ -2,6 +2,7 @@
   import UIKit
 
   /// Only the shell stretches during lift-off. TextKit lays out the words once, at full width.
+  /// The card is uncovered by the drop's own outline, so there is never a second edge.
   @MainActor
   final class ComposerDrop {
     private let clock = ComposerDisplayLink()
@@ -9,6 +10,9 @@
     private weak var origin: UIView?
     private var shape: UIView?
     private var start: CFTimeInterval?
+    private var outline: CAShapeLayer?
+
+    var isRising: Bool { shape != nil }
 
     func rise(_ flight: DropFlight, from source: UIView, into destination: UIView) {
       stop()
@@ -18,7 +22,7 @@
         return
       }
 
-      let shell = makeShell(for: flight, accent: destination.tintColor)
+      let shell = flight == .card ? makeCard() : makeGlass(accent: destination.tintColor)
       parent.insertSubview(shell, belowSubview: destination)
       origin = source
       target = destination
@@ -53,6 +57,10 @@
     func stop() {
       clock.stop()
       target?.alpha = 1
+      if let outline, target?.layer.mask === outline {
+        target?.layer.mask = nil
+      }
+      outline = nil
       target = nil
       origin = nil
       shape?.removeFromSuperview()
@@ -64,15 +72,24 @@
   // MARK: - Surface
 
   extension ComposerDrop {
-    private func makeShell(for flight: DropFlight, accent: UIColor) -> UIView {
+    private func makeCard() -> UIView {
+      let shell = UIView()
+      shell.backgroundColor = .composerSurface
+      shell.layer.borderWidth = 0.5
+      shell.layer.borderColor = UIColor.separator.cgColor
+      shell.layer.cornerCurve = .continuous
+      shell.isUserInteractionEnabled = false
+      shell.accessibilityElementsHidden = true
+      return shell
+    }
+
+    private func makeGlass(accent: UIColor) -> UIView {
       let shell: UIView
       if #available(iOS 26, macCatalyst 26, *), !UIAccessibility.isReduceTransparencyEnabled {
-        let glass = UIGlassEffect(style: .regular)
-        glass.tintColor = accent.withAlphaComponent(flight == .card ? 0.09 : 0.14)
-        shell = UIVisualEffectView(effect: glass)
+        shell = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
       } else {
         shell = UIView()
-        shell.backgroundColor = .secondarySystemGroupedBackground
+        shell.backgroundColor = .composerSurface
         shell.layer.borderWidth = 1
         shell.layer.borderColor = accent.withAlphaComponent(0.4).cgColor
       }
@@ -94,14 +111,20 @@
         return
       }
 
-      let sample = flight.sample(
-        after: elapsed,
-        source: source.frame,
-        target: destination.frame
-      )
+      let sample = flight.sample(after: elapsed, source: source.frame, target: destination.frame)
+      let radius = min(23, min(sample.rect.width, sample.rect.height) / 2)
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
       UIView.performWithoutAnimation {
         shape.frame = sample.rect
-        shape.layer.cornerRadius = min(23, min(sample.rect.width, sample.rect.height) / 2)
+        shape.layer.cornerRadius = radius
+
+        if flight == .card {
+          destination.alpha = sample.spread
+          uncover(destination, by: sample.rect, radius: radius, bloom: sample.reveal)
+          return
+        }
+
         destination.alpha = sample.reveal
         if let material = shape as? UIVisualEffectView {
           // Shrink away behind the actual control without compositing a translucent effect.
@@ -110,6 +133,27 @@
           shape.alpha = 1 - sample.reveal
         }
       }
+      CATransaction.commit()
+    }
+
+    /// The glow lives outside the card. Let it bloom only once the edges have arrived.
+    private func uncover(_ card: UIView, by rect: CGRect, radius: CGFloat, bloom: CGFloat) {
+      let mask = outline ?? CAShapeLayer()
+      if outline == nil {
+        outline = mask
+        card.layer.mask = mask
+      }
+
+      let margin = bloom * (VoiceGlowView.margin + 6)
+      let local = rect.offsetBy(dx: -card.frame.minX, dy: -card.frame.minY)
+        .insetBy(dx: -margin, dy: -margin)
+      mask.frame = card.bounds
+      mask.path = CGPath(
+        roundedRect: local,
+        cornerWidth: radius + margin,
+        cornerHeight: radius + margin,
+        transform: nil
+      )
     }
   }
 #endif

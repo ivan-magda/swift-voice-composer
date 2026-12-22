@@ -23,7 +23,6 @@
       bubble.layer.borderWidth = UIAccessibility.isDarkerSystemColorsEnabled ? 1.5 : 0.5
       bubble.layer.borderColor = UIColor.separator.cgColor
       bubble.layer.shadowPath = UIBezierPath(roundedRect: bubble.bounds, cornerRadius: 23).cgPath
-      placeholder.frame = field.frame.insetBy(dx: 15, dy: 0)
     }
   }
 
@@ -72,15 +71,29 @@
         return trackY
       }
 
-      let width = max(60, row.width - (separate ? 54 : actionWidth + gap))
+      return layoutCard(in: row, above: trackY, inline: inline, single: single)
+    }
+
+    private func layoutCard(
+      in row: CGRect,
+      above track: CGFloat,
+      inline: Bool,
+      single: CGRect
+    ) -> CGFloat {
+      // Direct actions sit inside the card, so its edge matches the row below.
+      let action = directActionWidth
+      let separate = state.usesDirectActions && !inline
+      let width = max(60, inline ? row.width : row.width - 54)
+      setTextInset(inline ? action + 12 : 15)
+
       let height = textHeight(width: width)
-      let extra: CGFloat = separate && state.showsPlayer ? 54 : 0
-      let rect = CGRect(x: row.minX, y: trackY - gap - height - extra, width: width, height: height)
+      let bottom = track - 8 - (separate && state.showsPlayer ? 54 : 0)
+      let rect = CGRect(x: row.minX, y: bottom - height, width: width, height: height)
       setBubble(rect)
       actions.submitText.frame =
         separate
         ? single.offsetBy(dx: 0, dy: -108)
-        : CGRect(x: row.maxX - actionWidth, y: rect.maxY - 46, width: actionWidth, height: 46)
+        : CGRect(x: rect.maxX - action - 4, y: rect.maxY - 42, width: action, height: 38)
       return rect.minY
     }
 
@@ -102,10 +115,11 @@
         height: 46
       )
 
-      let preserveWidth =
+      // The same words keep their line breaks until the first manual edit.
+      let keepsColumn =
         state.voice != nil && state.usesDirectActions && !separatesActions(in: row)
-      let actionWidth: CGFloat = preserveWidth ? directActionWidth : 46
-      let width = max(60, row.width - leading - trailing - actionWidth - 8)
+      let width = max(60, row.width - leading - trailing - 54)
+      setTextInset(keepsColumn ? directActionWidth - 42 : 15)
       let height = textHeight(width: width)
       let rect = CGRect(x: start, y: row.maxY - height, width: width, height: height)
       actions.submit.frame = CGRect(x: rect.maxX + 8 + trailing, y: row.minY, width: 46, height: 46)
@@ -131,15 +145,32 @@
       return max(46, min(max(revealHeight, ceil(fit.height)), ceil(height)))
     }
 
+    private func setTextInset(_ trailing: CGFloat) {
+      guard field.textContainerInset.right != trailing else {
+        return
+      }
+
+      field.textContainerInset.right = trailing
+    }
+
     private func setBubble(_ rect: CGRect) {
       bubble.bounds.size = rect.size
       bubble.center = CGPoint(x: rect.midX, y: rect.midY)
       glow.frame = bubble.bounds.insetBy(dx: -24, dy: -24)
       glow.radius = bubble.layer.cornerRadius
-      field.frame = bubble.bounds
-      if state.showsRecorder && !field.isDragging && !field.isDecelerating {
-        field.followTailIfNeeded()
+      viewport.frame = bubble.bounds
+      UIView.performWithoutAnimation {
+        field.frame = bubble.bounds
+        placeholder.frame = bubble.bounds.insetBy(dx: 15, dy: 0)
       }
+
+      if state.showsRecorder && !field.isDragging && !field.isDecelerating {
+        let distance = field.followTailIfNeeded()
+        if distance > 0 && field.animatesInk {
+          viewport.slide(by: distance)
+        }
+      }
+      viewport.updateFade(for: field)
     }
 
     private func accessory(_ view: UIView?, show: Bool) -> CGFloat {
@@ -176,7 +207,7 @@
 
     private func layoutUtilities(above top: CGFloat, bounds: CGRect) {
       var cursor = top - 6
-      let buttons = [actions.restore, actions.enhance, actions.undoEnhancement, actions.review]
+      let buttons = [actions.enhance, actions.restore, actions.undoEnhancement, actions.review]
         .filter { !$0.isHidden }
       if !buttons.isEmpty {
         var leading = bounds.minX
@@ -184,10 +215,7 @@
         for button in buttons {
           let natural = max(44, button.intrinsicContentSize.width + 12)
           let width = min(natural, bounds.maxX - leading)
-          UIView.performWithoutAnimation {
-            button.frame = CGRect(x: leading, y: cursor, width: width, height: 44)
-            button.layoutIfNeeded()
-          }
+          button.frame = CGRect(x: leading, y: cursor, width: width, height: 44)
           leading += width + 6
         }
 

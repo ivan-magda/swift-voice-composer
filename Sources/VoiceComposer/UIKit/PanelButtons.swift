@@ -98,8 +98,8 @@
     }
 
     private func updatePlayer(_ state: ComposerState) {
-      remove.isHidden = !state.showsRecorder || state.stage == .preparing
-      remove.isEnabled = state.submission == nil
+      remove.isHidden = !state.showsTrack
+      remove.isEnabled = state.submission == nil && state.stage != .preparing
       remove.apply("trash", label: ComposerLabel.delete.title)
       play.isHidden = !state.showsPlayer
       play.isEnabled = state.canPlay
@@ -174,7 +174,7 @@
       style.cornerStyle = .capsule
       style.image = symbol.isEmpty ? nil : UIImage(systemName: symbol)
       let font = UIFont.preferredFont(forTextStyle: title == nil ? .body : .footnote)
-      let symbolSize = min(title == nil ? 22 : 17, font.pointSize)
+      let symbolSize = min(title != nil ? 17 : plain ? 14 : 22, font.pointSize)
       style.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
         pointSize: symbolSize,
         weight: .semibold
@@ -191,22 +191,32 @@
         }
       }
 
-      if symbol == "trash" {
+      if !primary && !plain {
+        // One accent leads to the result. Everything else stays quiet.
         style.baseForegroundColor = .label
-        style.baseBackgroundColor = .secondaryLabel
+        if symbol == "sparkles" {
+          style.imageColorTransformer = UIConfigurationColorTransformer { _ in .tintColor }
+        }
       }
 
       if recording {
         style.baseBackgroundColor = .systemRed
       }
 
-      let changesSymbol = configuration?.image != style.image && configuration?.title == title
-      configuration = style
-      if changesSymbol && window != nil && !isHidden && !UIAccessibility.isReduceMotionEnabled {
-        let fade = CATransition()
-        fade.type = .fade
-        fade.duration = 0.18
-        imageView?.layer.add(fade, forKey: "composerSymbol")
+      let animated = window != nil && !isHidden && !UIAccessibility.isReduceMotionEnabled
+      let changesSymbol = configuration?.image != style.image
+      let changesTitle = configuration?.title != style.title
+      UIView.performWithoutAnimation {
+        // UIKit would send the old title across the panel while the button itself moves.
+        configuration = style
+        layoutIfNeeded()
+      }
+
+      if animated && changesSymbol {
+        imageView?.layer.add(.appearance(duration: 0.18), forKey: "composerSymbol")
+      }
+      if animated && changesTitle {
+        titleLabel?.layer.add(.appearance(duration: 0.18), forKey: "composerTitle")
       }
 
       accessibilityLabel = label
@@ -218,10 +228,10 @@
       }
 
       if #available(iOS 26, macCatalyst 26, *), !UIAccessibility.isReduceTransparencyEnabled {
-        return primary ? .prominentGlass() : .tinted()
+        return primary ? .prominentGlass() : .glass()
       }
 
-      return primary ? .filled() : .tinted()
+      return primary ? .filled() : .gray()
     }
   }
 #endif

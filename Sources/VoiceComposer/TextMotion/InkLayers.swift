@@ -16,19 +16,21 @@ enum InkLayers {
     layer.masksToBounds = true
     host.addSublayer(layer)
 
-    guard let visible = field.presentation()?.bounds.height,
-      visible > 0, visible + 1 < field.bounds.height
-    else {
-      return
-    }
+    #if os(macOS)
+      guard let visible = field.presentation()?.bounds.height,
+        visible > 0, visible + 1 < field.bounds.height
+      else {
+        return
+      }
 
-    // A new line can arrive before the card's lower edge has reached its target.
-    let opening = CABasicAnimation(keyPath: "bounds.size.height")
-    opening.fromValue = visible
-    opening.toValue = field.bounds.height
-    opening.duration = 0.33
-    opening.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
-    layer.add(opening, forKey: "reflow")
+      // A new line can arrive before the card's lower edge has reached its target.
+      let opening = CABasicAnimation(keyPath: "bounds.size.height")
+      opening.fromValue = visible
+      opening.toValue = field.bounds.height
+      opening.duration = 0.33
+      opening.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
+      layer.add(opening, forKey: "reflow")
+    #endif
   }
 
   static func word(

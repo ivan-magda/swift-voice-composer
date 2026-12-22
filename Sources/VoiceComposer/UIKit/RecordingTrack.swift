@@ -3,53 +3,33 @@
 
   final class RecordingTrack: UIControl {
     var onSeek: ((TimeInterval) -> Void)?
-    private let time = UILabel()
-    private let playBubble = UIView()
-    private let recordingLight = UIView()
-    private let waveform = CAShapeLayer()
-    private let elapsedWaveform = CAShapeLayer()
-    private let playbackMask = CALayer()
+    let clock = UILabel()
+    let elapsed = UILabel()
+    let playBubble = UIView()
+    let recordingLight = UIView()
+    let live = LiveWaveform()
+    let overview = CALayer()
+    let waveform = CAShapeLayer()
+    let elapsedWaveform = CAShapeLayer()
+    let playbackMask = CALayer()
     private var lastPlotSize: CGSize = .zero
-    private var plotDirty = true
+    var plotDirty = true
     private var duration: TimeInterval = 0
     private var position: TimeInterval = 0
     private var preview: TimeInterval?
     private var levels: [Float] = []
-    private var reviewing = false
+    var reviewing = false
+    private var recording = false
     private let dust = WaveformParticles()
 
     override init(frame: CGRect) {
       super.init(frame: frame)
-      backgroundColor = .secondarySystemBackground
+      backgroundColor = .composerSurface
       layer.cornerRadius = 23
       layer.cornerCurve = .continuous
       clipsToBounds = true
-      waveform.lineCap = .round
-      elapsedWaveform.lineCap = .round
-      playbackMask.backgroundColor = UIColor.black.cgColor
-      elapsedWaveform.mask = playbackMask
-      layer.addSublayer(waveform)
-      layer.addSublayer(elapsedWaveform)
-      playBubble.isUserInteractionEnabled = false
-      playBubble.layer.cornerRadius = 15
-      playBubble.layer.cornerCurve = .continuous
-      playBubble.layer.borderWidth = 0.5
-      playBubble.layer.borderColor = UIColor.white.withAlphaComponent(0.45).cgColor
-      addSubview(playBubble)
-
-      recordingLight.isUserInteractionEnabled = false
-      recordingLight.backgroundColor = .systemRed
-      recordingLight.layer.cornerRadius = 4.5
-      addSubview(recordingLight)
-      time.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
-      time.textColor = .label
-      time.adjustsFontForContentSizeCategory = true
-      time.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
-        for: time.font,
-        maximumPointSize: 19
-      )
-      time.isAccessibilityElement = false
-      addSubview(time)
+      configureWaveforms()
+      configureClocks()
       accessibilityIdentifier = "voiceComposer.track"
       isAccessibilityElement = true
     }
@@ -61,29 +41,37 @@
 
     func update(_ state: ComposerState) {
       dust.update(state)
-      let changesMode = reviewing != state.showsPlayer
-      reviewing = state.showsPlayer
-      plotDirty = plotDirty || changesMode || state.voice?.levels.count != levels.count
       isEnabled = state.canPlay
       if !isEnabled {
         preview = nil
       }
-      updateLight(active: state.stage == .recording)
+
+      // Preparing another take keeps the finished one on screen until new audio arrives.
+      guard state.stage != .preparing else {
+        return
+      }
+
+      let starts = state.stage == .recording && !recording
+      let changesMode = reviewing != state.showsPlayer || starts
+      let samples = state.voice?.levels ?? []
+      recording = state.stage == .recording
+      reviewing = state.showsPlayer
+      plotDirty = plotDirty || changesMode || samples.count != levels.count
       duration = state.voice?.duration ?? 0
       position = state.position
-      levels = state.voice?.levels ?? []
-      if changesMode {
-        let target: UIColor = reviewing ? playerColor : .secondarySystemBackground
-        UIView.animate(
-          withDuration: UIAccessibility.isReduceMotionEnabled ? 0.12 : 0.28,
-          delay: 0,
-          options: [.allowUserInteraction, .beginFromCurrentState]
-        ) {
-          self.backgroundColor = target
-        }
-        time.textColor = reviewing ? .white : .label
-        plotDirty = true
+      levels = samples
+
+      if starts {
+        live.begin(with: samples, duration: duration)
+      } else if recording, let level = samples.last {
+        live.append(level, at: duration)
       }
+
+      updateLight(active: recording)
+      if changesMode {
+        exchangeFaces()
+      }
+
       accessibilityLabel = reviewing ? ComposerLabel.seek.title : ComposerLabel.recording.title
       accessibilityTraits = isEnabled ? .adjustable : .staticText
       refresh()
@@ -92,10 +80,19 @@
     override func layoutSubviews() {
       super.layoutSubviews()
       recordingLight.frame = CGRect(x: 15, y: bounds.midY - 4.5, width: 9, height: 9)
-      time.sizeToFit()
-      positionClock()
-      if plotDirty || lastPlotSize != bounds.size {
-        redrawWaveform()
+      positionClocks()
+      updateBorder()
+
+      if recording {
+        let start = recordingLight.frame.maxX + 9
+        let end = elapsed.frame.minX - 9
+        live.layout(
+          in: CGRect(x: start, y: 0, width: max(0, end - start), height: bounds.height),
+          color: tintColor.cgColor,
+          animated: window != nil && !UIAccessibility.isReduceMotionEnabled
+        )
+      } else if plotDirty || lastPlotSize != bounds.size {
+        redrawOverview()
       }
       updateMask()
     }
@@ -159,11 +156,11 @@
 
   extension RecordingTrack {
     private var useCentralClock: Bool {
-      reviewing && bounds.width >= 170
+      bounds.width >= 170
         && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
     }
 
-    private var playerColor: UIColor {
+    var playerColor: UIColor {
       let accent = tintColor.resolvedColor(with: traitCollection)
       var hue: CGFloat = 0
       var saturation: CGFloat = 0
@@ -183,44 +180,43 @@
     }
 
     private var content: CGRect {
-      let start: CGFloat = reviewing ? 12 : 33
-      let end = reviewing ? bounds.maxX - 12 : bounds.maxX - 64
-      return CGRect(x: start, y: 0, width: max(1, end - start), height: bounds.height)
+      CGRect(x: 14, y: 0, width: max(1, bounds.maxX - 28), height: bounds.height)
     }
 
-    private func positionClock() {
-      let wide = useCentralClock
-      let center = wide ? bounds.midX + 10 : bounds.maxX - 12 - time.bounds.midX
-      time.center = CGPoint(x: center, y: bounds.midY)
-      let width = time.bounds.width + 42
-      playBubble.frame = CGRect(
-        x: bounds.midX - width / 2,
-        y: bounds.midY - 15,
-        width: width,
-        height: 30
-      )
-      playBubble.isHidden = !wide
-      playBubble.backgroundColor = playerColor
+    private func positionClocks() {
+      // The capsule may be mid-flight. Its labels belong at their final places right away.
+      UIView.performWithoutAnimation {
+        clock.sizeToFit()
+        elapsed.sizeToFit()
+        elapsed.center = CGPoint(x: bounds.maxX - 14 - elapsed.bounds.midX, y: bounds.midY)
+
+        let wide = useCentralClock
+        let middle = wide ? bounds.midX + 10 : bounds.maxX - 12 - clock.bounds.midX
+        clock.center = CGPoint(x: middle, y: bounds.midY)
+        let width = clock.bounds.width + 38
+        playBubble.bounds.size = CGSize(width: width, height: 30)
+        playBubble.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        playBubble.isHidden = !wide || !reviewing
+        playBubble.backgroundColor = playerColor
+      }
     }
 
-    private func redrawWaveform() {
+    private func redrawOverview() {
       let path = UIBezierPath()
       for bar in bars {
         path.append(UIBezierPath(roundedRect: bar, cornerRadius: bar.width / 2))
       }
-      if reviewing {
-        for edge in [content.minX - 3, content.maxX + 3] {
-          let rect = CGRect(x: edge, y: bounds.midY - 6, width: 2.5, height: 12)
-          path.append(UIBezierPath(roundedRect: rect, cornerRadius: 1.25))
-        }
+      for edge in [content.minX - 5, content.maxX + 2.5] {
+        let rect = CGRect(x: edge, y: bounds.midY - 7, width: 2.5, height: 14)
+        path.append(UIBezierPath(roundedRect: rect, cornerRadius: 1.25))
       }
 
       CATransaction.begin()
       CATransaction.setDisableActions(true)
+      overview.frame = bounds
       waveform.frame = bounds
       waveform.path = path.cgPath
-      waveform.fillColor =
-        reviewing ? UIColor.white.withAlphaComponent(0.5).cgColor : tintColor.cgColor
+      waveform.fillColor = UIColor.white.withAlphaComponent(0.5).cgColor
       elapsedWaveform.frame = bounds
       elapsedWaveform.path = path.cgPath
       elapsedWaveform.fillColor = UIColor.white.cgColor
@@ -231,7 +227,7 @@
 
     private func updateMask() {
       let progress = duration > 0 ? (preview ?? position) / duration : 0
-      let width = reviewing && progress > 0 ? content.minX + content.width * progress : 0
+      let width = progress > 0 ? content.minX + content.width * progress : 0
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       playbackMask.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
@@ -260,18 +256,22 @@
     }
 
     private var bars: [CGRect] {
-      let start = reviewing && !useCentralClock ? max(43, content.minX) : content.minX
-      let end = reviewing && !useCentralClock ? max(start + 1, time.frame.minX - 7) : content.maxX
-      let count = max(1, Int((end - start) / 3.6))
+      let start = useCentralClock ? content.minX + 2 : max(43, content.minX)
+      let end = useCentralClock ? content.maxX - 2 : max(start + 1, clock.frame.minX - 7)
+      let count = max(1, Int((end - start) / LiveWaveform.pitch))
+      let gap = (end - start - CGFloat(count) * LiveWaveform.pitch) / 2
       let peaks = Waveform.peaks(levels, columns: count)
-      return peaks.enumerated().map { index, peak in
-        let height = 3 + peak * 26
-        return CGRect(
-          x: start + CGFloat(index) * 3.6,
+      return peaks.enumerated().compactMap { index, peak in
+        let height = Waveform.height(peak)
+        let bar = CGRect(
+          x: start + gap + CGFloat(index) * LiveWaveform.pitch,
           y: bounds.midY - height / 2,
-          width: 2.25,
+          width: LiveWaveform.barWidth,
           height: height
         )
+        // A bar cut by the badge reads as a drawing error.
+        let badge = playBubble.frame.insetBy(dx: -3, dy: -bounds.height)
+        return useCentralClock && bar.intersects(badge) ? nil : bar
       }
     }
 
@@ -283,10 +283,15 @@
 
     private func refresh() {
       let seconds = preview ?? (reviewing && position > 0 ? position : duration)
-      time.text = Waveform.time(seconds)
-      accessibilityValue = time.text
+      let digits = Waveform.time(seconds)
+      if clock.text != digits {
+        clock.text = digits
+        accessibilityValue = digits
+      }
+      if recording {
+        elapsed.text = Waveform.elapsed(duration)
+      }
       setNeedsLayout()
-      setNeedsDisplay()
     }
 
     func scatter(in container: ComposerSurface) {
