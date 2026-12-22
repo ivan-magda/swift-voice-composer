@@ -1,0 +1,89 @@
+import SwiftUI
+import VoiceComposer
+
+struct DemoWindow: View {
+  @StateObject private var chat = DemoDocument(.chat)
+  @StateObject private var notes = DemoDocument(.notes)
+  @State private var selection: DemoDocument.Kind =
+    CommandLine.arguments.contains("-notes") ? .notes : .chat
+
+  #if DEBUG
+    @State private var startSample = CommandLine.arguments.contains("-record")
+  #endif
+
+  private var document: DemoDocument {
+    selection == .chat ? chat : notes
+  }
+
+  var body: some View {
+    NavigationStack {
+      documentView
+        .id(ObjectIdentifier(document.session))
+        .navigationTitle("Voice Composer")
+        #if os(iOS)
+          .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+          #if DEBUG
+            ToolbarItem(placement: .navigation) {
+              InputMenu(document: document, session: document.session)
+            }
+          #endif
+
+          ToolbarItem(placement: .principal) {
+            Picker("Document", selection: $selection) {
+              Text("Chat").tag(DemoDocument.Kind.chat)
+              Text("Notes").tag(DemoDocument.Kind.notes)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .accessibilityIdentifier("demo.document")
+          }
+
+          ToolbarItem(placement: .primaryAction) {
+            OptionsMenu(document: document, session: document.session)
+          }
+        }
+        #if DEBUG
+          .task {
+            guard startSample else { return }
+            startSample = false
+
+            await Task.yield()
+            guard !Task.isCancelled, document.usesSample else { return }
+
+            startDemoRecording(document.session)
+          }
+        #endif
+    }
+  }
+
+  @ViewBuilder
+  private var documentView: some View {
+    if document.native {
+      NativeDocument(document: document)
+    } else {
+      Timeline(document: document, session: document.session)
+        .voiceComposer(
+          text: document.kind == .notes ? $notes.draft : nil,
+          configuration: document.configuration,
+          session: document.session,
+          leading: {
+            if document.kind == .notes, document.controls != .audioOnly {
+              Button(action: document.insertDate) {
+                Label("Insert date", systemImage: "calendar.badge.plus")
+                  .labelStyle(.iconOnly)
+                  .frame(minWidth: 44, minHeight: 44)
+                  .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+              .disabled(!document.draft.isEmpty)
+              .help("Start a note with today’s date")
+              .accessibilityIdentifier("demo.insertDate")
+            }
+          },
+          onSubmit: document.accept
+        )
+    }
+  }
+}

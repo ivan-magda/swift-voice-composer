@@ -1,0 +1,309 @@
+#if DEBUG
+  import AVFAudio
+  import Foundation
+
+  @testable import VoiceComposer
+
+  @MainActor
+  func makeDemoSession() -> VoiceComposerSession {
+    VoiceComposerSession(media: ScriptedMedia())
+  }
+
+  @MainActor
+  func startDemoRecording(_ session: VoiceComposerSession) {
+    guard session.media is ScriptedMedia, session.phase == .idle else {
+      return
+    }
+
+    session.send(.action(.capture(.start)))
+  }
+
+  // MARK: - Prerecorded phrases
+
+  /// Station.m4a contains three synthetic Samantha utterances at 24 kHz, losslessly encoded.
+  /// Each start adds one whole phrase, even on an early pause. The last word arrives late.
+  private struct Phrase: Sendable {
+    let text: String
+    let frames: Range<Int>
+    let wordTicks: [Int]
+
+    static let script = [
+      Phrase(
+        text: "Let’s meet, let’s meet at seven by the station.",
+        frames: 0..<72_000,
+        wordTicks: [6, 12, 21, 26, 30, 36, 39, 43]
+      ),
+      Phrase(
+        text: "I’ll bring coffee.",
+        frames: 72_000..<100_800,
+        wordTicks: [5, 10]
+      ),
+      Phrase(
+        text: "See you there.",
+        frames: 100_800..<124_800,
+        wordTicks: [4, 8]
+      ),
+    ]
+
+    // Show a new level every 50 ms. Bound silent padding to 15 seconds per phrase.
+    static let framesPerTick = 1_200
+    static let tickLimit = 300
+
+    @concurrent
+    func read() async throws -> [Float] {
+      guard let url = Bundle.main.url(forResource: "Station", withExtension: "m4a") else {
+        throw VoiceComposerError.recordingFailed
+      }
+
+      let file = try AVAudioFile(forReading: url)
+      file.framePosition = AVAudioFramePosition(frames.lowerBound)
+
+      guard
+        let buffer = AVAudioPCMBuffer(
+          pcmFormat: file.processingFormat,
+          frameCapacity: AVAudioFrameCount(frames.count)
+        )
+      else {
+        throw VoiceComposerError.recordingFailed
+      }
+
+      try file.read(into: buffer)
+
+      guard let channel = buffer.floatChannelData?.pointee, buffer.frameLength == frames.count
+      else {
+        throw VoiceComposerError.recordingFailed
+      }
+
+      return Array(UnsafeBufferPointer(start: channel, count: frames.count))
+    }
+  }
+
+  private struct Take: Sendable {
+    let id: UUID
+    let phrase: Phrase
+    let samples: [Float]
+    let transcribes: Bool
+    var tick = 0
+
+    var duration: TimeInterval {
+      Double(tick * Phrase.framesPerTick) / AudioSegment.sampleRate
+    }
+
+    var level: Float {
+      let end = tick * Phrase.framesPerTick
+      guard end <= samples.count else {
+        return 0
+      }
+
+      let frames = samples[(end - Phrase.framesPerTick)..<end]
+      let peak = frames.reduce(Float.zero) { max($0, abs($1)) }
+      return sqrt(peak)
+    }
+
+    @concurrent
+    func save(in workspace: AudioWorkspace?) async throws -> AudioSegment {
+      let frames = max(samples.count, tick * Phrase.framesPerTick)
+      let writer = try SegmentWriter(
+        workspace: workspace ?? AudioWorkspace(),
+        sampleRate: AudioSegment.sampleRate,
+        maximumFrames: frames
+      )
+
+      _ = try writer.append(samples)
+      if frames > samples.count {
+        _ = try writer.append(Array(repeating: 0, count: frames - samples.count))
+      }
+
+      guard let segment = try writer.close() else {
+        throw VoiceComposerError.recordingFailed
+      }
+
+      return segment
+    }
+  }
+
+  // MARK: - Scripted input
+
+  @MainActor
+  private final class ScriptedMedia: ComposerMedia {
+    var emit: ((ComposerEvent) -> Void)?
+
+    private var segments: [AudioSegment] = []
+    private var audio = DraftAudio()
+    private var active: Take?
+    private var capture: Task<Void, Never>?
+    private var playback: Task<Void, Never>?
+
+    private var duration: TimeInterval {
+      segments.reduce(0) { $0 + $1.duration }
+    }
+
+    isolated deinit {
+      discard()
+    }
+
+    func start(_ id: UUID, configuration: VoiceComposerConfiguration) {
+      guard segments.count < Phrase.script.count else {
+        emit?(.action(.capture(.startFailed(id, .recordingLimitReached))))
+        return
+      }
+
+      let phrase = Phrase.script[segments.count]
+      let transcribes = configuration.submissionMode != .audioOnly
+
+      capture = Task { [weak self] in
+        do {
+          let samples = try await phrase.read()
+          try Task.checkCancellation()
+          self?.active = Take(id: id, phrase: phrase, samples: samples, transcribes: transcribes)
+          self?.emit?(
+            .action(.capture(.started(id, recognition: transcribes ? .listening : .disabled)))
+          )
+
+          let start = ContinuousClock.now
+          for tick in 1...Phrase.tickLimit {
+            try await Task.sleep(until: start + .milliseconds(tick * 50), clock: .continuous)
+            self?.advance(to: tick)
+          }
+
+          self?.pause()
+        } catch {
+          if !Task.isCancelled {
+            self?.emit?(.action(.capture(.startFailed(id, .recordingFailed))))
+          }
+        }
+      }
+    }
+
+    func pause() {
+      capture?.cancel()
+      guard let take = active else {
+        return
+      }
+
+      active = nil
+      emit?(.action(.capture(.stopped(take.id))))
+      let workspace = segments.first?.file.workspace
+
+      capture = Task { [weak self] in
+        let segment = try? await take.save(in: workspace)
+        guard !Task.isCancelled else {
+          return
+        }
+
+        self?.finishAudio(take, segment: segment)
+
+        if take.transcribes {
+          try? await Task.sleep(for: .milliseconds(1_300))
+          guard !Task.isCancelled else {
+            return
+          }
+
+          self?.emit?(.recognized(take.id, .final(take.phrase.text)))
+        }
+      }
+    }
+
+    func discard() {
+      capture?.cancel()
+      active = nil
+      stopPlayback()
+      audio.discard()
+      segments.removeAll()
+    }
+
+    func revokeAccess() {
+      audio.revokeAccess()
+    }
+
+    func supportsEnhancement(_ configuration: VoiceComposerConfiguration) -> Bool {
+      if case .disabled = configuration.textEnhancement {
+        return false
+      }
+
+      return true
+    }
+
+    func improve(_ text: String, configuration: VoiceComposerConfiguration) async throws -> String {
+      try await Task.sleep(for: .milliseconds(830))
+      return text.replacingOccurrences(of: "Let’s meet, let’s meet", with: "Let’s meet")
+    }
+  }
+
+  // MARK: - Timing and waveform
+
+  extension ScriptedMedia {
+    private func advance(to tick: Int) {
+      active?.tick = tick
+      guard let take = active else {
+        return
+      }
+
+      let progress = CaptureEvent.progress(
+        take.id,
+        duration: duration + take.duration,
+        level: take.level
+      )
+      emit?(.action(.capture(progress)))
+
+      if take.transcribes, let index = take.phrase.wordTicks.firstIndex(of: tick) {
+        let words = take.phrase.text.split(separator: " ").prefix(index + 1)
+        emit?(.recognized(take.id, .partial(words.joined(separator: " "))))
+      }
+    }
+
+    private func finishAudio(_ take: Take, segment: AudioSegment?) {
+      let id = take.id
+      guard let segment else {
+        emit?(.audioReady(id, duration: duration, complete: false, error: .recordingFailed))
+        return
+      }
+
+      segments.append(segment)
+      audio = DraftAudio(segments: segments)
+      let end = segments.count == Phrase.script.count || take.tick == Phrase.tickLimit
+      emit?(
+        .audioReady(
+          id,
+          duration: duration,
+          complete: true,
+          error: end ? .recordingLimitReached : nil
+        )
+      )
+    }
+  }
+
+  // MARK: - Real playback and export
+
+  extension ScriptedMedia {
+    func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement) {
+      playback = Task { [weak self, audio, emit] in
+        guard !Task.isCancelled else {
+          return
+        }
+
+        do {
+          try await audio.play(
+            from: position,
+            management: management,
+            onProgress: { emit?(.action(.player(.playbackProgress(id, $0)))) },
+            onEnd: { emit?(.action(.player(.playbackEnded(id, $0)))) }
+          )
+          self?.emit?(.action(.player(.playbackStarted(id))))
+        } catch {
+          let failure = error as? VoiceComposerError ?? .playbackFailed
+          self?.emit?(.action(.player(.playbackEnded(id, failure))))
+        }
+      }
+    }
+
+    func stopPlayback() {
+      playback?.cancel()
+      audio.stopPlayback()
+    }
+
+    func export() async throws -> any RecordingLease {
+      try await audio.export()
+    }
+  }
+#endif

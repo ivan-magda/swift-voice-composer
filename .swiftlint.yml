@@ -2,6 +2,8 @@ included:
   - Sources
   - Tests
   - Package.swift
+  - Example
+  - docs/experiments
 
 disabled_rules:
   # swift-format decides these.

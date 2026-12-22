@@ -11,7 +11,7 @@ VoiceComposer is an open-source Swift package for iOS and iPadOS 16+ and macOS 1
 ## Commands
 
 - `make format`, inspect the diff, then `make check` (strict lint, simulator tests) before calling a Swift change done.
-- Use `make test` for simulator tests and `make test DESTINATION='platform=macOS'` for native Mac tests. Keep both paths on Xcode. Override the simulator with `DESTINATION`.
+- Use `make test` for simulator tests and `make test DESTINATION='platform=macOS'` for native Mac tests. Keep both paths on Xcode. Override the simulator with `DESTINATION`. Use `make test-ui` for the scripted demo UI tests.
 
 ## Code style
 
@@ -36,4 +36,5 @@ Readability is a requirement for every change, including tests, previews and com
 
 - `uikit-expert` for the panel, `swiftui-expert-skill` for the wrapper, `swift-concurrency` for isolation and cancellation, `mobile-design-ios` for appearance (its iOS 26 advice needs an iOS 16 fallback).
 - `pragmatic-testing` before touching tests, then `swift-testing-expert`; `swiftui-pro` for SwiftUI review.
-- Get an independent review from another model before calling significant work done: `cross-review` for code, diffs and PRs, `cross-check` for plans, PRD changes and research. Skip it for trivial edits. Verify every finding against the code and PRD, fix only confirmed ones, and reject needlessly defensive suggestions.
+- Use `cross-check` with another model for plans, architecture decisions, PRD changes and research.
+- Run `cross-review` before committing a change and before completing a task spanning several commits. Review the integration across those commits. Verify each finding against the code and PRD. Fix only confirmed issues.

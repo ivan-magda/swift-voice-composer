@@ -1,7 +1,7 @@
 DESTINATION ?= platform=iOS Simulator,name=iPhone 17 Pro
-SOURCES = Package.swift Sources Tests
+SOURCES = Package.swift Sources Tests Example docs/experiments
 
-.PHONY: check format lint test
+.PHONY: check format lint test test-mac test-ui
 
 check: lint test
 
@@ -14,3 +14,10 @@ lint:
 
 test:
 	xcodebuild test -scheme swift-voice-composer -destination '$(DESTINATION)' -quiet
+
+test-mac:
+	$(MAKE) test DESTINATION='platform=macOS'
+
+test-ui:
+	xcodebuild test -project Example/VoiceComposerDemo.xcodeproj -scheme VoiceComposerDemo \
+		-destination '$(DESTINATION)' -parallel-testing-enabled NO -quiet

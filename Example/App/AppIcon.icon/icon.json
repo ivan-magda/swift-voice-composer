@@ -1,0 +1,30 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.16000,0.31000,0.78000,1.00000"
+  },
+  "groups": [
+    {
+      "name": "Recording",
+      "layers": [
+        {
+          "name": "Voice",
+          "image-name": "Voice.svg",
+          "fill-specializations": [
+            { "appearance": "dark", "value": { "solid": "srgb:0.91,0.96,1.00,1.00" } }
+          ]
+        }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.4 },
+      "translucency": { "enabled": false, "value": 0 }
+    },
+    {
+      "name": "Message",
+      "layers": [
+        { "name": "Bubble", "image-name": "Bubble.svg" }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.35 },
+      "translucency": { "enabled": true, "value": 0.56 }
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}

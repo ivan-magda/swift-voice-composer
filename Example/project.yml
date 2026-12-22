@@ -1,0 +1,69 @@
+name: VoiceComposerDemo
+options:
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+packages:
+  VoiceComposer:
+    path: ..
+fileGroups:
+  - Info.plist
+  - AudioInput.entitlements
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_FILE: Info.plist
+    INFOPLIST_KEY_NSMicrophoneUsageDescription: Record your voice so you can play it back or save it in this demo.
+    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transcribe your speech on this device so you can edit your words.
+    INFOPLIST_KEY_CFBundleDisplayName: Voice Composer
+    MARKETING_VERSION: 1.0
+    CURRENT_PROJECT_VERSION: 1
+    CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: AudioInput.entitlements
+    ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
+  configs:
+    Debug:
+      ENABLE_TESTABILITY: YES
+    Release:
+      EXCLUDED_SOURCE_FILE_NAMES: Station.m4a
+targetTemplates:
+  Demo:
+    type: application
+    sources:
+      - App
+      - ScriptedSession.swift
+    dependencies:
+      - package: VoiceComposer
+    scheme: {}
+targets:
+  VoiceComposerDemo:
+    templates: [Demo]
+    platform: iOS
+    scheme:
+      testTargets: [VoiceComposerUITests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.demo
+      TARGETED_DEVICE_FAMILY: "1,2"
+      SUPPORTS_MACCATALYST: YES
+      CODE_SIGN_IDENTITY[sdk=macosx*]: "-"
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown
+  VoiceComposerDemoMac:
+    templates: [Demo]
+    platform: macOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.demo.mac
+      INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+  VoiceComposerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: VoiceComposerDemo
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.demo.uitests
+      TEST_TARGET_NAME: VoiceComposerDemo
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
