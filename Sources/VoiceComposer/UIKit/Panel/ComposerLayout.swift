@@ -251,12 +251,17 @@
         status, actions.enhance, actions.restore, actions.review, actions.undoEnhancement,
       ]
       let edge = views.filter { !$0.isHidden }.reduce(top) { min($0, $1.frame.minY) }
-      let height = bounds.maxY - edge + 64
+      let reserved = bounds.maxY - (owner?.intrinsicContentSize.height ?? 0)
+      // The document may rest right above the bar. Only a card that covers it needs a wash.
+      let height = bounds.maxY - edge + (edge < reserved ? 64 : 12)
+      let frame = CGRect(x: 0, y: bounds.maxY - height, width: bounds.width, height: height)
+      let settled = backdrop.frame.width == frame.width && backdrop.frame.maxY == frame.maxY
       let background = UIColor.systemBackground
       let opacity: CGFloat = UIAccessibility.isReduceTransparencyEnabled ? 1 : 0.96
       CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      backdrop.frame = CGRect(x: 0, y: bounds.maxY - height, width: bounds.width, height: height)
+      CATransaction.setDisableActions(!settled || UIAccessibility.isReduceMotionEnabled)
+      CATransaction.setAnimationDuration(0.3)
+      backdrop.frame = frame
       backdrop.colors = [
         background.withAlphaComponent(0).cgColor,
         background.withAlphaComponent(opacity).cgColor,

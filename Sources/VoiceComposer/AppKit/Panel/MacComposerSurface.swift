@@ -68,8 +68,11 @@
         starting: color.withAlphaComponent(0),
         ending: color.withAlphaComponent(opaque ? 1 : 0.97)
       )
+      // The document may rest right above the bar. Only a card that covers it needs a wash.
+      let reserved = bounds.maxY - (owner?.intrinsicContentSize.height ?? 0)
+      let rise: CGFloat = backdropTop < reserved ? 50 : 12
       gradient?.draw(
-        from: NSPoint(x: 0, y: backdropTop - 50),
+        from: NSPoint(x: 0, y: backdropTop - rise),
         to: NSPoint(x: 0, y: backdropTop),
         options: .drawsAfterEndingLocation
       )
