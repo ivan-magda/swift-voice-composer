@@ -29,6 +29,31 @@
       #expect(digits.maxX < surface.track.playBubble.frame.maxX + surface.track.frame.minX)
     }
 
+    @Test func aNewTextSizeMakesRoomInTheFinishedWaveform() throws {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      let surface = makeSurface(width: 390)
+      window.addSubview(surface)
+      surface.traitOverrides.preferredContentSizeCategory = .large
+      var state = ComposerState()
+      _ = try state.review()
+      state.voice?.levels = Array(repeating: 0.5, count: 40)
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // when
+      surface.traitOverrides.preferredContentSizeCategory = .accessibilityLarge
+      surface.updateTraitsIfNeeded()
+      surface.layoutIfNeeded()
+
+      // then
+      let track = surface.track
+      let bars = try #require(track.waveform.path).boundingBoxOfPath
+      #expect(track.playBubble.isHidden)
+      #expect(bars.minX >= 43)
+      #expect(bars.maxX <= track.clock.frame.minX)
+    }
+
     @Test func aWideAccessoryKeepsItsContentWidth() {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())

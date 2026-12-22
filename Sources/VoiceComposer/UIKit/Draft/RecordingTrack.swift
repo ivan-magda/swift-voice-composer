@@ -109,6 +109,16 @@
       setNeedsLayout()
     }
 
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+      super.traitCollectionDidChange(previous)
+      let size = traitCollection.preferredContentSizeCategory
+      if previous?.preferredContentSizeCategory != size {
+        // The bars leave room for the clock, which has just changed its size.
+        plotDirty = true
+        setNeedsLayout()
+      }
+    }
+
     override func didMoveToWindow() {
       super.didMoveToWindow()
       if window == nil {
