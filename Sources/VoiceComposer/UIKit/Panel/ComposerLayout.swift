@@ -29,8 +29,27 @@
       layoutBackdrop(above: top)
       bubble.layer.borderWidth = UIAccessibility.isDarkerSystemColorsEnabled ? 1.5 : 0.5
       bubble.layer.borderColor = UIColor.separator.cgColor
-      bubble.layer.shadowPath =
-        UIBezierPath(roundedRect: bubble.bounds, cornerRadius: Metrics.cornerRadius).cgPath
+      outlineShadow()
+    }
+
+    /// UIKit animates the card but not its shadow's outline.
+    private func outlineShadow() {
+      func outline(_ rect: CGRect) -> CGPath {
+        UIBezierPath(roundedRect: rect, cornerRadius: Metrics.cornerRadius).cgPath
+      }
+
+      let layer = bubble.layer
+      layer.shadowPath = outline(bubble.bounds)
+      guard let resize = layer.animation(forKey: "bounds.size"), let visible = layer.presentation()
+      else {
+        return
+      }
+
+      let travel = CABasicAnimation(keyPath: "shadowPath")
+      travel.fromValue = outline(visible.bounds)
+      travel.duration = resize.duration
+      travel.timingFunction = resize.timingFunction
+      layer.add(travel, forKey: "shadowPath")
     }
   }
 
@@ -140,9 +159,10 @@
         height: row.height
       )
 
-      // The same words keep their line breaks until the first manual edit.
+      // The same words keep their line breaks. Improved ones get the whole field.
+      let improved = state.editor.reveal != nil || state.editor.beforeEnhancement != nil
       let keepsColumn =
-        state.voice != nil && state.usesDirectActions && !separatesActions(in: row)
+        state.voice != nil && !improved && state.usesDirectActions && !separatesActions(in: row)
       let width = max(60, action - Metrics.gap - trailing - start)
       setTextInset(keepsColumn ? directActionWidth + 12 - Metrics.action - Metrics.gap : nil)
       let height = textHeight(width: width)

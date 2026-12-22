@@ -71,7 +71,6 @@
       let origins = (Self.anchors(of: surface) + persistent).map { ($0, $0.frame) }
       let field = surface.bubble.frame
       let track = surface.track.frame
-      let confirmation = actions.submitText.frame
 
       // The keyboard should slide in with the animated pass that follows this measurement.
       let focuses = surface.focusAfterLayout
@@ -112,11 +111,6 @@
           if view is PanelButton {
             view.layoutIfNeeded()
           }
-        }
-
-        if entersEditor(surface, from: previous) && visible.contains(actions.submitText) {
-          // The confirmation of the words leaves the card together with the words.
-          actions.submit.frame = confirmation
         }
       }
 
@@ -170,7 +164,6 @@
     private func arrive(on surface: ComposerSurface, from previous: ComposerState) {
       let actions = surface.actions
       let returns = previous.canReturn && surface.state.showsPlayer
-      let enters = entersEditor(surface, from: previous)
 
       for control in Self.controls(of: surface) where !control.isHidden {
         guard !visible.contains(control) || replaced.contains(control) else {
@@ -185,8 +178,6 @@
           // Particles assemble the whole capsule, including this glyph.
           continue
         case actions.enhance where surface.drop.isRising:
-          continue
-        case actions.submit where enters:
           continue
         case actions.play:
           delay = 0.06
@@ -240,7 +231,8 @@
 
         let whole = clears || view === surface.track
         UIView.animate(
-          withDuration: whole ? 0.24 : 0.17,
+          // The field lands where the timeline was.
+          withDuration: clears ? 0.24 : 0.16,
           delay: 0,
           options: [.curveEaseOut, .allowUserInteraction]
         ) {

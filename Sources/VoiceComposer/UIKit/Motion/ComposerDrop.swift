@@ -140,16 +140,25 @@
     private func uncover(_ card: UIView, by rect: CGRect, radius: CGFloat, bloom: CGFloat) {
       let mask = outline ?? CAShapeLayer()
       if outline == nil {
+        mask.shadowOpacity = 1
+        mask.shadowOffset = .zero
         outline = mask
         card.layer.mask = mask
       }
 
-      let margin = bloom * (VoiceGlowView.margin + 6)
       let local = rect.offsetBy(dx: -card.frame.minX, dy: -card.frame.minY)
-        .insetBy(dx: -margin, dy: -margin)
       mask.frame = card.bounds
       mask.path = CGPath(
         roundedRect: local,
+        cornerWidth: radius,
+        cornerHeight: radius,
+        transform: nil
+      )
+      // Light has no outline of its own. Its mask softens as it spreads.
+      let margin = bloom * (VoiceGlowView.margin + 6)
+      mask.shadowRadius = margin / 3
+      mask.shadowPath = CGPath(
+        roundedRect: local.insetBy(dx: -margin, dy: -margin),
         cornerWidth: radius + margin,
         cornerHeight: radius + margin,
         transform: nil

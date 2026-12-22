@@ -21,6 +21,7 @@
       let surface = try #require(container.subviews.compactMap { $0 as? ComposerSurface }.first)
       session.send(.action(.capture(.start)))
       try #require(session.phase == .recording)
+      surface.layoutIfNeeded()
 
       // when
       bar.isHidden = true
@@ -36,6 +37,10 @@
       #expect(session.observer === panel)
       #expect(!surface.isHidden)
       #expect(session.phase == .reviewing)
+
+      // The panel returns at rest instead of replaying the pause nobody saw.
+      let coolingRed = surface.actions.capture.layer.sublayers?.contains { $0 is CAGradientLayer }
+      #expect(coolingRed == false)
     }
 
     @Test func showingAnOldBarCannotTakeBackTheSession() throws {

@@ -44,10 +44,15 @@
       }
     }
 
-    func update(_ state: ComposerState, canReceive: Bool, offersEnhancement: Bool) {
+    func update(
+      _ state: ComposerState,
+      canReceive: Bool,
+      offersEnhancement: Bool,
+      pending: PanelButton?
+    ) {
       updateCapture(state)
       updatePlayer(state)
-      updateSubmission(state, canReceive: canReceive)
+      updateSubmission(state, canReceive: canReceive, pending: pending)
       updateEditing(state, offersEnhancement: offersEnhancement)
     }
   }
@@ -113,7 +118,13 @@
       play.apply(state.isPlaying ? "pause.fill" : "play.fill", label: label.title, plain: true)
     }
 
-    private func updateSubmission(_ state: ComposerState, canReceive: Bool) {
+    private func updateSubmission(
+      _ state: ComposerState,
+      canReceive: Bool,
+      pending: PanelButton?
+    ) {
+      submit.isPending = pending === submit
+      submitText.isPending = pending === submitText
       let direct = state.showsPlayer && state.usesDirectActions
       let format = state.primaryFormat
       let symbol = state.configuration.submitAction == .save ? "checkmark" : "arrow.up"
@@ -121,7 +132,7 @@
       let single = state.showsPlayer && !state.showsPicker && !direct
       let singleTitle = single ? state.actionTitle(format) : nil
       submit.isHidden = !state.showsPlayer && state.stage != .editing
-      submit.isEnabled = canReceive && state.canSubmit(format)
+      submit.isEnabled = submit.isPending || canReceive && state.canSubmit(format)
       submit.apply(
         symbol,
         label: state.actionTitle(format),
@@ -130,7 +141,7 @@
       )
 
       submitText.isHidden = !direct
-      submitText.isEnabled = canReceive && state.canSubmit(.text)
+      submitText.isEnabled = submitText.isPending || canReceive && state.canSubmit(.text)
       submitText.apply(
         symbol,
         label: state.actionTitle(.text),
@@ -224,9 +235,20 @@
         style.baseBackgroundColor = .systemRed
       }
 
-      let animated = window != nil && !isHidden && !UIAccessibility.isReduceMotionEnabled
+      exchange(for: style)
+      accessibilityLabel = label
+    }
+
+    private func exchange(for style: UIButton.Configuration) {
+      let animated = isPresentedInPanel && !isHidden && !UIAccessibility.isReduceMotionEnabled
       let changesSymbol = configuration?.image != style.image
       let changesTitle = configuration?.title != style.title
+      if animated, changesTitle, style.title != nil, configuration?.title != nil,
+        let button = self as? PanelButton
+      {
+        // The width changes at once as well, so the previous capsule fades over the new one.
+        button.dissolve(button.departingCopy())
+      }
       UIView.performWithoutAnimation {
         // UIKit would send the old title across the panel while the button itself moves.
         configuration = style
@@ -234,13 +256,15 @@
       }
 
       if animated && changesSymbol {
-        imageView?.layer.add(.appearance(duration: 0.18), forKey: "composerSymbol")
+        // The previous symbol stays under the new one, so a quick change never leaves a gap.
+        let exchange = CATransition()
+        exchange.type = .fade
+        exchange.duration = 0.18
+        imageView?.layer.add(exchange, forKey: "composerSymbol")
       }
       if animated && changesTitle {
         titleLabel?.layer.add(.appearance(duration: 0.18), forKey: "composerTitle")
       }
-
-      accessibilityLabel = label
     }
 
     private static func composerStyle(primary: Bool, plain: Bool) -> UIButton.Configuration {

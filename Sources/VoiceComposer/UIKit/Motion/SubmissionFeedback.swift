@@ -136,11 +136,11 @@
       // It clears the button, whatever its size, before the microphone grows there.
       let sends = action == .send
       let height = button.bounds.height
-      UIView.animate(withDuration: 0.36, delay: 0, options: .curveEaseOut) {
+      UIView.animate(withDuration: 0.32, delay: 0, options: .curveEaseOut) {
         view.center.y -= sends ? 1.25 * height : height
         view.transform = CGAffineTransform(scaleX: sends ? 0.9 : 1.1, y: 1.1)
       }
-      UIView.animate(withDuration: 0.18, delay: 0.18, options: .curveEaseIn) {
+      UIView.animate(withDuration: 0.16, delay: 0.12, options: .curveEaseIn) {
         view.alpha = 0
       } completion: { _ in
         view.removeFromSuperview()

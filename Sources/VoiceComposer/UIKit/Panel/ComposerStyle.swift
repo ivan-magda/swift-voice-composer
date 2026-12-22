@@ -40,6 +40,14 @@
     }
   }
 
+  extension UIView {
+    /// Whether the panel around this control has already been seen. A panel that returns
+    /// to the screen shows its state at once instead of replaying what it missed.
+    var isPresentedInPanel: Bool {
+      window != nil && (superview as? ComposerSurface)?.presented != false
+    }
+  }
+
   final class InsetLabel: UILabel {
     override func drawText(in rect: CGRect) {
       super.drawText(in: rect.insetBy(dx: 10, dy: 4))

@@ -108,8 +108,8 @@ extension DropFlight {
     }
 
     let card = self == .card
-    let left = edge(initial.minX, target.minX, response: card ? 0.48 : 0.30)
-    let right = edge(initial.maxX, target.maxX, response: card ? 0.48 : 0.36)
+    let left = edge(initial.minX, target.minX, response: card ? 0.38 : 0.30)
+    let right = edge(initial.maxX, target.maxX, response: card ? 0.38 : 0.36)
     let top = edge(initial.minY, target.minY, response: card ? 0.36 : 0.28)
     let bottom = edge(initial.maxY, target.maxY, response: card ? 0.40 : 0.28)
     return CGRect(x: left, y: top, width: max(1, right - left), height: max(1, bottom - top))

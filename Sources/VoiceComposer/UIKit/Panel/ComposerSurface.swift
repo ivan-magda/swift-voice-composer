@@ -247,6 +247,9 @@
       let prompt: ComposerLabel =
         state.isOpening ? .preparing : recording ? .listening : input
       placeholder.text = prompt.title
+      if state.isOpening && !previous.isOpening && presented {
+        placeholder.layer.add(.appearance(after: 0.25), forKey: "composerPreparing")
+      }
       placeholder.isHidden = !field.text.isEmpty
       bubble.isHidden = state.mode == .audioOnly
     }
@@ -262,8 +265,7 @@
     }
 
     private func updateControls(_ previous: ComposerState) {
-      let reviewing = state.showsPlayer
-      let transitioning = previous.showsPlayer != reviewing
+      let transitioning = previous.showsPlayer != state.showsPlayer
       if transitioning && presented && !UIAccessibility.isReduceMotionEnabled {
         if state.canReturn {
           track.scatter(in: self)
@@ -278,11 +280,11 @@
       picker.isEnabled = state.phase == .reviewing
       picker.selectedSegmentIndex = state.selection == .audio ? 1 : 0
 
-      let delegateAvailable = owner?.delegate != nil
       actions.update(
         state,
-        canReceive: delegateAvailable,
-        offersEnhancement: owner?.session.offersEnhancement == true
+        canReceive: owner?.delegate != nil,
+        offersEnhancement: owner?.session.offersEnhancement == true,
+        pending: state.submission == nil ? nil : submission.source
       )
       status.text = state.status?.title
       status.isHidden = state.status == nil

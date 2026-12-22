@@ -19,6 +19,8 @@
     }
 
     /// Shown before the ordinary field, as wide as its content while the field stays usable.
+    /// Size it with constraints or an intrinsic size. After its content changes size, call
+    /// `setNeedsLayout()` on this view.
     public var leadingView: UIView? {
       didSet { replace(oldValue, with: leadingView) }
     }
@@ -78,6 +80,11 @@
         observeAncestors()
         updateVisibility()
       }
+    }
+
+    public override func layoutSubviews() {
+      super.layoutSubviews()
+      surface.setNeedsLayout()
     }
 
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {

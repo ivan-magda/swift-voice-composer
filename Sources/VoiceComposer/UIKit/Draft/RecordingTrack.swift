@@ -222,10 +222,6 @@
       for bar in bars {
         path.append(UIBezierPath(roundedRect: bar, cornerRadius: bar.width / 2))
       }
-      for edge in [content.minX - 5, content.maxX + 2.5] {
-        let rect = CGRect(x: edge, y: bounds.midY - 7, width: 2.5, height: 14)
-        path.append(UIBezierPath(roundedRect: rect, cornerRadius: 1.25))
-      }
 
       CATransaction.begin()
       CATransaction.setDisableActions(true)

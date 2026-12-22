@@ -11,6 +11,31 @@
       return false
     }
 
+    /// The button as it looked before it became available or stopped being so.
+    private weak var veil: UIView?
+
+    /// The app is deciding about this button's result. It keeps its color but takes no taps.
+    var isPending = false {
+      didSet {
+        isUserInteractionEnabled = !isPending
+      }
+    }
+
+    override var accessibilityTraits: UIAccessibilityTraits {
+      get { isPending ? super.accessibilityTraits.union(.notEnabled) : super.accessibilityTraits }
+      set { super.accessibilityTraits = newValue }
+    }
+
+    override var isEnabled: Bool {
+      didSet {
+        if oldValue != isEnabled {
+          let past = departingCopy()
+          (past as? UIButton)?.isEnabled = oldValue
+          dissolve(past)
+        }
+      }
+    }
+
     override func layoutSubviews() {
       super.layoutSubviews()
       // Pressed glass crossfades its label and leaves the previous title beside the new one.
@@ -28,8 +53,34 @@
       let copy = UIButton(configuration: configuration ?? .plain())
       copy.frame = bounds
       copy.tintColor = tintColor
-      copy.isEnabled = isEnabled
+      // A button that has just been dimmed still looks bright.
+      copy.isEnabled = veil == nil ? isEnabled : !isEnabled
       return copy
+    }
+
+    /// The new look applies at once under a fading copy of the previous one.
+    func dissolve(_ past: UIView) {
+      veil?.removeFromSuperview()
+      guard isPresentedInPanel, !isHidden, !UIAccessibility.isReduceMotionEnabled else {
+        return
+      }
+
+      past.isUserInteractionEnabled = false
+      past.accessibilityElementsHidden = true
+      UIView.performWithoutAnimation {
+        addSubview(past)
+        past.layoutIfNeeded()
+      }
+      veil = past
+      UIView.animate(
+        withDuration: 0.2,
+        delay: 0,
+        options: [.curveEaseInOut, .allowUserInteraction]
+      ) {
+        past.alpha = 0
+      } completion: { _ in
+        past.removeFromSuperview()
+      }
     }
 
     override var isHighlighted: Bool {
@@ -99,14 +150,14 @@
       let changing = lastStage == .recording || lastStage == .reviewing || lastStage == .finishing
       glyph.tintColor = .label
       glyph.alpha = isEnabled ? 1 : 0.53
-      glyph.showMicrophone(state.showsPlayer, animated: changing)
+      glyph.showMicrophone(state.showsPlayer, animated: changing && isPresentedInPanel)
       lastStage = state.stage
     }
 
     /// The new style applies at once. The recording red cools down over it, below the glyph.
     /// Pressed glass is larger than the button by an unknown amount, so the red has no hard edge.
     private func coolDown() {
-      guard window != nil, !UIAccessibility.isReduceMotionEnabled else {
+      guard isPresentedInPanel, !UIAccessibility.isReduceMotionEnabled else {
         return
       }
 
@@ -114,7 +165,7 @@
       let heat = CAGradientLayer()
       heat.type = .radial
       heat.colors = [red.cgColor, red.cgColor, red.withAlphaComponent(0).cgColor]
-      heat.locations = [0, 0.6, 1]
+      heat.locations = [0, 0.8, 1]
       heat.startPoint = CGPoint(x: 0.5, y: 0.5)
       heat.endPoint = CGPoint(x: 1, y: 1)
       heat.frame = bounds.insetBy(dx: -bounds.width / 8, dy: -bounds.height / 8)

@@ -49,7 +49,7 @@
   extension RecordingTrack {
     /// The capsule is one object with two faces. Neither clock travels across the other.
     func exchangeFaces() {
-      let animated = window != nil && !UIAccessibility.isReduceMotionEnabled
+      let animated = isPresentedInPanel && !UIAccessibility.isReduceMotionEnabled
       let background: UIColor = reviewing ? playerColor : .composerSurface
       UIView.animate(
         withDuration: animated ? 0.28 : 0.12,
@@ -60,7 +60,8 @@
       }
       updateBorder()
 
-      turn(elapsed.layer, visible: !reviewing, animated: animated)
+      // The digits are gone before the narrowing capsule reaches them.
+      turn(elapsed.layer, visible: !reviewing, animated: animated, leaving: 0.1)
       clock.isHidden = !reviewing
       plotDirty = true
       turn(live.layer, visible: !reviewing, animated: animated)
@@ -85,7 +86,7 @@
     }
 
     func updateLight(active: Bool) {
-      let animated = window != nil && !UIAccessibility.isReduceMotionEnabled
+      let animated = isPresentedInPanel && !UIAccessibility.isReduceMotionEnabled
       turn(recordingLight.layer, visible: active, animated: animated)
       guard active, animated else {
         recordingLight.layer.removeAnimation(forKey: "blink")
@@ -112,7 +113,12 @@
       layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
     }
 
-    private func turn(_ face: CALayer, visible: Bool, animated: Bool) {
+    private func turn(
+      _ face: CALayer,
+      visible: Bool,
+      animated: Bool,
+      leaving: TimeInterval = 0.14
+    ) {
       guard face.opacity != (visible ? 1 : 0) else {
         return
       }
@@ -129,7 +135,7 @@
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = previous
       fade.toValue = face.opacity
-      fade.duration = visible ? 0.24 : 0.14
+      fade.duration = visible ? 0.24 : leaving
       face.add(fade, forKey: "face")
     }
   }
