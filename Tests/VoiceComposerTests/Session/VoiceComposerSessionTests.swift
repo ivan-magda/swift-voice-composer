@@ -103,7 +103,7 @@ struct VoiceComposerSessionTests {
 // MARK: - Scripted services
 
 @MainActor
-private final class MediaScript: ComposerMedia {
+final class MediaScript: ComposerMedia {
   nonisolated static let file = VoiceRecording(
     fileURL: URL(fileURLWithPath: "/example.m4a"),
     duration: 2

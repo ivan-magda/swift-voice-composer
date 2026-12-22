@@ -1,0 +1,171 @@
+import AVFAudio
+import Foundation
+import Testing
+
+@testable import VoiceComposer
+
+@MainActor
+@Suite(.serialized)
+struct AudioCaptureTests {
+  @Test
+  func pauseDrainsAcceptedFramesAndRejectsLateCallbacks() async throws {
+    // given
+    let input = MicrophoneInput()
+    let (counts, saved) = AsyncStream.makeStream(of: Int.self)
+    let capture = AudioCapture(
+      input: input,
+      sampleRate: 48_000,
+      previousFrames: 24_000,
+      remainingFrames: 48_000,
+      workspace: nil,
+      onSamples: { saved.yield($0.count) }
+    )
+
+    let buffer = try packet()
+    input.receive(buffer, sampleRate: 48_000)
+    let first = try await input.firstChunk()
+    input.receive(buffer, sampleRate: 48_000)
+
+    // when
+    input.finish(.recordingInterrupted)
+    input.receive(buffer, sampleRate: 48_000)
+    var duration: TimeInterval?
+    let result = await capture.record(first: first) { event in
+      switch event {
+      case .progress(let time, _):
+        duration = time
+      case .stopped:
+        Issue.record("Only the draft can finish a recording")
+      }
+    }
+
+    saved.finish()
+    var speechFrames = 0
+    for await count in counts {
+      speechFrames += count
+    }
+
+    // then
+    #expect(result.complete)
+    #expect(result.error == .recordingInterrupted)
+    #expect(result.segment?.frames == 4800)
+    #expect(speechFrames == 4800)
+    #expect(duration == 1.2)
+  }
+
+  @Test
+  func captureLimitUsesRemainingFramesOfTheWholeDraft() async throws {
+    // given
+    let input = MicrophoneInput()
+    let capture = AudioCapture(
+      input: input,
+      sampleRate: 48_000,
+      previousFrames: 21_000,
+      remainingFrames: 3000,
+      workspace: nil,
+      onSamples: { _ in }
+    )
+
+    let buffer = try packet()
+    input.receive(buffer, sampleRate: 48_000)
+    let first = try await input.firstChunk()
+    input.receive(buffer, sampleRate: 48_000)
+    input.finish()
+
+    // when
+    let result = await capture.record(first: first) { _ in }
+
+    // then
+    #expect(result.complete)
+    #expect(result.error == .recordingLimitReached)
+    #expect(result.segment?.frames == 3000)
+  }
+
+  @Test(arguments: [true, false])
+  func mixesAllChannelsBeforeTheTapBufferIsReused(interleaved: Bool) async throws {
+    // given
+    let input = MicrophoneInput()
+    let format = try #require(
+      AVAudioFormat(
+        commonFormat: .pcmFormatFloat32,
+        sampleRate: 24_000,
+        channels: 2,
+        interleaved: interleaved
+      )
+    )
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3))
+    buffer.frameLength = 3
+
+    let data = try #require(buffer.floatChannelData)
+    if interleaved {
+      data[0].update(from: [0.25, 0.75, -0.75, -0.25, 1, -1], count: 6)
+    } else {
+      data[0].update(from: [0.25, -0.75, 1], count: 3)
+      data[1].update(from: [0.75, -0.25, -1], count: 3)
+    }
+
+    // when
+    input.receive(buffer, sampleRate: 24_000)
+    data[0].update(repeating: 0, count: 3)
+    let samples = try await input.firstChunk()
+
+    // then
+    #expect(samples == [0.5, -0.5, 0])
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func cancelingManualAccessReleasesTheInputBeforeTheHostResponds() async throws {
+    // given
+    let first = DraftAudio()
+    let other = DraftAudio()
+    let (requests, requested) = AsyncStream<AudioOperation>.makeStream()
+    let (responses, respond) = AsyncStream<Bool>.makeStream()
+    let delayed = AudioSessionManagement.manual { operation in
+      requested.yield(operation)
+      return await responses.first { @Sendable _ in true } ?? false
+    }
+
+    try first.reserveInput()
+    #expect(throws: VoiceComposerError.microphoneBusy) {
+      try other.reserveInput()
+    }
+
+    let pending = Task {
+      try await first.start(maximumDuration: 1, management: delayed) { _ in
+        Issue.record("Canceled setup must not deliver audio")
+      }
+    }
+    let operation = await requests.first { @Sendable _ in true }
+    try #require(operation == .record)
+    let denied = AudioSessionManagement.manual { _ in false }
+    await #expect(throws: VoiceComposerError.microphoneBusy) {
+      try await other.start(maximumDuration: 1, management: denied) { _ in }
+    }
+
+    // when
+    first.pause()
+    await #expect(throws: VoiceComposerError.audioAccessDenied) {
+      try await other.start(maximumDuration: 1, management: denied) { _ in }
+    }
+
+    // then
+    await #expect(throws: CancellationError.self) {
+      try await pending.value
+    }
+    respond.yield(false)
+  }
+}
+
+// MARK: - Captured audio
+
+extension AudioCaptureTests {
+  private func packet() throws -> AVAudioPCMBuffer {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800))
+    buffer.frameLength = 4800
+
+    let channel = try #require(buffer.floatChannelData?.pointee)
+    channel.update(repeating: 0.3, count: 4800)
+    return buffer
+  }
+}

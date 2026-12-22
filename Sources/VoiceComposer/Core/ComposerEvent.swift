@@ -22,6 +22,7 @@ enum ComposerAction {
 enum CaptureEvent {
   case start
   case cancelStart
+  case unavailable(UUID)
   case startFailed(UUID, VoiceComposerError?)
   case started(UUID, recognition: RecognitionState)
   case progress(UUID, duration: TimeInterval, level: Float)

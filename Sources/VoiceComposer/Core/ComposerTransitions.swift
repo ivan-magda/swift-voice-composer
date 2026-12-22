@@ -57,6 +57,8 @@ extension ComposerState {
       return start()
     case .cancelStart:
       return cancelStart()
+    case .unavailable(let attempt):
+      return pendingStart == attempt ? report(.recognitionUnavailable) : []
     case .startFailed(let attempt, let error):
       guard pendingStart == attempt else {
         return []
@@ -194,7 +196,6 @@ extension ComposerState {
 
     if recognition == .incomplete {
       voice?.missingWords = true
-      return report(.recognitionUnavailable)
     }
 
     return []
