@@ -127,7 +127,7 @@
 
       let rise = CABasicAnimation(keyPath: "position.y")
       rise.fromValue = center.y - 4
-      rise.toValue = center.y - (action == .send ? 35 : 15)
+      rise.toValue = center.y - button.bounds.height * (action == .send ? 1 : 0.4)
       let fade = CAKeyframeAnimation(keyPath: "opacity")
       fade.values = [0, 1, 0.9, 0]
       fade.keyTimes = [0, 0.2, 0.52, 1]
