@@ -42,6 +42,13 @@ struct OptionsMenu: View {
       .pickerStyle(.inline)
       .disabled(!canConfigure)
 
+      Picker("Theme", selection: $document.theme) {
+        ForEach(DemoDocument.Theme.allCases, id: \.self) { theme in
+          Text(theme.rawValue).tag(theme)
+        }
+      }
+      .pickerStyle(.menu)
+
       if live {
         Menu("Speech language") {
           Picker("Speech language", selection: $document.locale) {

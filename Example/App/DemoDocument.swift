@@ -33,12 +33,33 @@ final class DemoDocument: ObservableObject {
     }
   }
 
+  enum Theme: String, CaseIterable {
+    case intelligence = "Apple Intelligence"
+    case aurora = "Aurora"
+    case sunset = "Sunset"
+    case accent = "App accent"
+
+    var value: VoiceComposerTheme {
+      switch self {
+      case .intelligence:
+        .intelligence
+      case .aurora:
+        .aurora
+      case .sunset:
+        .sunset
+      case .accent:
+        .accent
+      }
+    }
+  }
+
   let kind: Kind
   @Published private(set) var session: VoiceComposerSession
   @Published private(set) var entries: [DemoEntry] = []
   @Published var draft = ""
   @Published var locale: Locale?
   @Published var controls = Controls.textFirst
+  @Published var theme = Theme.intelligence
   @Published var native = false
 
   #if DEBUG
@@ -56,6 +77,10 @@ final class DemoDocument: ObservableObject {
       session = sample ? makeDemoSession() : VoiceComposerSession()
       native = arguments.contains("-native")
       rejectNext = arguments.contains("-fail-first")
+
+      if let index = arguments.firstIndex(of: "-theme"), index + 1 < arguments.count {
+        theme = Theme.allCases.first { "\($0)" == arguments[index + 1] } ?? theme
+      }
 
       if arguments.contains("-direct") {
         controls = .direct
@@ -75,6 +100,7 @@ final class DemoDocument: ObservableObject {
     var configuration = VoiceComposerConfiguration()
     configuration.locale = locale ?? .current
     configuration.submissionMode = controls.mode
+    configuration.theme = theme.value
     configuration.submitAction = kind == .notes ? .save : .send
     return configuration
   }
