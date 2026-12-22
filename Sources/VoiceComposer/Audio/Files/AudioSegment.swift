@@ -109,7 +109,13 @@ final class SegmentWriter {
       return nil
     }
 
-    let segment = AudioSegment(file: destination, frames: frames)
+    // A full disk can leave the file shorter than the writes it accepted. Keep what is there.
+    let recorded = try AVAudioFile(forReading: destination.url).length
+    let segment = AudioSegment(file: destination, frames: min(frames, Int(recorded)))
+    guard segment.frames > 0 else {
+      return nil
+    }
+
     _ = try segment.open()
     return segment
   }

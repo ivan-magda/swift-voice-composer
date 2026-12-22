@@ -70,7 +70,8 @@ final class DraftAudio {
     }
 
     try Task.checkCancellation()
-    let limit = (maximumDuration * AudioSegment.sampleRate).rounded(.down)
+    let longest = Double(UInt32.max)
+    let limit = min(maximumDuration * AudioSegment.sampleRate, longest).rounded(.down)
     guard let maximumFrames = Int(exactly: limit), maximumFrames > frames else {
       pause()
       throw VoiceComposerError.recordingLimitReached

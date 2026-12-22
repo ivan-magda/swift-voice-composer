@@ -111,6 +111,20 @@ func audioFileError(_ error: Error, fallback: VoiceComposerError) -> VoiceCompos
     (NSOSStatusErrorDomain, diskFull), ("com.apple.coreaudio.avfaudio", diskFull):
     return .insufficientStorage
   default:
-    return error as? VoiceComposerError ?? fallback
+    if let error = error as? VoiceComposerError {
+      return error
+    }
+    // Audio file services often report a full disk as a failed seek.
+    return isStorageFull ? .insufficientStorage : fallback
   }
+}
+
+private var isStorageFull: Bool {
+  let path = FileManager.default.temporaryDirectory.path
+  let attributes = try? FileManager.default.attributesOfFileSystem(forPath: path)
+  guard let free = attributes?[.systemFreeSize] as? NSNumber else {
+    return false
+  }
+
+  return free.int64Value < 1_000_000
 }

@@ -77,8 +77,9 @@ extension AudioCapture {
       }
 
       let segment = try writer.close()
-      if segment == nil, failure == nil {
-        failure = .recordingFailed
+      let saved = segment?.frames ?? 0
+      if saved < writer.frames || (saved == 0 && failure == nil) {
+        failure = audioFileError(CocoaError(.fileWriteUnknown), fallback: .recordingFailed)
       }
       return CaptureResult(segment: segment, error: failure)
     } catch {

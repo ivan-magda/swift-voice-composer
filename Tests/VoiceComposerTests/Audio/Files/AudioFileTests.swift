@@ -82,6 +82,54 @@ struct AudioFileTests {
     #expect(writer.reachedLimit)
     #expect(try segment.open().length == 100)
   }
+
+  /// The file ends before the frames the writer has already counted, as on a full disk.
+  @Test
+  func aRefusedWriteKeepsTheReadableBeginning() throws {
+    // given
+    let writer = try SegmentWriter(
+      workspace: AudioWorkspace(),
+      sampleRate: AudioSegment.sampleRate,
+      maximumFrames: 4_800_000
+    )
+
+    // when
+    // Far above any other file in this process, which shares the limit.
+    try withFileSizeLimit(4_000_000) {
+      let second = [Float](repeating: 0.2, count: 24_000)
+      #expect(throws: (any Error).self) {
+        while !writer.reachedLimit {
+          _ = try writer.append(second)
+        }
+        throw CocoaError(.fileWriteUnknown)
+      }
+    }
+    let segment = try #require(try writer.close())
+
+    // then
+    #expect(segment.duration > 80)
+    #expect(segment.frames < writer.frames)
+    #expect(try segment.open().length == segment.frames)
+  }
+}
+
+// MARK: - Refused writes
+
+extension AudioFileTests {
+  private func withFileSizeLimit(_ bytes: rlim_t, _ body: () throws -> Void) throws {
+    var previous = rlimit()
+    try #require(getrlimit(RLIMIT_FSIZE, &previous) == 0)
+    let handler = signal(SIGXFSZ, SIG_IGN)
+    var limited = previous
+    limited.rlim_cur = bytes
+    try #require(setrlimit(RLIMIT_FSIZE, &limited) == 0)
+
+    defer {
+      setrlimit(RLIMIT_FSIZE, &previous)
+      signal(SIGXFSZ, handler)
+    }
+    try body()
+  }
 }
 
 // MARK: - Synthetic speech substitute
