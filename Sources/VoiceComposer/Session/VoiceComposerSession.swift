@@ -1,0 +1,186 @@
+import Combine
+import Foundation
+
+/// The in-memory draft for one document in one window.
+///
+/// Retain the session above views that may be replaced during navigation or resizing.
+/// Reconnecting a panel never resumes capture automatically.
+@MainActor
+public final class VoiceComposerSession: ObservableObject {
+  @Published public private(set) var phase: VoiceComposerPhase = .idle
+  @Published public private(set) var hasDraft = false
+
+  private(set) var state = ComposerState()
+  private(set) weak var observer: (any ComposerObserver)?
+  let media: any ComposerMedia
+  private var enhancement: Task<Void, Never>?
+  private var processingEvents = false
+  private var pending: [ComposerEvent] = []
+
+  init(media: any ComposerMedia) {
+    self.media = media
+    media.emit = { [weak self] in self?.send($0) }
+  }
+
+  /// Stop recording or cancel a pending start, preserving captured material.
+  public func pause() {
+    send(.action(.capture(.pause)))
+  }
+
+  /// Remove the current draft. Ignored while a receiver owns an active submission.
+  public func discard() {
+    send(.action(.discard))
+  }
+
+  /// Withdraw an audio grant. The user must explicitly start the next operation.
+  public func revokeAudioAccess() {
+    media.revokeAccess()
+    pause()
+  }
+
+  var offersEnhancement: Bool {
+    state.canEnhance && media.supportsEnhancement(state.configuration)
+  }
+
+  func attach(_ panel: any ComposerObserver, configuration: VoiceComposerConfiguration) {
+    if let observer, observer !== panel {
+      detach(observer)
+    }
+
+    observer = panel
+    send(.configure(configuration))
+  }
+
+  func detach(_ panel: any ComposerObserver) {
+    guard observer === panel else {
+      return
+    }
+
+    observer = nil
+    send(.action(.detach))
+  }
+
+  func send(_ event: ComposerEvent) {
+    // Callbacks can synchronously change the binding or detach the panel.
+    // Finish this transition and its effects before applying reentrant events.
+    pending.append(event)
+    guard !processingEvents else {
+      return
+    }
+
+    processingEvents = true
+    defer { processingEvents = false }
+    while !pending.isEmpty {
+      let effects = state.transition(pending.removeFirst())
+      publish()
+      for effect in effects {
+        perform(effect)
+      }
+    }
+  }
+}
+
+// MARK: - Effects
+
+extension VoiceComposerSession {
+  private func publish() {
+    if phase != state.phase {
+      phase = state.phase
+    }
+
+    if hasDraft != state.hasDraft {
+      hasDraft = state.hasDraft
+    }
+
+    observer?.render()
+  }
+
+  private func perform(_ effect: ComposerEffect) {
+    switch effect {
+    case .start(let id):
+      start(id)
+    case .cancelStart, .pause:
+      media.pause()
+    case .discardAudio:
+      media.discard()
+    case .stopPlayback:
+      media.stopPlayback()
+    case .play(let id, let position):
+      media.play(id, from: position, management: state.configuration.audioSessionManagement)
+    case .enhance(let id, let text):
+      improve(id, text)
+    case .cancelEnhancement:
+      enhancement?.cancel()
+      enhancement = nil
+    case .submit(let id, let text, let handler):
+      submit(id, text, handler)
+    case .notifyText(let text):
+      observer?.textDidChange(text)
+    case .report(let error):
+      observer?.report(error)
+    }
+  }
+
+  private func start(_ id: UUID) {
+    var configuration = state.configuration
+    if !state.allowsText {
+      configuration.submissionMode = .audioOnly
+    } else if !state.allowsAudio {
+      configuration.submissionMode = .textOnly
+    }
+
+    media.start(id, configuration: configuration)
+  }
+
+  private func improve(_ id: UUID, _ text: String) {
+    let configuration = state.configuration
+    enhancement = Task { [weak self, media] in
+      let result = try? await media.improve(text, configuration: configuration)
+      guard !Task.isCancelled else {
+        return
+      }
+
+      self?.send(.action(.editor(.enhanced(id, result))))
+    }
+  }
+
+  private func submit(
+    _ id: UUID,
+    _ text: String?,
+    _ handler: @escaping SubmissionHandler
+  ) {
+    // Retain this session and the original receiver even if the user changes documents.
+    Task {
+      let result: SubmissionResult
+      if let text {
+        result = await deliver(.text(text), to: handler)
+      } else {
+        result = await exportAndDeliver(to: handler)
+      }
+
+      send(.submitted(id, result))
+    }
+  }
+
+  private func exportAndDeliver(to handler: SubmissionHandler) async -> SubmissionResult {
+    do {
+      let lease = try await media.export()
+      defer { withExtendedLifetime(lease) {} }
+      return await deliver(.audio(lease.recording), to: handler)
+    } catch {
+      return .exportFailed
+    }
+  }
+
+  private func deliver(
+    _ output: VoiceComposerOutput,
+    to handler: SubmissionHandler
+  ) async -> SubmissionResult {
+    do {
+      try await handler(output)
+      return .accepted
+    } catch {
+      return .rejected
+    }
+  }
+}
