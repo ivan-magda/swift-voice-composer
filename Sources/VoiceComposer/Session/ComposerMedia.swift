@@ -25,6 +25,7 @@ protocol ComposerMedia: AnyObject {
 
 @MainActor
 protocol ComposerObserver: AnyObject {
+  func relinquishPanel()
   func render()
   func textDidChange(_ text: String)
   func report(_ error: VoiceComposerError)

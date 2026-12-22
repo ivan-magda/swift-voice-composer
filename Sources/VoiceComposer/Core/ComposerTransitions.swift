@@ -5,6 +5,10 @@ extension ComposerState {
     switch event {
     case .configure(let value):
       configuration = value
+      if !allowsText {
+        editor.isComposing = false
+      }
+
       applyDeferredText()
       return []
     case .externalText(let text):

@@ -1,0 +1,206 @@
+#if canImport(UIKit)
+  import Testing
+  import UIKit
+
+  @testable import VoiceComposer
+
+  @MainActor
+  struct ComposerSurfaceTests {
+    @Test func markedTextPreservesTheRecordingUntilCommit() throws {
+      // given
+      let fixture = try PanelFixture()
+      let session = fixture.session
+      let surface = fixture.surface
+      session.send(.action(.capture(.start)))
+      let id = try #require(session.state.voice?.attempt)
+      session.pause()
+      session.send(.recognized(id, .final("At seven.")))
+      session.send(.action(.editor(.openEditor(3))))
+      defer { withExtendedLifetime(fixture) {} }
+
+      // when
+      surface.field.setMarkedText("午", selectedRange: NSRange(location: 1, length: 0))
+
+      // then
+      #expect(session.state.canReturn)
+      #expect(!session.state.canSubmit(.text))
+      surface.field.unmarkText()
+      #expect(!session.state.canReturn)
+      #expect(session.state.canSubmit(.text))
+    }
+
+    @Test(arguments: [
+      SubmissionStyle.directActions,
+      .formatPicker(defaultFormat: .audio),
+    ])
+    func pauseLocationDoesNotBecomeConfirmation(_ style: SubmissionStyle) throws {
+      // given
+      let fixture = try PanelFixture()
+      let panel = fixture.panel
+      panel.configuration.submissionMode = .textAndAudio(style)
+      let surface = fixture.surface
+      fixture.session.send(.action(.capture(.start)))
+      surface.layoutIfNeeded()
+      let point = surface.actions.capture.center
+
+      // when
+      fixture.session.pause()
+      surface.layoutIfNeeded()
+
+      // then
+      #expect(!surface.actions.submit.frame.contains(point))
+      #expect(
+        !surface.actions.submitText.frame.contains(point) || surface.actions.submitText.isHidden
+      )
+    }
+
+    @Test func discardingMarkedTextCannotResurrectTheDraft() throws {
+      // given
+      let fixture = try PanelFixture()
+      let field = fixture.surface.field
+      fixture.panel.text = "Before"
+      field.setMarkedText("午", selectedRange: NSRange(location: 1, length: 0))
+
+      // when
+      fixture.session.discard()
+      field.unmarkText()
+
+      // then
+      #expect(field.text == "")
+      #expect(!fixture.session.hasDraft)
+    }
+
+    @Test func switchingToAudioOnlyReleasesUncommittedInput() throws {
+      // given
+      let fixture = try PanelFixture()
+      let field = fixture.surface.field
+      field.setMarkedText("午", selectedRange: NSRange(location: 1, length: 0))
+
+      // when
+      fixture.panel.configuration.submissionMode = .audioOnly
+
+      // then
+      #expect(field.markedTextRange == nil)
+      #expect(fixture.session.state.canStart)
+    }
+
+    @Test func hidingAnEditorRelinquishesFirstResponder() throws {
+      // given
+      let fixture = try PanelFixture()
+      let field = fixture.surface.field
+      try #require(field.becomeFirstResponder())
+
+      // when
+      fixture.panel.isHidden = true
+
+      // then
+      #expect(!field.isFirstResponder)
+      #expect(fixture.session.observer == nil)
+    }
+
+    @Test func confirmationPreservesEditorColumnAndHiddenAccessory() throws {
+      // given
+      let fixture = try PanelFixture()
+      let panel = fixture.panel
+      panel.leadingView = UIButton()
+      let surface = fixture.surface
+      var state = ComposerState(mode: .textAndAudio(.directActions))
+      _ = try state.review()
+      state.send(.action(.editor(.openEditor(0))))
+      surface.display(state)
+      surface.layoutIfNeeded()
+      let originalWidth = surface.field.bounds.width
+
+      // when
+      _ = state.confirm(.text)
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      #expect(panel.leadingView?.isHidden == true)
+      #expect(surface.field.bounds.width == originalWidth)
+    }
+
+    @Test func localUndoKeepsTheSessionInSync() throws {
+      // given
+      let fixture = try PanelFixture()
+      let field = fixture.surface.field
+      try #require(field.becomeFirstResponder())
+      field.insertText("First draft")
+      let canUndo = field.undoManager?.canUndo == true
+      try #require(canUndo)
+
+      // when
+      field.undoManager?.undo()
+
+      // then
+      #expect(field.text == "")
+      #expect(fixture.panel.text == "")
+    }
+
+    @Test func replacementCannotUndoIntoThePreviousDraft() throws {
+      // given
+      let fixture = try PanelFixture()
+      let field = fixture.surface.field
+      try #require(field.becomeFirstResponder())
+      field.insertText("First draft")
+
+      // when
+      fixture.panel.text = "Next"
+      field.undoManager?.undo()
+
+      // then
+      #expect(field.text == "Next")
+      #expect(fixture.panel.text == "Next")
+    }
+
+    @Test func longTranscriptKeepsOneWidthThroughPauseAndEdit() throws {
+      // given
+      let panel = VoiceComposerView(overlayContainer: UIView())
+      let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 320, height: 500))
+      surface.owner = panel
+      var state = ComposerState()
+      let id = try state.record()
+      let words = String(repeating: "By the station ", count: 35)
+      state.send(.recognized(id, .partial(words)))
+      surface.display(state)
+      surface.layoutIfNeeded()
+      let width = surface.field.bounds.width
+
+      // when
+      state.stop(id)
+      surface.display(state)
+      surface.layoutIfNeeded()
+      #expect(surface.field.bounds.width == width)
+      state.readyAudio(id)
+      state.send(.recognized(id, .final(words)))
+      state.send(.action(.editor(.openEditor(3))))
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      #expect(surface.field.bounds.width == width)
+      #expect(surface.field.text == words)
+      #expect(surface.field.selectedRange.location == 3)
+      #expect(surface.field.contentSize.height > surface.field.bounds.height)
+    }
+  }
+
+  @MainActor
+  private struct PanelFixture {
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 660))
+    let session = VoiceComposerSession(media: MediaScript())
+    let panel: VoiceComposerView
+    let surface: ComposerSurface
+
+    init() throws {
+      let container = UIView(frame: window.bounds)
+      panel = VoiceComposerView(overlayContainer: container, session: session)
+      panel.frame = CGRect(x: 0, y: 600, width: 390, height: 60)
+      container.addSubview(panel)
+      window.addSubview(container)
+      window.layoutIfNeeded()
+      surface = try #require(container.subviews.compactMap { $0 as? ComposerSurface }.first)
+    }
+  }
+#endif

@@ -9,6 +9,7 @@ let swiftSettings: [SwiftSetting] = [
 
 let package = Package(
   name: "swift-voice-composer",
+  defaultLocalization: "en",
   platforms: [.iOS(.v16), .macOS(.v13), .macCatalyst(.v16)],
   products: [
     .library(name: "VoiceComposer", targets: ["VoiceComposer"])
@@ -16,6 +17,7 @@ let package = Package(
   targets: [
     .target(
       name: "VoiceComposer",
+      resources: [.process("Presentation/en.lproj"), .process("Presentation/ru.lproj")],
       swiftSettings: swiftSettings
     ),
     .testTarget(

@@ -1,0 +1,226 @@
+#if canImport(UIKit)
+  import UIKit
+
+  enum PanelRole: String, CaseIterable {
+    case capture
+    case remove
+    case play
+    case submit
+    case submitText
+    case restore
+    case enhance
+    case review
+  }
+
+  @MainActor
+  final class PanelButtons {
+    let capture = UIButton(type: .system)
+    let remove = UIButton(type: .system)
+    let play = UIButton(type: .system)
+    let submit = UIButton(type: .system)
+    let submitText = UIButton(type: .system)
+    let restore = UIButton(type: .system)
+    let enhance = UIButton(type: .system)
+    let review = UIButton(type: .system)
+
+    func install(in surface: UIView, action: @escaping (PanelRole) -> Void) {
+      for role in PanelRole.allCases {
+        let button = control(for: role)
+        button.frame = CGRect(x: 0, y: 0, width: 46, height: 46)
+        button.contentHorizontalAlignment = .center
+        button.contentVerticalAlignment = .center
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.8
+        button.accessibilityIdentifier = "voiceComposer." + role.rawValue
+        button.addAction(UIAction { _ in action(role) }, for: .primaryActionTriggered)
+        surface.addSubview(button)
+      }
+    }
+
+    func update(_ state: ComposerState, canReceive: Bool, offersEnhancement: Bool) {
+      updateCapture(state)
+      updatePlayer(state)
+      updateSubmission(state, canReceive: canReceive)
+      updateEditing(state, offersEnhancement: offersEnhancement)
+    }
+  }
+
+  // MARK: - Roles
+
+  extension PanelButtons {
+    private func control(for role: PanelRole) -> UIButton {
+      switch role {
+      case .capture: capture
+      case .remove: remove
+      case .play: play
+      case .submit: submit
+      case .submitText: submitText
+      case .restore: restore
+      case .enhance: enhance
+      case .review: review
+      }
+    }
+
+    private func updateCapture(_ state: ComposerState) {
+      capture.isHidden = state.stage == .editing
+      let label: ComposerLabel
+      let symbol: String
+      switch state.stage {
+      case .preparing:
+        label = .cancel
+        symbol = "xmark"
+        capture.isEnabled = true
+      case .recording:
+        label = .pause
+        symbol = "pause.fill"
+        capture.isEnabled = true
+      case .finishing, .reviewing:
+        label = .resume
+        symbol = "mic.badge.plus"
+        capture.isEnabled = state.canResume
+      default:
+        label = .start
+        symbol = "mic.fill"
+        capture.isEnabled = state.canStart
+      }
+
+      capture.apply(
+        symbol,
+        label: label.title,
+        title: state.mode == .audioOnly && state.stage == .idle ? label.title : nil,
+        primary: !state.showsPlayer,
+        recording: state.stage == .recording
+      )
+    }
+
+    private func updatePlayer(_ state: ComposerState) {
+      remove.isHidden = !state.showsRecorder || state.stage == .preparing
+      remove.isEnabled = state.submission == nil
+      remove.apply("trash", label: ComposerLabel.delete.title)
+      play.isHidden = !state.showsPlayer
+      play.isEnabled = state.canPlay
+
+      let label: ComposerLabel = state.isPlaying ? .stop : .play
+      play.apply(state.isPlaying ? "pause.fill" : "play.fill", label: label.title, plain: true)
+    }
+
+    private func updateSubmission(_ state: ComposerState, canReceive: Bool) {
+      let direct = state.showsPlayer && state.usesDirectActions
+      let format = state.primaryFormat
+      let symbol = state.configuration.submitAction == .save ? "checkmark" : "arrow.up"
+
+      let single = state.showsPlayer && !state.showsPicker && !direct
+      let singleTitle = single ? state.actionTitle(format) : nil
+      submit.isHidden = !state.showsPlayer && state.stage != .editing
+      submit.isEnabled = canReceive && state.canSubmit(format)
+      submit.apply(
+        symbol,
+        label: state.actionTitle(format),
+        title: direct ? ComposerLabel.audio.title : singleTitle,
+        primary: true
+      )
+
+      submitText.isHidden = !direct
+      submitText.isEnabled = canReceive && state.canSubmit(.text)
+      submitText.apply(
+        symbol,
+        label: state.actionTitle(.text),
+        title: ComposerLabel.text.title,
+        primary: true
+      )
+    }
+
+    private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
+      restore.isHidden = !state.canReturn
+      restore.apply("arrow.uturn.backward", label: ComposerLabel.restore.title)
+
+      let improving = state.phase == .enhancing
+      let label: ComposerLabel = improving ? .cancelEnhancement : .enhance
+      let title: ComposerLabel = improving ? .enhancing : .enhance
+      enhance.isHidden = !improving && !offersEnhancement
+      enhance.apply(
+        improving ? "xmark" : "sparkles",
+        label: label.title,
+        title: title.title
+      )
+
+      review.isHidden = !state.canEdit || state.voice?.recognition != .incomplete
+      review.apply("pencil", label: ComposerLabel.check.title, title: ComposerLabel.check.title)
+    }
+  }
+
+  // MARK: - Appearance
+
+  extension UIButton {
+    fileprivate func apply(
+      _ symbol: String,
+      label: String,
+      title: String? = nil,
+      primary: Bool = false,
+      recording: Bool = false,
+      plain: Bool = false
+    ) {
+      guard accessibilityLabel != label || configuration?.title != title else {
+        return
+      }
+
+      var style = Self.composerStyle(primary: primary, plain: plain)
+      style.cornerStyle = .capsule
+      style.image = UIImage(systemName: symbol)
+      let font = UIFont.preferredFont(forTextStyle: title == nil ? .body : .footnote)
+      let symbolSize = min(title == nil ? 22 : 17, font.pointSize)
+      style.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
+        pointSize: symbolSize,
+        weight: .semibold
+      )
+      style.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6)
+      if let title {
+        style.title = title
+        style.titleLineBreakMode = .byTruncatingTail
+        style.imagePadding = 4
+        style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { value in
+          var result = value
+          result.font = .systemFont(ofSize: min(20, font.pointSize), weight: .medium)
+          return result
+        }
+      }
+
+      if symbol == "trash" {
+        style.baseForegroundColor = .label
+        style.baseBackgroundColor = .secondaryLabel
+      }
+
+      if recording {
+        style.baseBackgroundColor = .systemRed
+      }
+
+      if configuration != nil && configuration?.title == title && window != nil
+        && !UIAccessibility.isReduceMotionEnabled
+      {
+        UIView.transition(
+          with: self,
+          duration: 0.2,
+          options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]
+        ) {
+          self.configuration = style
+        }
+      } else {
+        configuration = style
+      }
+
+      accessibilityLabel = label
+    }
+
+    private static func composerStyle(primary: Bool, plain: Bool) -> UIButton.Configuration {
+      if plain {
+        return .plain()
+      }
+
+      if #available(iOS 26, macCatalyst 26, *), !UIAccessibility.isReduceTransparencyEnabled {
+        return primary ? .prominentGlass() : .tinted()
+      }
+
+      return primary ? .filled() : .tinted()
+    }
+  }
+#endif

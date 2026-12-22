@@ -178,6 +178,8 @@ private final class Panel: ComposerObserver {
     }
   }
 
+  func relinquishPanel() {}
+
   func render() {
     updates.continuation.yield()
   }

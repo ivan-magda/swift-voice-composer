@@ -56,6 +56,7 @@ public final class VoiceComposerSession: ObservableObject {
       return
     }
 
+    panel.relinquishPanel()
     observer = nil
     send(.action(.detach))
   }
