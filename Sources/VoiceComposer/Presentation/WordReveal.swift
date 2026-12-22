@@ -29,25 +29,25 @@ struct WordReveal {
     provisional: Bool,
     at now: TimeInterval
   ) {
-    let prefix = value.commonPrefix(with: previous, options: .literal).utf16.count
     let words = Self.words(in: value)
     provisionalRange = provisional ? words.last : nil
-    let added = words.drop { NSMaxRange($0) <= prefix }
-    let stableEnd = added.first?.location ?? prefix
 
-    arrivals.removeAll {
-      NSMaxRange($0.range) > stableEnd || now >= $0.birth + Self.focus + Self.cooling
-    }
+    let births = Dictionary(uniqueKeysWithValues: arrivals.map { ($0.range, $0.birth) })
+    let origins = Self.origins(of: words, in: value, among: previous)
+    let added = origins.count { $0 == nil }
+    let interval = min(0.06, 0.75 / Double(max(1, added)))
+    var nextBirth = max(now, notBefore)
 
-    guard !added.isEmpty else {
-      return
-    }
+    arrivals = zip(words, origins).compactMap { range, origin in
+      guard let origin else {
+        defer { nextBirth += interval }
+        return Arrival(range: range, birth: nextBirth)
+      }
 
-    let interval = min(0.06, 0.75 / Double(added.count))
-    let start = max(now, notBefore)
-    for (index, range) in added.enumerated() {
-      let birth = start + Double(index) * interval
-      arrivals.append(Arrival(range: range, birth: birth))
+      guard let birth = births[origin], now < birth + Self.focus + Self.cooling else {
+        return nil
+      }
+      return Arrival(range: range, birth: birth)
     }
   }
 
@@ -66,12 +66,64 @@ struct WordReveal {
   }
 }
 
-// MARK: - Word boundaries
+// MARK: - Word identity
 
 extension WordReveal {
   private static func words(in text: String) -> [NSRange] {
     text.split(whereSeparator: \.isWhitespace).map { word in
       NSRange(word.startIndex..<word.endIndex, in: text)
+    }
+  }
+
+  /// The previous range of every word that was already on screen, or nil for a new word.
+  private static func origins(
+    of words: [NSRange],
+    in value: String,
+    among previous: String
+  ) -> [NSRange?] {
+    let old = Self.words(in: previous)
+    let oldKeys = keys(old, in: previous)
+    let newKeys = keys(words, in: value)
+
+    // Recognizers mostly append. Diff only what lies between the matching ends.
+    let head = zip(oldKeys, newKeys).prefix { $0 == $1 }.count
+    let tail = zip(oldKeys.dropFirst(head).reversed(), newKeys.dropFirst(head).reversed())
+      .prefix { $0 == $1 }.count
+    let changed = newKeys[head..<(newKeys.count - tail)]
+    let replaced = oldKeys[head..<(oldKeys.count - tail)]
+
+    var origins = [NSRange?](repeating: nil, count: words.count)
+    for index in 0..<head {
+      origins[index] = old[index]
+    }
+    for index in 0..<tail {
+      origins[words.count - 1 - index] = old[old.count - 1 - index]
+    }
+
+    var inserted: Set<Int> = []
+    var removed: Set<Int> = []
+    for change in changed.difference(from: replaced) {
+      switch change {
+      case .insert(let offset, _, _): inserted.insert(offset)
+      case .remove(let offset, _, _): removed.insert(offset)
+      }
+    }
+
+    let kept = changed.indices.filter { !inserted.contains($0 - head) }
+    let survivors = replaced.indices.filter { !removed.contains($0 - head) }
+    for (index, origin) in zip(kept, survivors) {
+      origins[index] = old[origin]
+    }
+    return origins
+  }
+
+  /// Late capitals and punctuation settle in place. They do not make a new word.
+  private static func keys(_ words: [NSRange], in text: String) -> [String] {
+    let source = text as NSString
+    return words.map { range in
+      let word = source.substring(with: range).lowercased()
+      let letters = word.trimmingCharacters(in: .punctuationCharacters)
+      return letters.isEmpty ? word : letters
     }
   }
 }

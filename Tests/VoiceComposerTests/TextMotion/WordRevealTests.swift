@@ -48,4 +48,39 @@ struct WordRevealTests {
     let ready = try #require(words.readableAt)
     #expect(ready < 2.38)
   }
+
+  @Test func punctuatingTheFirstWordLeavesTheReadPhraseAlone() {
+    // given
+    var words = WordReveal()
+    let spoken = "no not at seven at eight by the old station entrance"
+    words.transcribe(spoken, replacing: "", provisional: true, at: 0)
+
+    // when
+    let final = "No, not at seven at eight by the old station entrance"
+    words.transcribe(final, replacing: spoken, provisional: false, at: 5)
+
+    // then
+    #expect(words.arrivals.isEmpty)
+  }
+
+  @Test func correctingTheMiddleRevealsOnlyThatWordAndShiftsTheTail() {
+    // given
+    var words = WordReveal()
+    words.transcribe("Meet buy station", replacing: "", provisional: true, at: 0)
+
+    // when
+    let corrected = "Meet near station"
+    words.transcribe(corrected, replacing: "Meet buy station", provisional: true, at: 0.5)
+
+    // then
+    #expect(
+      words.arrivals == [
+        .init(range: NSRange(location: 0, length: 4), birth: 0),
+        .init(range: NSRange(location: 5, length: 4), birth: 0.5),
+        // The third word was born 60 ms apart twice and moved one character right.
+        .init(range: NSRange(location: 10, length: 7), birth: 0.12),
+      ]
+    )
+    #expect(words.provisionalRange == NSRange(location: 10, length: 7))
+  }
 }

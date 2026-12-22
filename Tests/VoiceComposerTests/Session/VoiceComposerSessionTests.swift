@@ -115,6 +115,7 @@ final class MediaScript: ComposerMedia {
 
   var emit: ((ComposerEvent) -> Void)?
   var failExport = false
+  var offersEnhancement = false
   var exportCount = 0
   weak var lease: Lease?
   private var recording: UUID?
@@ -151,7 +152,7 @@ final class MediaScript: ComposerMedia {
   func stopPlayback() {}
 
   func supportsEnhancement(_ configuration: VoiceComposerConfiguration) -> Bool {
-    false
+    offersEnhancement
   }
 
   func improve(_ text: String, configuration: VoiceComposerConfiguration) async throws -> String {

@@ -92,7 +92,7 @@
       }
 
       if enhancementHidden && !actions.enhance.isHidden && state.phase == .reviewing
-        && previous.showsRecorder && presented
+        && previous.showsRecorder && previous.submission == nil && presented
       {
         setNeedsLayout()
         layoutIfNeeded()

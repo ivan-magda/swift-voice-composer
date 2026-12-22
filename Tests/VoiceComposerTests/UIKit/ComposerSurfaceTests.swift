@@ -155,6 +155,55 @@
       #expect(fixture.panel.text == "Next")
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func theFieldItselfReportsTheLastVisibleWord() async throws {
+      // given
+      let fixture = try PanelFixture()
+      let session = fixture.session
+      session.send(.action(.capture(.start)))
+      let id = try #require(session.state.voice?.attempt)
+      session.pause()
+
+      // when
+      session.send(.recognized(id, .final("At seven.")))
+      let hiddenWordsWereSendable = session.state.canSubmit(.text)
+
+      // then
+      #expect(!hiddenWordsWereSendable)
+      while !session.state.canSubmit(.text) {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      #expect(session.state.canEdit)
+      withExtendedLifetime(fixture) {}
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aRejectedDeliveryDoesNotReplayTheEnhancementEntrance() async throws {
+      // given
+      let fixture = try PanelFixture()
+      let session = fixture.session
+      let surface = fixture.surface
+      fixture.media.offersEnhancement = true
+      session.send(.action(.capture(.start)))
+      let id = try #require(session.state.voice?.attempt)
+      session.pause()
+      session.send(.recognized(id, .final("At seven.")))
+      session.send(.transcriptVisible(id))
+      surface.drop.stop()
+
+      // when
+      session.send(.action(.submit(.text) { _ in throw VoiceComposerError.exportFailed }))
+      while session.phase == .submitting {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+
+      // then
+      #expect(session.state.notice == .rejected)
+      #expect(!surface.actions.enhance.isHidden)
+      #expect(surface.actions.enhance.alpha == 1)
+      withExtendedLifetime(fixture) {}
+    }
+
     @Test func longTranscriptKeepsOneWidthThroughPauseAndEdit() throws {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())
@@ -191,11 +240,13 @@
   @MainActor
   private struct PanelFixture {
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 660))
-    let session = VoiceComposerSession(media: MediaScript())
+    let media = MediaScript()
+    let session: VoiceComposerSession
     let panel: VoiceComposerView
     let surface: ComposerSurface
 
     init() throws {
+      session = VoiceComposerSession(media: media)
       let container = UIView(frame: window.bounds)
       panel = VoiceComposerView(overlayContainer: container, session: session)
       panel.frame = CGRect(x: 0, y: 600, width: 390, height: 60)
