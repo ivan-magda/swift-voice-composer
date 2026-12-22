@@ -7,9 +7,11 @@ MessagesList()
   .voiceComposer(onSubmit: outbox.accept)
 ```
 
-[Latest iPhone capture](docs/demos/iphone-after.mp4) · [Full chat example](docs/demos/voice-composer-ios.mp4) · [Run the sample app](Example/README.md) · [План к 1.0](PLAN.md) · [Исследования и исходный замысел](docs/README.md)
+![Dictation, enhancement and the return to the recording on an iPhone](docs/demos/voice-composer.webp)
 
-**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See the [verification matrix](docs/Verification.md) for tested systems and remaining device checks. The video uses the sample's synthesized speech and scripted enhancement.
+[Watch the video](docs/demos/voice-composer.mp4) · [Run the sample app](Example/README.md)
+
+**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See the [verification matrix](docs/Verification.md) for tested systems and remaining device checks. The video was recorded on an iPhone 15 Pro Max with the sample's synthesized speech and scripted enhancement.
 
 ## Try it locally
 
@@ -122,6 +124,11 @@ Use `submitAction = .save` for notes. The default is `.send`. A draft retains it
 
 ### Theme
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demos/themes-dark.png">
+  <img alt="The intelligence, aurora, sunset and accent themes while recording" src="docs/demos/themes-light.png">
+</picture>
+
 The panel follows your app's accent color by default. Pick a built-in theme or describe your own:
 
 ```swift
@@ -179,4 +186,4 @@ make test-mac
 make test-ui
 ```
 
-`make check` runs strict formatting checks, SwiftLint and simulator tests. To pick a different simulator, use `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'`. The [verification guide](docs/Verification.md) covers audio probes, OS coverage and remaining release checks.
+`make check` runs strict formatting checks, SwiftLint and simulator tests. To pick a different simulator, use `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'`. The [verification guide](docs/Verification.md) covers audio probes, OS coverage and remaining release checks. The [release plan](PLAN.md) and the [design research](docs/README.md) are in Russian.
