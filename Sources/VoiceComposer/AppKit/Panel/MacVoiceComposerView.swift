@@ -131,20 +131,29 @@
   extension VoiceComposerView {
     private func observeWindow() {
       let center = NotificationCenter.default
-      center.removeObserver(self, name: NSWindow.willCloseNotification, object: nil)
-      if let window {
-        center.addObserver(
-          self,
-          selector: #selector(windowWillClose),
-          name: NSWindow.willCloseNotification,
-          object: window
-        )
+      let handlers = [
+        NSWindow.willCloseNotification: #selector(windowWillClose),
+        NSWindow.didChangeOcclusionStateNotification: #selector(windowVisibilityChanged),
+      ]
+
+      for (name, handler) in handlers {
+        center.removeObserver(self, name: name, object: nil)
+        if let window {
+          center.addObserver(self, selector: handler, name: name, object: window)
+        }
       }
     }
 
     @objc private func windowWillClose() {
       // A retained NSWindow keeps its view hierarchy and can be shown again.
       act(.detach)
+    }
+
+    @objc private func windowVisibilityChanged() {
+      // A covered window stays visible. A minimized or ordered-out one has no panel to stop from.
+      if window?.isVisible == false {
+        act(.capture(.pause))
+      }
     }
 
     private func connect() {

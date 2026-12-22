@@ -64,6 +64,7 @@
     public override func didMoveToWindow() {
       super.didMoveToWindow()
       visibilityObservers.removeAll()
+      observeScene()
       guard window != nil else {
         session.detach(self)
         surface.removeFromSuperview()
@@ -149,6 +150,20 @@
     private var hiddenByParent: Bool {
       // A window can still be hidden during its initial layout.
       ancestors.contains { $0 !== window && $0.isHidden }
+    }
+
+    private func observeScene() {
+      let center = NotificationCenter.default
+      let name = UIScene.didEnterBackgroundNotification
+      center.removeObserver(self, name: name, object: nil)
+      if let scene = window?.windowScene {
+        center.addObserver(self, selector: #selector(windowWasHidden), name: name, object: scene)
+      }
+    }
+
+    @objc private func windowWasHidden() {
+      // The app stays in the foreground while another of its windows is open.
+      act(.capture(.pause))
     }
 
     private func observeAncestors() {

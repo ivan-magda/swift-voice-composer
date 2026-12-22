@@ -72,7 +72,7 @@ struct NotesScreen: View {
 }
 ```
 
-Omit `session` for a panel-owned draft. To keep a draft across navigation or a change of layout, store one session per document and window above the changing view. Keep the document's binding and submission closure with that session. Observe `phase` and `hasDraft`, call `pause()` before navigating, or `discard()` to clear the draft. Detaching a panel stops the microphone. Reopening it requires a new tap to resume.
+Omit `session` for a panel-owned draft. To keep a draft across navigation or a change of layout, store one session per document and window above the changing view. Keep the document's binding and submission closure with that session. Observe `phase` and `hasDraft`, call `pause()` before navigating, or `discard()` to clear the draft. Detaching a panel stops the microphone, and so does minimizing its window or sending it to the background. Reopening it requires a new tap to resume.
 
 The binding tracks ordinary editable text. Interim words and unedited suggestions stay inside the panel. If the app writes new text during recording or submission, the latest value waits until the current draft is accepted or discarded. The optional `leading` and `trailing` builders place your controls next to the field. [SwiftUI example](Example/App/DemoWindow.swift)
 

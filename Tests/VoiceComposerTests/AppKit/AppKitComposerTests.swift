@@ -234,6 +234,31 @@
       #expect(fixture.session.observer === fixture.bar)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func removingAWindowFromTheScreenPausesCapture() async throws {
+      // given
+      let fixture = try ComposerWindow()
+      fixture.window.isReleasedWhenClosed = false
+      fixture.window.orderFrontRegardless()
+      defer { fixture.window.close() }
+      let changes = NotificationCenter.default.notifications(
+        named: NSWindow.didChangeOcclusionStateNotification,
+        object: fixture.window
+      )
+      fixture.surface.buttons.capture.performClick(nil)
+      try #require(fixture.session.phase == .recording)
+
+      // when
+      fixture.window.orderOut(nil)
+      for await _ in changes.map({ _ in true }) where !fixture.window.isVisible {
+        break
+      }
+
+      // then
+      #expect(fixture.session.phase == .reviewing)
+      #expect(fixture.session.state.canPlay)
+    }
+
     @Test
     func delayedAudioAndSubmissionLeaveDocumentFocusAlone() throws {
       // given
