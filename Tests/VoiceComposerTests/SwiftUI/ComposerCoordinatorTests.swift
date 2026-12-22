@@ -33,6 +33,37 @@ struct ComposerCoordinatorTests {
   }
 
   @Test
+  func textBoundDuringAudioOnlyAppearsWhenTextIsAllowed() async {
+    // given
+    var draft = "Saved words"
+    let binding = Binding(
+      get: { draft },
+      set: { draft = $0 }
+    )
+    var configuration = VoiceComposerConfiguration()
+    configuration.submissionMode = .audioOnly
+    let session = VoiceComposerSession(media: MediaScript())
+    let coordinator = ComposerCoordinator { _ in }
+    let view = VoiceComposerView(
+      overlayContainer: ComposerContainer(),
+      configuration: configuration,
+      session: session
+    )
+    view.delegate = coordinator
+    coordinator.update(view, text: binding, onError: nil) { _ in }
+    await coordinator.pendingTextUpdate?.value
+    #expect(session.phase == .idle)
+
+    // when
+    configuration.submissionMode = .textAndAudio(.directActions)
+    session.send(.configure(configuration))
+
+    // then
+    #expect(view.text == "Saved words")
+    #expect(draft == "Saved words")
+  }
+
+  @Test
   func delayedSubmissionUsesTheHandlerCapturedBeforeExport() async throws {
     // given
     var recipients: [String] = []

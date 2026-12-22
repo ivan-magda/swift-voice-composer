@@ -81,17 +81,12 @@ extension ComposerState {
   }
 
   mutating func receiveExternalText(_ text: String) -> [ComposerEffect] {
-    guard allowsText else {
-      return []
-    }
-
     guard text != (externalText ?? syncedText) else {
       return []
     }
 
-    if voice != nil || stage == .preparing || submission != nil || externalText != nil
-      || editor.isComposing
-    {
+    let draftIsOpen = voice != nil || stage == .preparing || submission != nil
+    if !allowsText || draftIsOpen || externalText != nil || editor.isComposing {
       externalText = text
       return []
     }
