@@ -207,7 +207,7 @@ extension ComposerState {
     stage = .recording
     position = 0
 
-    if recognition == .incomplete {
+    if recognition == .incomplete || recognition == .disabled {
       voice?.missingWords = true
     }
 

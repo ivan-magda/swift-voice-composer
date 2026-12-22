@@ -24,6 +24,29 @@ struct DraftIntegrityTests {
     #expect(state.canPlay)
   }
 
+  @Test func aTakeWithoutTranscriptionRequiresManualReview() throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.configuration.submissionMode = .audioOnly
+    let silent = try state.record()
+    state.stop(silent)
+    state.readyAudio(silent)
+    state.configuration.submissionMode = .textAndAudio(.directActions)
+    let last = try state.record()
+    state.stop(last)
+    state.readyAudio(last)
+
+    // when
+    state.send(.recognized(last, .final("Bye.")))
+    state.send(.transcriptVisible(last))
+
+    // then
+    #expect(state.voice?.transcript == "At seven. Bye.")
+    #expect(state.voice?.recognition == .incomplete)
+    #expect(state.confirm(.text).isEmpty)
+  }
+
   @Test func brokenCaptureCannotCertifyThePartOfSpeechThatReachedDisk() throws {
     // given
     var state = ComposerState()
