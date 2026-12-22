@@ -55,6 +55,30 @@
       )
     }
 
+    @Test func recordingDigitsLeaveWithThePauseAndReturnWithTheNextTake() throws {
+      // given
+      let fixture = try PanelFixture()
+      let track = fixture.surface.track
+      fixture.session.send(.action(.capture(.start)))
+      let first = try #require(fixture.session.state.voice?.attempt)
+      fixture.session.send(.action(.capture(.progress(first, duration: 0.5, level: 0.6))))
+      let recording = [track.elapsed, track.recordingLight].map(\.layer.opacity)
+
+      // when
+      fixture.session.pause()
+      let paused = [track.elapsed, track.recordingLight].map(\.layer.opacity)
+      fixture.session.discard()
+      fixture.session.send(.action(.capture(.start)))
+      let second = try #require(fixture.session.state.voice?.attempt)
+      fixture.session.send(.action(.capture(.progress(second, duration: 0.1, level: 0.6))))
+      let resumed = [track.elapsed, track.recordingLight].map(\.layer.opacity)
+
+      // then
+      #expect(recording == [1, 1])
+      #expect(paused == [0, 0])
+      #expect(resumed == [1, 1])
+    }
+
     @Test func discardingMarkedTextCannotResurrectTheDraft() throws {
       // given
       let fixture = try PanelFixture()

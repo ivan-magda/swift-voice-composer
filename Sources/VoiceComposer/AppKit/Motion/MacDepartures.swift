@@ -56,6 +56,8 @@
       let pictures: [NSView] =
         [surface.status, surface.picker] + (crumbles ? [] : [surface.playback])
         + (clears ? [surface.scroll] : [])
+        // A leaving timeline already carries its digits.
+        + (next.showsTrack ? [surface.time] : [])
       for view in pictures where view.isOnScreen {
         if let copy = PictureView(of: view, in: surface) {
           waiting.append(Departure(view: view, copy: copy))

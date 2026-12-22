@@ -92,11 +92,46 @@
         return
       }
 
+      if lastStage == .recording && state.showsPlayer {
+        coolDown()
+      }
+
       let changing = lastStage == .recording || lastStage == .reviewing || lastStage == .finishing
       glyph.tintColor = state.showsPlayer ? .label : .white
       glyph.alpha = isEnabled ? 1 : 0.53
       glyph.showMicrophone(state.showsPlayer, animated: changing)
       lastStage = state.stage
+    }
+
+    /// The new style applies at once. The recording red cools down over it, below the glyph.
+    /// Pressed glass is larger than the button by an unknown amount, so the red has no hard edge.
+    private func coolDown() {
+      guard window != nil, !UIAccessibility.isReduceMotionEnabled else {
+        return
+      }
+
+      let red = UIColor.systemRed.resolvedColor(with: traitCollection)
+      let heat = CAGradientLayer()
+      heat.type = .radial
+      heat.colors = [red.cgColor, red.cgColor, red.withAlphaComponent(0).cgColor]
+      heat.locations = [0, 0.6, 1]
+      heat.startPoint = CGPoint(x: 0.5, y: 0.5)
+      heat.endPoint = CGPoint(x: 1, y: 1)
+      heat.frame = bounds.insetBy(dx: -bounds.width / 8, dy: -bounds.height / 8)
+      heat.opacity = 0
+      layer.insertSublayer(heat, below: glyph.layer)
+
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = 1
+      fade.toValue = 0
+      fade.duration = 0.24
+      fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      CATransaction.begin()
+      CATransaction.setCompletionBlock { [weak heat] in
+        heat?.removeFromSuperlayer()
+      }
+      heat.add(fade, forKey: "coolDown")
+      CATransaction.commit()
     }
   }
 #endif

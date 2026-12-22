@@ -202,7 +202,10 @@
       UIView.performWithoutAnimation {
         clock.sizeToFit()
         elapsed.sizeToFit()
-        elapsed.center = CGPoint(x: bounds.maxX - 14 - elapsed.bounds.midX, y: bounds.midY)
+        if !reviewing {
+          // Leaving digits fade where they were read, not where a narrower capsule ends.
+          elapsed.center = CGPoint(x: bounds.maxX - 14 - elapsed.bounds.midX, y: bounds.midY)
+        }
 
         let wide = useCentralClock
         let middle = wide ? bounds.midX + 10 : content.maxX - 4 - clock.bounds.midX
@@ -245,27 +248,6 @@
       CATransaction.setDisableActions(true)
       playbackMask.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
       CATransaction.commit()
-    }
-
-    private func updateLight(active: Bool) {
-      recordingLight.isHidden = !active
-      guard active, window != nil, !UIAccessibility.isReduceMotionEnabled else {
-        recordingLight.layer.removeAllAnimations()
-        return
-      }
-
-      guard recordingLight.layer.animation(forKey: "blink") == nil else {
-        return
-      }
-
-      let blink = CABasicAnimation(keyPath: "opacity")
-      blink.fromValue = 1
-      blink.toValue = 0.26
-      blink.duration = 0.54
-      blink.autoreverses = true
-      blink.repeatCount = .infinity
-      blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-      recordingLight.layer.add(blink, forKey: "blink")
     }
 
     private var bars: [CGRect] {

@@ -27,6 +27,7 @@
       recordingLight.isUserInteractionEnabled = false
       recordingLight.backgroundColor = .systemRed
       recordingLight.layer.cornerRadius = 4.5
+      recordingLight.layer.opacity = 0
       addSubview(recordingLight)
 
       for label in [clock, elapsed] {
@@ -59,7 +60,7 @@
       }
       updateBorder()
 
-      elapsed.isHidden = reviewing
+      turn(elapsed.layer, visible: !reviewing, animated: animated)
       clock.isHidden = !reviewing
       plotDirty = true
       turn(live.layer, visible: !reviewing, animated: animated)
@@ -83,6 +84,28 @@
       }
     }
 
+    func updateLight(active: Bool) {
+      let animated = window != nil && !UIAccessibility.isReduceMotionEnabled
+      turn(recordingLight.layer, visible: active, animated: animated)
+      guard active, animated else {
+        recordingLight.layer.removeAnimation(forKey: "blink")
+        return
+      }
+
+      guard recordingLight.layer.animation(forKey: "blink") == nil else {
+        return
+      }
+
+      let blink = CABasicAnimation(keyPath: "opacity")
+      blink.fromValue = 1
+      blink.toValue = 0.26
+      blink.duration = 0.54
+      blink.autoreverses = true
+      blink.repeatCount = .infinity
+      blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+      recordingLight.layer.add(blink, forKey: "blink")
+    }
+
     func updateBorder() {
       let contrast = traitCollection.accessibilityContrast == .high
       layer.borderWidth = reviewing ? 0 : contrast ? 1.5 : 0.5
@@ -90,6 +113,10 @@
     }
 
     private func turn(_ face: CALayer, visible: Bool, animated: Bool) {
+      guard face.opacity != (visible ? 1 : 0) else {
+        return
+      }
+
       let previous = face.presentation()?.opacity ?? face.opacity
       CATransaction.begin()
       CATransaction.setDisableActions(true)
