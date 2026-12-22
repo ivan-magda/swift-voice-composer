@@ -30,6 +30,7 @@ Pass arguments under **Edit Scheme → Run → Arguments**. For example, `-notes
 | `-notes` | Open Notes instead of Chat |
 | `-native` | Install the native panel directly |
 | `-direct`, `-audio-first`, `-text-only`, `-audio-only` | Select one submission mode |
+| `-theme accent`, `intelligence`, `aurora`, `sunset` | Select the color theme. The demo starts with `intelligence` |
 | `-fail-first` | Reject the first result in each document |
 | `-record` | Start the scripted sample on appearance |
 | `-live` | Select the real microphone. Recording always requires a tap, even with `-record`. |

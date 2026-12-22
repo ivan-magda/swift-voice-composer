@@ -120,6 +120,20 @@ Set `VoiceComposerConfiguration.submissionMode` before starting the draft.
 
 Use `submitAction = .save` for notes. The default is `.send`. A draft retains its original style. Changing the configuration can't silently add an output to that draft.
 
+### Theme
+
+The panel follows your app's accent color by default. Pick a built-in theme or describe your own:
+
+```swift
+configuration.theme = .intelligence // also .aurora, .sunset and .accent
+configuration.theme = VoiceComposerTheme(
+  tint: .teal,
+  glow: [.mint, .cyan, .indigo]
+)
+```
+
+`tint` colors the main actions, the player and the caret. White symbols sit on it, so keep the contrast at 4.5:1 or higher. `glow` lists up to eight colors that flow around the card and through new words and the live waveform. Leave it empty to derive the light from the main color. Recording stays red in every theme. You can change the theme while a draft is open.
+
 ### Speech and enhancement
 
 The default locale is `Locale.current`. Set `configuration.locale` to choose the dictation language. On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The system may need to download a model. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
