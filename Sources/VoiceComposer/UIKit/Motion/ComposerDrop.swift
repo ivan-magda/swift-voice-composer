@@ -112,7 +112,7 @@
       }
 
       let sample = flight.sample(after: elapsed, source: source.frame, target: destination.frame)
-      let radius = min(23, min(sample.rect.width, sample.rect.height) / 2)
+      let radius = min(PanelMetrics.cornerRadius, min(sample.rect.width, sample.rect.height) / 2)
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       UIView.performWithoutAnimation {

@@ -11,7 +11,7 @@ import QuartzCore
 @MainActor
 final class VoiceGlowView: MotionView {
   static let margin = GlowEnvelope.margin
-  var radius: CGFloat = 23
+  var radius = PanelMetrics.cornerRadius
   var sheenEpoch: CFTimeInterval? { envelope.sheenEpoch }
 
   private var theme = VoiceComposerTheme.accent {

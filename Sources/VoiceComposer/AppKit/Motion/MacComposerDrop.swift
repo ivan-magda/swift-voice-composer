@@ -80,7 +80,7 @@
 
       frame = sample.rect
       material.frame = bounds
-      let corner = min(bounds.width, bounds.height, 34) / 2
+      let corner = min(bounds.width, bounds.height, 2 * PanelMetrics.cornerRadius) / 2
       if #available(macOS 26, *), let glass = material as? NSGlassEffectView {
         glass.cornerRadius = corner
       } else {

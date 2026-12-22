@@ -1,16 +1,23 @@
 #if canImport(UIKit)
   import UIKit
 
+  private typealias Metrics = PanelMetrics
+
   extension ComposerSurface {
     func arrange() {
       let area = CGRect(
-        x: max(12, (bounds.width - 680) / 2),
+        x: max(Metrics.sideInset, (bounds.width - Metrics.maximumWidth) / 2),
         y: bounds.minY,
-        width: min(680, max(0, bounds.width - 24)),
-        height: max(0, bounds.height - 8)
+        width: min(Metrics.maximumWidth, max(0, bounds.width - 2 * Metrics.sideInset)),
+        height: max(0, bounds.height - Metrics.bottomInset)
       )
 
-      let row = CGRect(x: area.minX, y: area.maxY - 46, width: area.width, height: 46)
+      let row = CGRect(
+        x: area.minX,
+        y: area.maxY - Metrics.control,
+        width: area.width,
+        height: Metrics.control
+      )
       let top: CGFloat
       if state.showsRecorder {
         top = layoutVoice(in: row)
@@ -22,7 +29,8 @@
       layoutBackdrop(above: top)
       bubble.layer.borderWidth = UIAccessibility.isDarkerSystemColorsEnabled ? 1.5 : 0.5
       bubble.layer.borderColor = UIColor.separator.cgColor
-      bubble.layer.shadowPath = UIBezierPath(roundedRect: bubble.bounds, cornerRadius: 23).cgPath
+      bubble.layer.shadowPath =
+        UIBezierPath(roundedRect: bubble.bounds, cornerRadius: Metrics.cornerRadius).cgPath
     }
   }
 
@@ -34,39 +42,50 @@
       owner?.trailingView?.isHidden = true
 
       let direct = state.usesDirectActions
-      let gap: CGFloat = 8
-      let actionWidth = direct ? directActionWidth : 46
+      let gap = Metrics.gap
+      let actionWidth = direct ? directActionWidth : Metrics.action
       let separate = direct && separatesActions(in: row)
       let inline = direct && !separate
       let stacked = state.showsPlayer && !inline
-      let trackY = stacked ? row.minY - 54 : row.minY
+      let trackY = stacked ? row.minY - Metrics.row : row.minY
       // Keep the pause location free of confirmation actions, even on an immediate stop.
-      let capture = CGRect(x: row.maxX - 46, y: row.minY, width: 46, height: 46)
+      let capture = CGRect(
+        x: row.maxX - Metrics.action,
+        y: row.minY,
+        width: Metrics.action,
+        height: row.height
+      )
       let action = CGRect(
         x: capture.minX - actionWidth - gap,
         y: row.minY,
         width: actionWidth,
-        height: 46
+        height: row.height
       )
-      let single = CGRect(x: row.minX, y: row.minY, width: max(1, row.width - 54), height: 46)
+      let single = CGRect(
+        x: row.minX,
+        y: row.minY,
+        width: max(1, capture.minX - gap - row.minX),
+        height: row.height
+      )
       actions.capture.frame = capture
       actions.submit.frame = stacked && !state.showsPicker ? single : action
       picker.frame = CGRect(
         x: row.minX,
         y: row.midY - 16,
-        width: max(1, action.minX - row.minX - 8),
+        width: max(1, action.minX - row.minX - gap),
         height: 32
       )
-      actions.remove.frame = CGRect(x: row.minX, y: trackY, width: 44, height: 46)
+      let remove = CGRect(x: row.minX, y: trackY, width: 44, height: row.height)
+      actions.remove.frame = remove
 
-      let start = actions.remove.isHidden ? row.minX : row.minX + 50
+      let start = actions.remove.isHidden ? row.minX : remove.maxX + Metrics.toolGap
       let end = stacked ? row.maxX : capture.minX - gap
       let trackEnd = inline && state.showsPlayer ? action.minX - gap : end
-      track.frame = CGRect(x: start, y: trackY, width: max(0, trackEnd - start), height: 46)
+      track.frame = CGRect(x: start, y: trackY, width: max(0, trackEnd - start), height: row.height)
       actions.play.frame = track.playArea.offsetBy(dx: start, dy: trackY)
       actions.play.tintColor = .white
 
-      owner?.resize(to: stacked ? 116 : 62)
+      owner?.resize(to: stacked ? Metrics.bar + Metrics.row : Metrics.bar)
       guard !bubble.isHidden else {
         return trackY
       }
@@ -83,55 +102,65 @@
       // Direct actions sit inside the card, so its edge matches the row below.
       let action = directActionWidth
       let separate = state.usesDirectActions && !inline
-      let width = max(60, inline ? row.width : row.width - 54)
-      setTextInset(inline ? action + 12 : 15)
+      let width = max(60, inline ? row.width : single.width)
+      setTextInset(inline ? action + 12 : nil)
 
       let height = textHeight(width: width)
-      let bottom = track - 8 - (separate && state.showsPlayer ? 54 : 0)
+      let bottom = track - Metrics.gap - (separate && state.showsPlayer ? Metrics.row : 0)
       let rect = CGRect(x: row.minX, y: bottom - height, width: width, height: height)
       setBubble(rect)
       actions.submitText.frame =
         separate
-        ? single.offsetBy(dx: 0, dy: -108)
-        : CGRect(x: rect.maxX - action - 4, y: rect.maxY - 42, width: action, height: 38)
+        ? single.offsetBy(dx: 0, dy: -2 * Metrics.row)
+        : CGRect(
+          x: rect.maxX - action - 4,
+          y: rect.maxY - row.height + 4,
+          width: action,
+          height: row.height - 8
+        )
       return rect.minY
     }
 
     private func layoutEditor(in row: CGRect) -> CGFloat {
       let showAccessories = state.voice == nil && state.mode != .audioOnly
-      let leading = accessory(owner?.leadingView, show: showAccessories)
-      let trailing = accessory(owner?.trailingView, show: showAccessories)
+      let leading = accessory(owner?.leadingView, show: showAccessories, in: row)
+      let trailing = accessory(owner?.trailingView, show: showAccessories, in: row)
       let start = row.minX + leading
       owner?.leadingView?.frame = CGRect(
         x: row.minX,
         y: row.minY,
-        width: max(0, leading - 6),
-        height: 46
+        width: max(0, leading - Metrics.accessoryGap),
+        height: row.height
       )
+      let action = row.maxX - Metrics.action
       owner?.trailingView?.frame = CGRect(
-        x: row.maxX - 52 - trailing,
+        x: action - trailing,
         y: row.minY,
-        width: max(0, trailing - 6),
-        height: 46
+        width: max(0, trailing - Metrics.accessoryGap),
+        height: row.height
       )
 
       // The same words keep their line breaks until the first manual edit.
       let keepsColumn =
         state.voice != nil && state.usesDirectActions && !separatesActions(in: row)
-      let width = max(60, row.width - leading - trailing - 54)
-      setTextInset(keepsColumn ? directActionWidth - 42 : 15)
+      let width = max(60, action - Metrics.gap - trailing - start)
+      setTextInset(keepsColumn ? directActionWidth + 12 - Metrics.action - Metrics.gap : nil)
       let height = textHeight(width: width)
       let rect = CGRect(x: start, y: row.maxY - height, width: width, height: height)
-      actions.submit.frame = CGRect(x: rect.maxX + 8 + trailing, y: row.minY, width: 46, height: 46)
+      actions.submit.frame = CGRect(
+        x: action,
+        y: row.minY,
+        width: Metrics.action,
+        height: row.height
+      )
       actions.capture.frame = state.mode == .audioOnly ? row : actions.submit.frame
       setBubble(rect)
-      owner?.resize(to: height + 16)
+      owner?.resize(to: height + 2 * Metrics.bottomInset)
       return rect.minY
     }
 
     private var directActionWidth: CGFloat {
-      let font = UIFont.preferredFont(forTextStyle: .footnote)
-      return max(86, min(120, ceil(font.pointSize * 4.4) + 34))
+      max(92, PanelButtons.width(of: [ComposerLabel.text.title, ComposerLabel.audio.title]))
     }
 
     private func separatesActions(in row: CGRect) -> Bool {
@@ -141,27 +170,35 @@
 
     private func textHeight(width: CGFloat) -> CGFloat {
       let fit = field.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-      let height = min((field.font?.lineHeight ?? 21) * 4 + 24, bounds.height * 0.4)
-      return max(46, min(max(revealHeight, ceil(fit.height)), ceil(height)))
+      let line = field.font?.lineHeight ?? 21
+      let insets = field.textContainerInset.top + field.textContainerInset.bottom
+      let height = min(line * 4 + insets, bounds.height * 0.4)
+      let shortest = max(Metrics.control, ceil(line + insets))
+      return max(shortest, min(max(revealHeight, ceil(fit.height)), ceil(height)))
     }
 
-    private func setTextInset(_ trailing: CGFloat) {
-      guard field.textContainerInset.right != trailing else {
-        return
+    private func setTextInset(_ trailing: CGFloat?) {
+      // One line of any text size sits in the middle of the field, like the placeholder.
+      let line = field.font?.lineHeight ?? 21
+      let vertical = max(12, floor((Metrics.control - line) / 2))
+      var inset = field.textContainerInset
+      inset.top = vertical
+      inset.bottom = vertical
+      inset.right = trailing ?? inset.left
+      if field.textContainerInset != inset {
+        field.textContainerInset = inset
       }
-
-      field.textContainerInset.right = trailing
     }
 
     private func setBubble(_ rect: CGRect) {
       bubble.bounds.size = rect.size
       bubble.center = CGPoint(x: rect.midX, y: rect.midY)
-      glow.frame = bubble.bounds.insetBy(dx: -24, dy: -24)
+      glow.frame = bubble.bounds.insetBy(dx: -VoiceGlowView.margin, dy: -VoiceGlowView.margin)
       glow.radius = bubble.layer.cornerRadius
       viewport.frame = bubble.bounds
       UIView.performWithoutAnimation {
         field.frame = bubble.bounds
-        placeholder.frame = bubble.bounds.insetBy(dx: 15, dy: 0)
+        placeholder.frame = bubble.bounds.insetBy(dx: field.textContainerInset.left, dy: 0)
       }
 
       if state.showsRecorder && !field.isDragging && !field.isDecelerating {
@@ -173,13 +210,16 @@
       viewport.updateFade(for: field)
     }
 
-    private func accessory(_ view: UIView?, show: Bool) -> CGFloat {
+    private func accessory(_ view: UIView?, show: Bool, in row: CGRect) -> CGFloat {
       view?.isHidden = !show
       guard show, let view else {
         return 0
       }
 
-      return min(70, max(44, view.intrinsicContentSize.width)) + 6
+      // Stacks and SwiftUI content have no intrinsic size, only a fitting one.
+      let content = view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+      let count = [owner?.leadingView, owner?.trailingView].compactMap { $0 }.count
+      return Metrics.accessoryWidth(content, in: row.width, count: count) + Metrics.accessoryGap
     }
   }
 
@@ -210,16 +250,20 @@
       let buttons = [actions.enhance, actions.restore, actions.undoEnhancement, actions.review]
         .filter { !$0.isHidden }
       if !buttons.isEmpty {
-        var leading = bounds.minX
-        cursor -= 44
-        for button in buttons {
-          let natural = max(44, button.intrinsicContentSize.width + 12)
-          let width = min(natural, bounds.maxX - leading)
-          button.frame = CGRect(x: leading, y: cursor, width: width, height: 44)
-          leading += width + 6
+        let gap = Metrics.toolGap
+        let widths = buttons.map { button in
+          min(bounds.width, max(44, button.intrinsicContentSize.width + 12))
         }
-
-        cursor -= 6
+        // The first row in reading order is the highest one.
+        for line in Metrics.rows(widths, in: bounds.width, gap: gap).reversed() {
+          var leading = bounds.minX
+          cursor -= 44
+          for index in line {
+            buttons[index].frame = CGRect(x: leading, y: cursor, width: widths[index], height: 44)
+            leading += widths[index] + gap
+          }
+          cursor -= gap
+        }
       }
 
       guard let text = status.text, !text.isEmpty else {

@@ -20,6 +20,8 @@
       resetResponse()
     }
 
+    static let playbackFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+
     override var acceptsFirstResponder: Bool {
       isEnabled && !isHiddenOrHasHiddenAncestor
     }
@@ -118,7 +120,7 @@
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         imagePosition = .imageLeading
         bezelStyle = .accessoryBarAction
-        font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        font = Self.playbackFont
         toolTip = label.title
         setAccessibilityLabel(label.title)
       }
@@ -178,6 +180,12 @@
     init() {
       glyph.frame = capture.bounds
       capture.addSubview(glyph)
+    }
+
+    /// Room for the whole duration, so the digits can change during playback.
+    func playWidth(for duration: TimeInterval) -> CGFloat {
+      let digits = Waveform.time(duration) as NSString
+      return ceil(digits.size(withAttributes: [.font: ComposerButton.playbackFont]).width) + 52
     }
 
     func layoutGlyph() {

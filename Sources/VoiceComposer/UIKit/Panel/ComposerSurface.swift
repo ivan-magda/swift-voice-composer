@@ -117,7 +117,7 @@
     private func configureField() {
       bubble.backgroundColor = .composerSurface
       bubble.layer.cornerCurve = .continuous
-      bubble.layer.cornerRadius = 23
+      bubble.layer.cornerRadius = PanelMetrics.cornerRadius
       bubble.layer.shadowOpacity = 0.1
       bubble.layer.shadowRadius = 7
       bubble.layer.shadowOffset = CGSize(width: 0, height: 2)

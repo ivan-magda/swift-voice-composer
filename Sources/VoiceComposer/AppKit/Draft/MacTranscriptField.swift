@@ -140,12 +140,12 @@
         setFrameSize(NSSize(width: width, height: frame.height))
       }
       guard let manager = textLayoutManager else {
-        return max(36, fittingSize.height)
+        return max(PanelMetrics.control, fittingSize.height)
       }
 
       manager.ensureLayout(for: manager.documentRange)
       let used = ceil(manager.usageBoundsForTextContainer.height)
-      return max(36, used + textContainerInset.height * 2)
+      return max(PanelMetrics.control, used + textContainerInset.height * 2)
     }
 
     func display(_ text: String, selection: NSRange) {

@@ -245,7 +245,10 @@
       let recording = state.stage == .recording
       if recording {
         let fraction = Int(duration * 100) % 100
-        time.stringValue = String(format: "● %@.%02d", elapsed, fraction)
+        let digits = String(format: "● %@.%02d", elapsed, fraction)
+        // One more digit takes room from the waveform.
+        needsLayout = needsLayout || digits.count != time.stringValue.count
+        time.stringValue = digits
         time.textColor = .systemRed
       } else {
         buttons.play.displayPlayback(state, time: elapsed)

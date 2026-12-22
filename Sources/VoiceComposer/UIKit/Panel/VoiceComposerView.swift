@@ -18,10 +18,12 @@
       }
     }
 
+    /// Shown before the ordinary field, as wide as its content while the field stays usable.
     public var leadingView: UIView? {
       didSet { replace(oldValue, with: leadingView) }
     }
 
+    /// Shown between the ordinary field and the main action, sized like `leadingView`.
     public var trailingView: UIView? {
       didSet { replace(oldValue, with: trailingView) }
     }

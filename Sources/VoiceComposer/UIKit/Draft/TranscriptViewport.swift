@@ -12,7 +12,7 @@
       super.init(frame: .zero)
       clipsToBounds = true
       layer.cornerCurve = .continuous
-      layer.cornerRadius = 23
+      layer.cornerRadius = PanelMetrics.cornerRadius
       stage.addSubview(field)
       addSubview(stage)
     }

@@ -28,7 +28,12 @@
     func install(in surface: UIView, action: @escaping (PanelRole) -> Void) {
       for role in PanelRole.allCases {
         let button = control(for: role)
-        button.frame = CGRect(x: 0, y: 0, width: 46, height: 46)
+        button.frame = CGRect(
+          x: 0,
+          y: 0,
+          width: PanelMetrics.action,
+          height: PanelMetrics.control
+        )
         button.contentHorizontalAlignment = .center
         button.contentVerticalAlignment = .center
         button.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -157,6 +162,21 @@
 
   // MARK: - Appearance
 
+  extension PanelButtons {
+    fileprivate static var titleFont: UIFont {
+      let size = UIFont.preferredFont(forTextStyle: .footnote).pointSize
+      return .systemFont(ofSize: min(20, size), weight: .medium)
+    }
+
+    /// Room for the longest of several titles beside a symbol, so buttons in a column match.
+    static func width(of titles: [String]) -> CGFloat {
+      let font = titleFont
+      let title = titles.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max()
+      let symbol = min(17, font.pointSize)
+      return ceil((title ?? 0) + symbol + 32)
+    }
+  }
+
   extension UIButton {
     fileprivate func apply(
       _ symbol: String,
@@ -184,9 +204,10 @@
         style.title = title
         style.titleLineBreakMode = .byTruncatingTail
         style.imagePadding = 4
+        let titleFont = PanelButtons.titleFont
         style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { value in
           var result = value
-          result.font = .systemFont(ofSize: min(20, font.pointSize), weight: .medium)
+          result.font = titleFont
           return result
         }
       }

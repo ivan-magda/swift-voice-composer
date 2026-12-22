@@ -31,6 +31,17 @@
       fatalError("Use init(frame:)")
     }
 
+    /// The bars leave room for the play button in the middle.
+    var badgeWidth: CGFloat {
+      get { waveform.badgeWidth }
+      set {
+        if waveform.badgeWidth != newValue {
+          waveform.badgeWidth = newValue
+          needsDisplay = true
+        }
+      }
+    }
+
     override func mouseDown(with event: NSEvent) {
       dragging = true
       defer { dragging = false }
@@ -169,6 +180,7 @@
   private final class WaveformCell: NSSliderCell {
     var heights: [CGFloat] = []
     var reviewing = false
+    var badgeWidth: CGFloat = 78
 
     func bars(in bounds: NSRect) -> [NSRect] {
       heights.enumerated().map { index, peak in
@@ -192,7 +204,7 @@
       for bar in bars(in: bounds) {
         // The center badge has a translucent native bezel. Keep the waveform
         // clear of its play icon and digits, especially over long silence.
-        if reviewing && abs(bar.midX - bounds.midX) < 36 {
+        if reviewing && abs(bar.midX - bounds.midX) < badgeWidth / 2 - 3 {
           continue
         }
 
@@ -207,7 +219,7 @@
         return
       }
 
-      let behindBadge = abs(knobRect.midX - bounds.midX) < 36
+      let behindBadge = abs(knobRect.midX - bounds.midX) < badgeWidth / 2 - 3
       let thumb = NSRect(
         x: knobRect.midX - 1.5,
         y: behindBadge ? bounds.midY + 9 : bounds.midY - 11,

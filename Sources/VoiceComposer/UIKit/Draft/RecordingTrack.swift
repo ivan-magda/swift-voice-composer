@@ -26,7 +26,7 @@
     override init(frame: CGRect) {
       super.init(frame: frame)
       backgroundColor = .composerSurface
-      layer.cornerRadius = 23
+      layer.cornerRadius = PanelMetrics.cornerRadius
       layer.cornerCurve = .continuous
       clipsToBounds = true
       configureWaveforms()
@@ -117,7 +117,8 @@
     }
 
     var playArea: CGRect {
-      let center = useCentralClock ? bounds.midX - 18 : 22
+      // The symbol opens the badge and the digits follow it.
+      let center = useCentralClock ? bounds.midX - (clockWidth + 6) / 2 : 22
       return CGRect(x: center - 22, y: bounds.midY - 22, width: 44, height: 44)
     }
 
@@ -159,8 +160,18 @@
 
   extension RecordingTrack {
     private var useCentralClock: Bool {
-      bounds.width >= 170
+      bounds.width >= badgeWidth + 100
         && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+    }
+
+    /// The digits change during playback, but the badge keeps room for the whole duration.
+    private var clockWidth: CGFloat {
+      let digits = Waveform.time(duration) as NSString
+      return ceil(digits.size(withAttributes: [.font: clock.font as Any]).width)
+    }
+
+    private var badgeWidth: CGFloat {
+      clockWidth + 38
     }
 
     var playerColor: UIColor {
@@ -194,10 +205,9 @@
         elapsed.center = CGPoint(x: bounds.maxX - 14 - elapsed.bounds.midX, y: bounds.midY)
 
         let wide = useCentralClock
-        let middle = wide ? bounds.midX + 10 : bounds.maxX - 12 - clock.bounds.midX
+        let middle = wide ? bounds.midX + 10 : content.maxX - 4 - clock.bounds.midX
         clock.center = CGPoint(x: middle, y: bounds.midY)
-        let width = clock.bounds.width + 38
-        playBubble.bounds.size = CGSize(width: width, height: 30)
+        playBubble.bounds.size = CGSize(width: badgeWidth, height: 30)
         playBubble.center = CGPoint(x: bounds.midX, y: bounds.midY)
         playBubble.isHidden = !wide || !reviewing
         playBubble.backgroundColor = playerColor

@@ -1,0 +1,87 @@
+#if canImport(UIKit)
+  import Testing
+  import UIKit
+
+  @testable import VoiceComposer
+
+  /// The host decides on the text size, the width and its own controls.
+  @MainActor
+  struct PanelSizingTests {
+    @Test(arguments: [2.0, 754, 3723])
+    func thePlaySymbolNeverTouchesTheDigits(_ duration: TimeInterval) throws {
+      // given
+      let surface = makeSurface(width: 390)
+      let digitFont = UIFont.monospacedDigitSystemFont(ofSize: 19, weight: .medium)
+      surface.track.clock.adjustsFontForContentSizeCategory = false
+      surface.track.clock.font = digitFont
+      var state = ComposerState()
+      _ = try state.review()
+      state.voice?.duration = duration
+
+      // when
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      let digits = surface.track.clock.frame.offsetBy(dx: surface.track.frame.minX, dy: 0)
+      let symbol = surface.actions.play.frame.midX + 7
+      #expect(symbol < digits.minX)
+      #expect(digits.maxX < surface.track.playBubble.frame.maxX + surface.track.frame.minX)
+    }
+
+    @Test func aWideAccessoryKeepsItsContentWidth() {
+      // given
+      let panel = VoiceComposerView(overlayContainer: UIView())
+      let surface = makeSurface(width: 390)
+      surface.owner = panel
+      let buttons = (0..<2).map { _ in
+        let button = UIView()
+        button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        return button
+      }
+      let stack = UIStackView(arrangedSubviews: buttons)
+      panel.leadingView = stack
+      surface.addSubview(stack)
+
+      // when
+      surface.display(ComposerState())
+      surface.layoutIfNeeded()
+      surface.setNeedsLayout()
+      surface.layoutIfNeeded()
+
+      // then
+      #expect(stack.frame.width == 88)
+      #expect(stack.frame.maxX < surface.bubble.frame.minX)
+    }
+
+    @Test(arguments: [240.0, 320, 390])
+    func secondaryActionsStayInsideANarrowPanel(_ width: CGFloat) {
+      // given
+      let surface = makeSurface(width: width)
+      surface.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+      let actions = surface.actions
+      let tools = [actions.enhance, actions.restore, actions.undoEnhancement, actions.review]
+      surface.display(ComposerState())
+      for tool in tools {
+        tool.configuration = .plain()
+        tool.configuration?.title = "Проверить текст"
+        tool.isHidden = false
+      }
+
+      // when
+      surface.setNeedsLayout()
+      surface.layoutIfNeeded()
+
+      // then
+      for (index, tool) in tools.enumerated() {
+        #expect(tool.frame.width >= 44)
+        #expect(tool.frame.maxX <= width)
+        #expect(!tools[..<index].contains { $0.frame.intersects(tool.frame) })
+      }
+    }
+
+    private func makeSurface(width: CGFloat) -> ComposerSurface {
+      ComposerSurface(frame: CGRect(x: 0, y: 0, width: width, height: 700))
+    }
+  }
+#endif

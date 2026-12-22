@@ -32,7 +32,7 @@
       super.init(frame: frame)
       wantsLayer = true
       layer?.cornerCurve = .continuous
-      layer?.cornerRadius = 16
+      layer?.cornerRadius = PanelMetrics.cornerRadius
       layer?.shadowOpacity = 0.075
       layer?.shadowOffset = CGSize(width: 0, height: -1)
       layer?.shadowRadius = 5
@@ -60,14 +60,18 @@
     }
   }
 
+  private typealias Metrics = PanelMetrics
+
   extension ComposerSurface {
+    private static let directActionWidth: CGFloat = 86
+
     func arrange(duration: TimeInterval, timelineStart: NSRect? = nil) {
-      let width = max(1, min(680, bounds.width - 24))
+      let width = max(1, min(Metrics.maximumWidth, bounds.width - 2 * Metrics.sideInset))
       let row = NSRect(
         x: floor((bounds.width - width) / 2),
-        y: bounds.maxY - 45,
+        y: bounds.maxY - Metrics.bottomInset - Metrics.control,
         width: width,
-        height: 36
+        height: Metrics.control
       )
 
       let lastTop = bubble.layer?.presentation()?.frame.minY ?? bubble.frame.minY
@@ -99,13 +103,19 @@
 
       // The rightmost control stays at the same point through pause and resume.
       // A second click there cannot hit a newly available submission button.
-      let actionWidth: CGFloat = state.usesDirectActions ? 86 : 38
-      let capture = NSRect(x: row.maxX - 38, y: row.minY, width: 38, height: 36)
+      let gap = Metrics.gap
+      let actionWidth = state.usesDirectActions ? Self.directActionWidth : Metrics.action
+      let capture = NSRect(
+        x: row.maxX - Metrics.action,
+        y: row.minY,
+        width: Metrics.action,
+        height: row.height
+      )
       let send = NSRect(
-        x: capture.minX - 6 - actionWidth,
+        x: capture.minX - gap - actionWidth,
         y: row.minY,
         width: actionWidth,
-        height: 36
+        height: row.height
       )
       buttons.capture.frame = capture
       buttons.layoutGlyph()
@@ -113,42 +123,54 @@
       picker.frame = NSRect(
         x: row.minX,
         y: row.midY - 15,
-        width: max(1, send.minX - row.minX - 6),
+        width: max(1, send.minX - row.minX - gap),
         height: 30
       )
 
-      let trackRow = row.offsetBy(dx: 0, dy: state.showsPicker ? -42 : 0)
-      let audioOnly = state.mode == .audioOnly
-      let start = audioOnly ? row.minX + 42 : row.minX
-      let end = state.showsPlayer ? send.minX - 6 : capture.minX - 6
+      let trackRow = row.offsetBy(dx: 0, dy: state.showsPicker ? -Metrics.row : 0)
+      let start = state.mode == .audioOnly ? row.minX + Metrics.row : row.minX
+      let end = (state.showsPlayer ? send : capture).minX - gap
       let width = state.showsPicker ? row.width : max(1, end - start)
-      let playerFrame = NSRect(x: start, y: trackRow.minY, width: width, height: 36)
+      let playerFrame = NSRect(x: start, y: trackRow.minY, width: width, height: row.height)
       layoutPlayer(playerFrame, duration: duration, start: timelineStart)
-      owner?.resize(to: state.showsPicker ? 96 : 54)
+      placeTrash(in: trackRow, beside: capture)
+      owner?.resize(to: state.showsPicker ? Metrics.bar + Metrics.row : Metrics.bar)
 
-      let trash = NSRect(x: row.minX, y: trackRow.minY, width: 36, height: 36)
-      buttons.remove.frame =
-        audioOnly ? trash : capture.offsetBy(dx: 0, dy: trackRow.minY - row.minY - 42)
       guard !bubble.isHidden else {
         return trackRow.minY
       }
 
       let column = state.usesDirectActions ? send.minX : capture.minX
-      let textWidth = max(1, column - row.minX - 6)
-      let line = NSRect(x: row.minX, y: trackRow.minY - 42, width: textWidth, height: 36)
+      let line = NSRect(
+        x: row.minX,
+        y: trackRow.minY - Metrics.row,
+        width: max(1, column - row.minX - gap),
+        height: row.height
+      )
       buttons.submitText.frame = send.offsetBy(dx: 0, dy: line.minY - row.minY)
 
       return placeBubble(in: line, duration: duration)
     }
 
+    private func placeTrash(in row: NSRect, beside capture: NSRect) {
+      let button = NSRect(x: row.minX, y: row.minY, width: row.height, height: row.height)
+      let above = NSRect(
+        origin: NSPoint(x: capture.minX, y: row.minY - Metrics.row),
+        size: capture.size
+      )
+      buttons.remove.frame = state.mode == .audioOnly ? button : above
+    }
+
     private func layoutPlayer(_ frame: NSRect, duration: TimeInterval, start: NSRect?) {
       playback.place(frame, duration: duration, from: start)
       let playing = state.showsPlayer
-      let width = min(78, frame.width)
-      let button = NSRect(x: (frame.width - width) / 2, y: 4, width: width, height: 28)
+      let badge = min(frame.width, max(78, buttons.playWidth(for: state.voice?.duration ?? 0)))
+      let button = NSRect(x: (frame.width - badge) / 2, y: 4, width: badge, height: 28)
       buttons.play.frame = button
-      time.frame = NSRect(x: 6, y: 9, width: 79, height: 18)
-      let start: CGFloat = playing ? 2 : 90
+      track.badgeWidth = badge
+      let digits = max(79, ceil(time.intrinsicContentSize.width))
+      time.frame = NSRect(x: 6, y: 9, width: digits, height: 18)
+      let start = playing ? 2 : time.frame.maxX + 5
       let slider = NSRect(x: start, y: 6, width: max(1, frame.width - start - 2), height: 24)
       track.frame = slider
     }
@@ -157,16 +179,33 @@
       let hidden = state.mode == .audioOnly || state.voice != nil
       let leading = placeAccessory(owner?.leadingView, in: row, hidden: hidden, leading: true)
       let trailing = placeAccessory(owner?.trailingView, in: row, hidden: hidden, leading: false)
-      let action = NSRect(x: row.maxX - 38, y: row.minY, width: 38, height: 36)
+      let action = NSRect(
+        x: row.maxX - Metrics.action,
+        y: row.minY,
+        width: Metrics.action,
+        height: row.height
+      )
       buttons.capture.frame = state.mode == .audioOnly ? row : action
 
       // Preserve the column width while the same words move into or out of the player.
-      let column: CGFloat = state.voice != nil && state.usesDirectActions ? 130 : 38
-      buttons.submit.frame = NSRect(x: row.maxX - column, y: row.minY, width: column, height: 36)
-      let width = max(1, row.width - column - 6 - leading - trailing)
-      let line = NSRect(x: row.minX + leading, y: row.minY, width: width, height: 36)
+      let keepsColumn = state.voice != nil && state.usesDirectActions
+      let column =
+        Metrics.action + (keepsColumn ? Self.directActionWidth + Metrics.gap : 0)
+      buttons.submit.frame = NSRect(
+        x: row.maxX - column,
+        y: row.minY,
+        width: column,
+        height: row.height
+      )
+      let width = max(1, row.width - column - Metrics.gap - leading - trailing)
+      let line = NSRect(
+        x: row.minX + leading,
+        y: row.minY,
+        width: width,
+        height: row.height
+      )
       let top = placeBubble(in: line, duration: duration)
-      owner?.resize(to: row.maxY - top + 18)
+      owner?.resize(to: row.maxY - top + 2 * Metrics.bottomInset)
       return top
     }
 
@@ -181,10 +220,11 @@
         return 0
       }
 
-      let width = max(36, min(76, view.intrinsicContentSize.width))
-      let origin = leading ? row.minX : row.maxX - 44 - width
+      let count = [owner?.leadingView, owner?.trailingView].compactMap { $0 }.count
+      let width = Metrics.accessoryWidth(view.fittingSize.width, in: row.width, count: count)
+      let origin = leading ? row.minX : row.maxX - Metrics.action - Metrics.gap - width
       view.frame = NSRect(x: origin, y: row.minY, width: width, height: row.height)
-      return width + 6
+      return width + Metrics.accessoryGap
     }
   }
 
@@ -194,11 +234,14 @@
     private func placeBubble(in line: NSRect, duration: TimeInterval) -> CGFloat {
       let measure = field.measure(width: line.width)
       let previous = state.editor.reveal == nil ? 0 : bubble.bounds.height
-      let height = max(36, min(max(previous, measure), 120, floor(bounds.height * 0.4)))
+      let height = max(
+        Metrics.control,
+        min(max(previous, measure), 120, floor(bounds.height * 0.4))
+      )
       let rect = NSRect(x: line.minX, y: line.maxY - height, width: line.width, height: height)
       bubble.place(rect, duration: duration)
-      glow.frame = bubble.bounds.insetBy(dx: -24, dy: -24)
-      glow.radius = bubble.layer?.cornerRadius ?? 16
+      glow.frame = bubble.bounds.insetBy(dx: -VoiceGlowView.margin, dy: -VoiceGlowView.margin)
+      glow.radius = bubble.layer?.cornerRadius ?? Metrics.cornerRadius
       scroll.place(NSRect(origin: .zero, size: rect.size), duration: duration)
       field.minSize = NSSize(width: 0, height: rect.height)
       field.setFrameSize(NSSize(width: rect.width, height: max(height, measure)))
@@ -226,14 +269,18 @@
       let tools = [buttons.enhance, buttons.restore, buttons.undoEnhancement, buttons.edit]
         .filter { !$0.isHidden }
       if !tools.isEmpty {
-        var leading = row.minX
-        cursor -= 34
-        for tool in tools {
-          let width = min(max(1, row.maxX - leading), max(36, tool.intrinsicContentSize.width + 4))
-          tool.frame = NSRect(x: leading, y: cursor, width: width, height: 34)
-          leading += width + 4
+        let widths = tools.map { tool in
+          min(row.width, max(36, tool.intrinsicContentSize.width + 4))
         }
-        cursor -= 4
+        for line in Metrics.rows(widths, in: row.width, gap: 4).reversed() {
+          var leading = row.minX
+          cursor -= 34
+          for index in line {
+            tools[index].frame = NSRect(x: leading, y: cursor, width: widths[index], height: 34)
+            leading += widths[index] + 4
+          }
+          cursor -= 4
+        }
       }
 
       if !status.isHidden {
