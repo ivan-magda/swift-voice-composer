@@ -30,6 +30,7 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
   }
 
   /// Remove the current draft. Ignored while a receiver owns an active submission.
+  /// For a document that is not on screen, also clear the text binding you keep for it.
   public func discard() {
     send(.action(.discard))
   }
