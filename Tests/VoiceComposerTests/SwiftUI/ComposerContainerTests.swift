@@ -38,8 +38,10 @@ struct ComposerContainerTests {
   func leavingTheScreenKeepsCharactersStillBeingComposed() async {
     // given
     var draft = "hello "
+    // While SwiftUI removes a view, its binding reads back the value from before the write.
+    let shown = draft
     let binding = Binding(
-      get: { draft },
+      get: { shown },
       set: { draft = $0 }
     )
     let coordinator = ComposerCoordinator { _ in }
@@ -56,7 +58,7 @@ struct ComposerContainerTests {
     #expect(session.state.editor.isComposing)
 
     // when
-    container.detach()
+    coordinator.dismantle(container)
 
     // then
     #expect(session.state.editor.text == "hello nihon")

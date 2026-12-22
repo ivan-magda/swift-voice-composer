@@ -156,6 +156,10 @@
     }
 
     @objc private func windowWillClose() {
+      if session.observer === self {
+        commitInput()
+      }
+
       // A retained NSWindow keeps its view hierarchy and can be shown again.
       act(.detach)
     }

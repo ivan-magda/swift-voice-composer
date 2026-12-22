@@ -33,7 +33,7 @@ struct ComposerRepresentable<Leading: View, Trailing: View>: ComposerViewReprese
     }
 
     static func dismantleNSView(_ nsView: ComposerContainer, coordinator: ComposerCoordinator) {
-      nsView.detach()
+      coordinator.dismantle(nsView)
     }
   #else
     func makeUIView(context: Context) -> ComposerContainer {
@@ -45,7 +45,7 @@ struct ComposerRepresentable<Leading: View, Trailing: View>: ComposerViewReprese
     }
 
     static func dismantleUIView(_ uiView: ComposerContainer, coordinator: ComposerCoordinator) {
-      uiView.detach()
+      coordinator.dismantle(uiView)
     }
   #endif
 }

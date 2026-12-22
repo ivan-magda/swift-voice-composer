@@ -6,6 +6,7 @@ final class ComposerCoordinator: VoiceComposerViewDelegate, ComposerSubmissionSo
   private weak var session: VoiceComposerSession?
   private var text: Binding<String>?
   private var lastText: String?
+  private var isDismantled = false
   private var onError: (@MainActor (VoiceComposerError) -> Void)?
   private var onSubmit: SubmissionHandler
 
@@ -55,6 +56,11 @@ final class ComposerCoordinator: VoiceComposerViewDelegate, ComposerSubmissionSo
     }
   }
 
+  func dismantle(_ container: ComposerContainer) {
+    isDismantled = true
+    container.detach()
+  }
+
   func voiceComposerViewDidChangeText(_ view: VoiceComposerView) {
     // An accept handler may already have written the next draft before SwiftUI
     // delivers its update. Clearing the old draft must not overwrite that write.
@@ -65,6 +71,11 @@ final class ComposerCoordinator: VoiceComposerViewDelegate, ComposerSubmissionSo
     let proposed = view.text
     lastText = proposed
     text.wrappedValue = proposed
+
+    // While SwiftUI removes the panel, a binding still reads back its previous value.
+    guard !isDismantled else {
+      return
+    }
 
     // A binding may normalize input without invalidating its enclosing SwiftUI view.
     let accepted = text.wrappedValue

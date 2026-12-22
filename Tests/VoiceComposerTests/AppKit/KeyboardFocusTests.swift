@@ -50,6 +50,26 @@
     }
 
     @Test
+    func closingTheWindowKeepsCharactersStillBeingComposed() throws {
+      // given
+      let fixture = try ComposerWindow()
+      fixture.window.isReleasedWhenClosed = false
+      fixture.bar.text = "hello "
+      fixture.surface.field.setMarkedText(
+        "nihon",
+        selectedRange: NSRange(location: 5, length: 0),
+        replacementRange: NSRange(location: 6, length: 0)
+      )
+      #expect(fixture.session.state.editor.isComposing)
+
+      // when
+      fixture.window.close()
+
+      // then
+      #expect(fixture.session.state.editor.text == "hello nihon")
+    }
+
+    @Test
     func theSameKeyStartsAndPausesPlayback() throws {
       // given
       let fixture = try ComposerWindow()
