@@ -16,8 +16,7 @@ struct TextGeometry {
   let origin: CGPoint
   let scale: CGFloat
   let ink: InkColor
-  let accent: InkColor
-  let dark: Bool
+  let light: GlowPalette
   let highContrast: Bool
 
   init?(_ field: TranscriptField) {
@@ -26,23 +25,20 @@ struct TextGeometry {
     }
 
     self.manager = manager
+    light = field.theme.palette(for: field)
     #if os(macOS)
       viewport = field.visibleRect
       origin = field.textContainerOrigin
       scale = field.window?.backingScaleFactor ?? 2
       ink = .textColor
-      accent = .controlAccentColor
       highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-      dark = field.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     #else
       viewport = field.bounds
       let inset = field.textContainerInset
       origin = CGPoint(x: inset.left, y: inset.top)
       scale = field.traitCollection.displayScale
       ink = .label
-      accent = field.inkAccent
       highContrast = field.traitCollection.accessibilityContrast == .high
-      dark = field.traitCollection.userInterfaceStyle == .dark
     #endif
 
     guard viewport.width > 1, viewport.height > 1, scale > 0 else {
@@ -52,37 +48,19 @@ struct TextGeometry {
 
   struct Palette {
     let ink: CGColor
-    let tint: CGColor
     let provisional: CGColor
-    let lead: CGColor
-    let wake: CGColor
+    let light: GlowPalette
+
+    var tint: CGColor { light.ink(light.tones.violet) }
+    var lead: CGColor { light.ink(light.tones.lead) }
+    var wake: CGColor { light.ink(light.tones.wake) }
   }
 
   func palette() -> Palette {
-    let light = GlowPalette(accent: accent, dark: dark, highContrast: highContrast)
-    return Palette(
+    Palette(
       ink: ink.cgColor,
-      tint: tint(light.violet),
       provisional: ink.withAlphaComponent(highContrast ? 0.80 : 0.58).cgColor,
-      lead: tint(light.lead),
-      wake: tint(light.wake)
-    )
-  }
-
-  private func tint(_ light: SIMD4<Float>) -> CGColor {
-    let channel: (Float) -> CGFloat = { value in
-      let strength = CGFloat(value)
-      if highContrast {
-        return dark ? 0.55 + 0.45 * strength : 0.40 * strength
-      }
-
-      return dark ? 0.20 + 0.80 * strength : 0.74 * strength
-    }
-    return CGColor(
-      red: channel(light.x),
-      green: channel(light.y),
-      blue: channel(light.z),
-      alpha: 1
+      light: light
     )
   }
 

@@ -6,7 +6,8 @@
   final class ComposerSurface: UIView {
     weak var owner: VoiceComposerView?
     private(set) var state = ComposerState()
-    let field = TranscriptField(usingTextLayoutManager: true)
+    // init(usingTextLayoutManager:) skips Swift property defaults. This one uses TextKit 2 too.
+    let field = TranscriptField(frame: .zero, textContainer: nil)
     private(set) lazy var viewport = TranscriptViewport(field: field)
     let bubble = UIView()
     let glow = VoiceGlowView(frame: .zero)
@@ -67,6 +68,10 @@
       state = next
       if presented {
         haptics.update(next, from: previous)
+      }
+      if previous.configuration.theme != next.configuration.theme {
+        tintColor = next.configuration.theme.mainColor
+        field.theme = next.configuration.theme
       }
       updateEffects(next, from: previous)
 
@@ -195,7 +200,6 @@
       } else if next.editor.reveal == nil {
         revealHeight = 0
       }
-
     }
 
     private func updateField(_ previous: ComposerState) {

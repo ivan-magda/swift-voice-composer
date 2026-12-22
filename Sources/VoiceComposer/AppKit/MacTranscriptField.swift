@@ -14,6 +14,13 @@
     private let draftUndo = UndoManager()
     override var undoManager: UndoManager? { draftUndo }
 
+    var theme = VoiceComposerTheme.accent {
+      didSet {
+        if theme != oldValue {
+          motion.refreshAppearance()
+        }
+      }
+    }
     lazy var motion = TranscriptMotion(self)
     var plainText: String { string }
     var inkLayer: CALayer? { layer }

@@ -30,7 +30,11 @@ struct GlowPipeline: Sendable {
     self.queue = queue
   }
 
-  func encode(_ frame: GlowFrame, to texture: any MTLTexture) -> (any MTLCommandBuffer)? {
+  func encode(
+    _ frame: GlowFrame,
+    ring: [SIMD4<Float>] = [],
+    to texture: any MTLTexture
+  ) -> (any MTLCommandBuffer)? {
     guard let buffer = queue.makeCommandBuffer() else {
       return nil
     }
@@ -47,6 +51,13 @@ struct GlowPipeline: Sendable {
     var uniforms = frame
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentBytes(&uniforms, length: MemoryLayout<GlowFrame>.stride, index: 0)
+    // Metal rejects an empty binding. The shader reads the length from the tones.
+    let stops = ring.isEmpty ? [.zero] : ring
+    encoder.setFragmentBytes(
+      stops,
+      length: MemoryLayout<SIMD4<Float>>.stride * stops.count,
+      index: 1
+    )
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding()
 
@@ -71,7 +82,7 @@ final class GlowRenderer {
     surface.maximumDrawableCount = 3
   }
 
-  func draw(_ frame: GlowFrame, target: CGSize, scale: CGFloat) -> Bool {
+  func draw(_ frame: GlowFrame, ring: [SIMD4<Float>], target: CGSize, scale: CGFloat) -> Bool {
     guard pending < 2 else {
       return true
     }
@@ -84,7 +95,7 @@ final class GlowRenderer {
     }
 
     guard let drawable = surface.nextDrawable(),
-      let buffer = pipeline.encode(frame, to: drawable.texture)
+      let buffer = pipeline.encode(frame, ring: ring, to: drawable.texture)
     else {
       return false
     }

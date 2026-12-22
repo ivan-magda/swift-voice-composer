@@ -41,6 +41,7 @@
       if changedMode || levels.count != samples.count {
         levels = samples
         waveform.reviewing = state.showsPlayer
+        waveform.theme = state.configuration.theme
         animateLevels(duration: changedMode ? 0.32 : 0.10)
       }
       maxValue = max(0.001, duration)
@@ -139,6 +140,7 @@
   private final class WaveformCell: NSSliderCell {
     var heights: [CGFloat] = []
     var reviewing = false
+    var theme = VoiceComposerTheme.accent
 
     func bars(in bounds: NSRect) -> [NSRect] {
       heights.enumerated().map { index, peak in
@@ -158,6 +160,7 @@
       }
 
       let fraction = doubleValue / maxValue
+      let palette = reviewing ? nil : controlView.map { theme.palette(for: $0) }
       let unplayed = NSColor.white.withAlphaComponent(0.52)
       for bar in bars(in: bounds) {
         // The center badge has a translucent native bezel. Keep the waveform
@@ -168,7 +171,8 @@
 
         let played = bar.midX <= fraction * bounds.width
         let color: NSColor = played ? .white : unplayed
-        (reviewing ? color : NSColor.controlAccentColor).setFill()
+        let live = palette.flatMap { NSColor(cgColor: $0.bar(at: bar.midX / bounds.width)) }
+        (live ?? color).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.25, yRadius: 1.25).fill()
       }
     }

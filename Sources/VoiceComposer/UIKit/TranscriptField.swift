@@ -14,7 +14,6 @@
     }
 
     private var followTail = false
-    private var savedTint: UIColor?
     private lazy var transcriptTap: UITapGestureRecognizer = {
       let recognizer = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
       addGestureRecognizer(recognizer)
@@ -29,7 +28,13 @@
 
     var plainText: String { text }
     var inkLayer: CALayer? { layer }
-    var inkAccent: UIColor { savedTint ?? tintColor }
+    var theme = VoiceComposerTheme.accent {
+      didSet {
+        if theme != oldValue {
+          motion.refreshAppearance()
+        }
+      }
+    }
 
     override func didMoveToWindow() {
       super.didMoveToWindow()
@@ -111,13 +116,8 @@
     }
 
     func hideInsertionPoint(_ hide: Bool) {
-      if hide && savedTint == nil {
-        savedTint = tintColor
-        tintColor = .clear
-      } else if !hide, let savedTint {
-        tintColor = savedTint
-        self.savedTint = nil
-      }
+      // Clearing the override returns the field to the panel's color, even after it changed.
+      tintColor = hide ? .clear : nil
     }
 
     func replaceValue(_ value: String) {

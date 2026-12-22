@@ -3,6 +3,13 @@
 
   final class PanelCard: NSView {
     override var isFlipped: Bool { true }
+    var playerColor = NSColor.controlAccentColor {
+      didSet {
+        if oldValue != playerColor {
+          updateColors()
+        }
+      }
+    }
     var isPlayer = false {
       didSet {
         guard oldValue != isPlayer else {
@@ -44,7 +51,7 @@
 
     private func updateColors() {
       effectiveAppearance.performAsCurrentDrawingAppearance {
-        let background: NSColor = isPlayer ? .controlAccentColor : .textBackgroundColor
+        let background: NSColor = isPlayer ? playerColor : .textBackgroundColor
         layer?.backgroundColor = background.cgColor
         layer?.borderColor = NSColor.separatorColor.cgColor
         layer?.borderWidth =

@@ -82,5 +82,8 @@ public struct VoiceComposerConfiguration: Sendable {
   /// On native macOS there is no shared AVAudioSession to configure.
   public var audioSessionManagement: AudioSessionManagement = .automatic
 
+  /// The panel's light and main color. It can change while a draft is open.
+  public var theme: VoiceComposerTheme = .accent
+
   public init() {}
 }

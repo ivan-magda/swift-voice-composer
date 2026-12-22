@@ -11,6 +11,8 @@ final class LiveWaveform {
   static let secondsPerBar = 0.09
 
   let layer = CALayer()
+  private let paint = CAGradientLayer()
+  private let bars = CALayer()
   private let strip = CAShapeLayer()
   private let rest = CAShapeLayer()
   private let fade = CAGradientLayer()
@@ -26,8 +28,14 @@ final class LiveWaveform {
     strip.anchorPoint = .zero
     rest.anchorPoint = .zero
     rest.opacity = 0.34
-    layer.addSublayer(rest)
-    layer.addSublayer(strip)
+    bars.addSublayer(rest)
+    bars.addSublayer(strip)
+
+    // The colors stay in place while the bars travel through them.
+    paint.startPoint = CGPoint(x: 0, y: 0.5)
+    paint.endPoint = CGPoint(x: 1, y: 0.5)
+    paint.mask = bars
+    layer.addSublayer(paint)
   }
 
   func begin(with levels: [Float], duration: TimeInterval) {
@@ -41,7 +49,7 @@ final class LiveWaveform {
     history.append(level, at: duration)
   }
 
-  func layout(in bounds: CGRect, color: CGColor, animated: Bool) {
+  func layout(in bounds: CGRect, colors: [CGColor], animated: Bool) {
     guard bounds.width > 1, bounds.height > 1 else {
       return
     }
@@ -54,13 +62,14 @@ final class LiveWaveform {
     if size != bounds.size {
       size = bounds.size
       fade.frame = CGRect(origin: .zero, size: size)
+      paint.frame = fade.frame
+      bars.frame = fade.frame
       let edge = NSNumber(value: Double(min(0.5, 18 / size.width)))
       let entry = NSNumber(value: Double(max(0.5, 1 - 7 / size.width)))
       fade.locations = [0, edge, entry, 1]
     }
 
-    strip.fillColor = color
-    rest.fillColor = color
+    paint.colors = colors
     draw()
     advance(animated: animated)
   }

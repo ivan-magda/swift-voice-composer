@@ -96,6 +96,7 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+      field.theme = next.configuration.theme
       glow.update(next)
       waves.update(
         around: buttons.capture,
@@ -258,6 +259,7 @@
       let visible = state.showsRecorder && (state.stage != .preparing || state.voice != nil)
       playback.isHidden = !visible
       track.isHidden = !visible
+      playback.playerColor = state.configuration.theme.mainColor
       playback.isPlayer = state.showsPlayer
       updatePlayer()
       picker.isHidden = !state.showsPicker

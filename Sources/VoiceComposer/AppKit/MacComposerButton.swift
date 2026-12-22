@@ -77,7 +77,7 @@
       title: String = "",
       tint: NSColor? = nil
     ) {
-      guard toolTip != label || self.title != title else {
+      guard toolTip != label || self.title != title || bezelColor != tint else {
         return
       }
 
@@ -232,7 +232,8 @@
         symbol,
         label: label.title,
         title: state.mode == .audioOnly && state.stage == .idle ? label.title : "",
-        tint: state.stage == .recording ? .systemRed : state.showsPlayer ? nil : .controlAccentColor
+        tint: state.stage == .recording
+          ? .systemRed : state.showsPlayer ? nil : state.configuration.theme.mainColor
       )
     }
 
@@ -276,7 +277,7 @@
         symbol,
         label: state.actionTitle(state.primaryFormat),
         title: title,
-        tint: .controlAccentColor
+        tint: state.configuration.theme.mainColor
       )
 
       submitText.isHidden = !direct
@@ -285,7 +286,7 @@
         symbol,
         label: state.actionTitle(.text),
         title: ComposerLabel.text.title,
-        tint: .controlAccentColor
+        tint: state.configuration.theme.mainColor
       )
     }
   }

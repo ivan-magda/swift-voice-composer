@@ -20,6 +20,7 @@
     private var levels: [Float] = []
     var reviewing = false
     private var recording = false
+    private var theme = VoiceComposerTheme.accent
     private let dust = WaveformParticles()
 
     override init(frame: CGRect) {
@@ -41,6 +42,7 @@
 
     func update(_ state: ComposerState) {
       dust.update(state)
+      theme = state.configuration.theme
       isEnabled = state.canPlay
       if !isEnabled {
         preview = nil
@@ -86,9 +88,10 @@
       if recording {
         let start = recordingLight.frame.maxX + 9
         let end = elapsed.frame.minX - 9
+        let palette = theme.palette(for: self)
         live.layout(
           in: CGRect(x: start, y: 0, width: max(0, end - start), height: bounds.height),
-          color: tintColor.cgColor,
+          colors: (0...6).map { palette.bar(at: CGFloat($0) / 6) },
           animated: window != nil && !UIAccessibility.isReduceMotionEnabled
         )
       } else if plotDirty || lastPlotSize != bounds.size {

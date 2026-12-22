@@ -13,7 +13,7 @@ struct GlowFrame {
   var ice: Vector
   var front: Vector
   var echo: Vector
-  var palette: GlowPalette
+  var palette: GlowTones
 
   var size: CGSize {
     CGSize(width: CGFloat(field.x), height: CGFloat(field.y))
@@ -105,7 +105,7 @@ struct GlowEnvelope {
     at time: Double,
     size: CGSize,
     radius: CGFloat,
-    palette: GlowPalette,
+    palette: GlowTones,
     reduced: Bool
   ) -> GlowFrame {
     let rect = CGRect(origin: .zero, size: size).insetBy(dx: Self.margin, dy: Self.margin)

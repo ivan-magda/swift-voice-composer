@@ -354,7 +354,9 @@ extension TranscriptMotion {
         }
 
         let ink = range == plan.provisionalRange ? palette.provisional : palette.ink
-        InkLayers.word(word, born: arrival.birth, ink: ink, tint: palette.tint, in: parent)
+        let place = word.frame.midX / max(1, geometry.viewport.width)
+        let tint = palette.light.ink(across: place)
+        InkLayers.word(word, born: arrival.birth, ink: ink, tint: tint, in: parent)
         path.addRect(word.frame)
         covered = true
       }

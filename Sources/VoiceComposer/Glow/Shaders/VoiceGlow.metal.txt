@@ -10,7 +10,7 @@ struct Field {
   float4 ribbons[2];                // position, slope, energy, phase
   float4 accent;                    // w for dark mode
   float4 tint[3];                   // first tint's w for increased contrast
-  float4 ahead;
+  float4 ahead;                     // w for the length of the color ring
   float4 behind;
 };
 
@@ -39,7 +39,24 @@ static float outline(float2 p, float2 extent, float r, thread float2 &normal) {
   return radius + min(axis, 0.f) - r;
 }
 
-static float4 ribbon(float2 p, float halfHeight, float4 timing, constant Field &field) {
+// The hues travel around the edge at slightly different speeds, so they stretch and gather
+// instead of turning like a wheel. Whole numbers of waves keep the ring closed.
+static float3 flowing(float2 p, float2 extent, constant Field &field,
+                      constant float4 *stops) {
+  if (field.ahead.w < 1.f) return field.accent.rgb;
+  float turn = atan2(p.y / extent.y, p.x / extent.x) / (2.f * M_PI_F);
+  float t = field.animation.x;
+  float bend = 0.045f * sin(4.f * M_PI_F * turn + 0.9f * t)
+             + 0.03f * sin(6.f * M_PI_F * turn - 0.6f * t);
+  float place = fract(turn + bend - 0.1f * t) * field.ahead.w;
+  uint count = uint(field.ahead.w);
+  uint index = min(uint(place), count - 1);
+  return mix(stops[index].rgb, stops[(index + 1) % count].rgb,
+             smoothstep(0.f, 1.f, place - float(index)));
+}
+
+static float4 ribbon(float2 p, float halfHeight, float4 timing, float3 hue,
+                     constant Field &field) {
   if (timing.z <= 0.f) return 0.f;
   float t = field.sweep.y;
   // Same slant, bends, falloff and fluctuation as ContourSheen in the text renderer.
@@ -51,7 +68,7 @@ static float4 ribbon(float2 p, float halfHeight, float4 timing, constant Field &
     : 0.6f * exp(dx / 55.f) + 0.4f * exp(-square(dx) / 98.f);
   float drift = 0.72f + 0.28f * sin(0.075f * p.y - 3.2f * t + timing.w * 2.3f);
   float3 color = dx > 0.f ? field.ahead.rgb : field.behind.rgb;
-  float3 band = mix(field.accent.rgb, color, saturate(abs(dx) / 22.f));
+  float3 band = mix(hue, color, saturate(abs(dx) / 22.f));
   return float4(band, 1) * timing.z * drift * (intensity + 0.12f * exp(-square(dx) / 7200.f));
 }
 
@@ -66,7 +83,8 @@ static float glints(float2 p, float time) {
   return powr(flash, 12.f) * exp(-56.f * dot(offset, offset));
 }
 
-fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &field [[buffer(0)]]) {
+fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &field [[buffer(0)]],
+                                  constant float4 *stops [[buffer(1)]]) {
   float2 center = field.size.xy / 2.f;
   float2 halfField = center - field.size.w;
   float2 xy = vertexIn.uv * field.size.xy;
@@ -78,6 +96,11 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
   float dark = field.accent.w;
   bool moving = field.sweep.w < 0.5f;
 
+  bool lively = field.ahead.w > 0.f;
+  float3 hue = flowing(p, halfField, field, stops);
+  // Several hues only read as a flow when the whole contour is lit.
+  float ambient = lively ? 2.3f : 1.f;
+
   float depth = max(-distance, 0.f);
   float exterior = max(distance, 0.f);
   float4 glow = float4(0);
@@ -87,7 +110,7 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
   float hot = 0.f;
   for (int i = 0; i < 3; ++i) {
     float4 source = field.emitters[i];
-    float4 color = float4(field.tint[i].rgb, 1.f) * source.z;
+    float4 color = float4(lively ? hue : field.tint[i].rgb, 1.f) * source.z;
     float2 delta = edge - source.xy;
     float across = dot(normal, delta);
     float along = dot(float2(-normal.y, normal.x), delta);
@@ -123,11 +146,11 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
   float4 sweep = float4(0);
   if (moving && field.sweep.z > 0.f) {
     float2 q = xy - field.size.w;
-    sweep = field.sweep.z * (ribbon(q, halfField.y, field.ribbons[0], field)
-                          + ribbon(q, halfField.y, field.ribbons[1], field));
+    sweep = field.sweep.z * (ribbon(q, halfField.y, field.ribbons[0], hue, field)
+                          + ribbon(q, halfField.y, field.ribbons[1], hue, field));
   }
 
-  float4 base = float4(field.accent.rgb, 1.f);
+  float4 base = float4(hue, 1.f);
   float4 core = mix(base, float4(1), 0.73f);
   float aa = clamp(fwidth(distance), 0.4f, 1.1f);
   float inside = 1.f - smoothstep(-aa, aa, distance);
@@ -139,17 +162,17 @@ fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &f
   float4 result = float4(0);
   float haze = exp(-exterior / (5.f + 9.f * level + 4.f * processing));
   float softness = 1.f - smoothstep(13.f, field.size.w - 0.25f, exterior);
-  result += (base * (0.09f + 0.11f * level + 0.33f * ring)
+  result += (base * (ambient * (0.09f + 0.11f * level) + 0.33f * ring)
            + glow * (0.15f + 0.11f * level) + sweep * 0.18f) * haze * softness * (1.f - inside);
 
   float4 tint = mix(body, float4(body.a), 0.24f * (1.f - dark));
   float inward = exp(-depth / (8.f + 11.f * level + 4.f * processing));
   float shimmer = moving ? 0.95f + 0.05f * sin(p.x * 0.049f + field.animation.x * 1.2f) : 1.f;
-  float4 fill = base * (0.058f + level * 0.065f + ring * 0.19f) * inward * shimmer;
+  float4 fill = base * (ambient * (0.058f + level * 0.065f) + ring * 0.19f) * inward * shimmer;
   fill += tint * (0.106f + level * 0.082f) + sweep * 0.28f;
   result += fill * inside * (1.f - highContrast * 0.66f);
   result += (0.18f * glow + 0.26f * sweep + 0.42f * base * ring) * shine;
-  result += rim * (base * (0.13f + dark * 0.06f + level * 0.12f)
+  result += rim * (base * ambient * (0.13f + dark * 0.06f + level * 0.12f)
            + glow * 0.32f + hot * core * 0.33f + sweep * 0.45f);
   result += mirror * reflected * 0.12f;
 

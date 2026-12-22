@@ -18,7 +18,7 @@
       if state.submission != nil {
         cancel()
         if let source {
-          begin(on: source)
+          begin(on: source, tint: state.configuration.theme.mainColor)
         }
         return
       }
@@ -64,13 +64,13 @@
   // MARK: - Pending and accepted
 
   extension SubmissionFeedback {
-    private func begin(on button: ComposerButton) {
+    private func begin(on button: ComposerButton, tint: NSColor) {
       guard let parent = button.layer, !button.bounds.isEmpty else {
         return
       }
 
       let line = CAShapeLayer()
-      line.strokeColor = NSColor.controlAccentColor.cgColor
+      line.strokeColor = tint.cgColor
       line.fillColor = nil
       line.lineWidth = 2
       line.lineCap = .round
@@ -117,7 +117,7 @@
         to: surface
       )
       shape.position = center
-      shape.strokeColor = NSColor.controlAccentColor.cgColor
+      shape.strokeColor = surface.state.configuration.theme.mainColor.cgColor
       shape.lineWidth = 2.5
       shape.lineCap = .round
       shape.lineJoin = .round

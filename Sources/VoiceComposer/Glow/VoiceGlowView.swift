@@ -14,6 +14,13 @@ final class VoiceGlowView: MotionView {
   var radius: CGFloat = 23
   var sheenEpoch: CFTimeInterval? { envelope.sheenEpoch }
 
+  private var theme = VoiceComposerTheme.accent {
+    didSet {
+      if theme != oldValue {
+        environmentChanged()
+      }
+    }
+  }
   private var envelope = GlowEnvelope()
   private var palette: GlowPalette?
   private var pipeline: GlowPipeline?
@@ -41,6 +48,7 @@ final class VoiceGlowView: MotionView {
   }
 
   func update(_ state: ComposerState) {
+    theme = state.configuration.theme
     let wasActive = envelope.wantsLight
     envelope.update(state, at: CACurrentMediaTime())
     if state.mode != .audioOnly && (state.phase == .preparing || envelope.wantsLight) {
@@ -179,7 +187,7 @@ extension VoiceGlowView {
     }
 
     if palette == nil {
-      palette = colors()
+      palette = theme.palette(for: self)
     }
     guard let palette else {
       return
@@ -189,7 +197,7 @@ extension VoiceGlowView {
       at: timestamp,
       size: size,
       radius: radius,
-      palette: palette,
+      palette: palette.tones,
       reduced: reduced
     )
     CATransaction.begin()
@@ -202,7 +210,8 @@ extension VoiceGlowView {
         layer.addSublayer(renderer.surface)
         self.renderer = renderer
       }
-      if renderer?.draw(frame, target: bounds.size, scale: renderScale) == true {
+      if renderer?.draw(frame, ring: palette.ring, target: bounds.size, scale: renderScale) == true
+      {
         fallback?.surface.removeFromSuperlayer()
         fallback = nil
         return
@@ -256,26 +265,6 @@ extension VoiceGlowView {
       NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     #else
       UIAccessibility.isReduceMotionEnabled
-    #endif
-  }
-
-  private func colors() -> GlowPalette {
-    #if os(macOS)
-      var accent = NSColor.controlAccentColor
-      effectiveAppearance.performAsCurrentDrawingAppearance {
-        accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-      }
-      return GlowPalette(
-        accent: accent,
-        dark: effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua,
-        highContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-      )
-    #else
-      GlowPalette(
-        accent: tintColor.resolvedColor(with: traitCollection),
-        dark: traitCollection.userInterfaceStyle == .dark,
-        highContrast: traitCollection.accessibilityContrast == .high
-      )
     #endif
   }
 
