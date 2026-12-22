@@ -97,12 +97,13 @@ struct AudioFileTests {
     // Far above any other file in this process, which shares the limit.
     try withFileSizeLimit(4_000_000) {
       let second = [Float](repeating: 0.2, count: 24_000)
-      #expect(throws: (any Error).self) {
+      let refusal = #expect(throws: (any Error).self) {
         while !writer.reachedLimit {
           _ = try writer.append(second)
         }
-        throw CocoaError(.fileWriteUnknown)
       }
+      let reported = refusal.map { audioFileError($0, fallback: .recordingFailed) }
+      #expect(reported == .insufficientStorage)
     }
     let segment = try #require(try writer.close())
 

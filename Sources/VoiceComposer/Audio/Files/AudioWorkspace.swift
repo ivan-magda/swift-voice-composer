@@ -105,26 +105,16 @@ final class AudioScratchFile: Sendable {
 func audioFileError(_ error: Error, fallback: VoiceComposerError) -> VoiceComposerError {
   let failure = error as NSError
   let diskFull = -34  // dskFulErr from the audio file services.
+  // A refused write often surfaces as a seek past the end of the file. Asking for the free
+  // space instead would make every host app declare a required-reason API.
+  let seekFailed = -40  // posErr
 
   switch (failure.domain, failure.code) {
   case (NSPOSIXErrorDomain, Int(ENOSPC)), (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError),
-    (NSOSStatusErrorDomain, diskFull), ("com.apple.coreaudio.avfaudio", diskFull):
+    (NSOSStatusErrorDomain, diskFull), ("com.apple.coreaudio.avfaudio", diskFull),
+    ("com.apple.coreaudio.avfaudio", seekFailed):
     return .insufficientStorage
   default:
-    if let error = error as? VoiceComposerError {
-      return error
-    }
-    // Audio file services often report a full disk as a failed seek.
-    return isStorageFull ? .insufficientStorage : fallback
+    return error as? VoiceComposerError ?? fallback
   }
-}
-
-private var isStorageFull: Bool {
-  let path = FileManager.default.temporaryDirectory.path
-  let attributes = try? FileManager.default.attributesOfFileSystem(forPath: path)
-  guard let free = attributes?[.systemFreeSize] as? NSNumber else {
-    return false
-  }
-
-  return free.int64Value < 1_000_000
 }
