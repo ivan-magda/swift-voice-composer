@@ -328,7 +328,7 @@
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      viewport.updateFade(for: scrollView)
+      viewport.updateFade(for: field)
     }
 
     private func acceptInput() {

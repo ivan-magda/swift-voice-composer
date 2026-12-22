@@ -6,10 +6,13 @@
   @MainActor
   final class SubmissionFeedback {
     weak var source: ComposerButton?
+    /// Its symbol already flies on its own, so the departing copy goes without one.
+    private(set) weak var launched: ComposerButton?
     private var rim: CAShapeLayer?
     private weak var departure: CALayer?
 
     func update(in surface: ComposerSurface, from previous: ComposerState) {
+      launched = nil
       let state = surface.state
       if state.submission != nil {
         // A panel can also return to the screen while the app is still deciding.
@@ -144,6 +147,7 @@
       CATransaction.setCompletionBlock {
         shape.removeFromSuperlayer()
       }
+      launched = button
       parent.addSublayer(shape)
       shape.add(group, forKey: "accepted")
       departure = shape

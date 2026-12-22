@@ -9,7 +9,7 @@
     private let motion = ComposerMotion()
     private let waves = RecordingWaves()
     let field = TranscriptField(usingTextLayoutManager: true)
-    let scroll = NSScrollView()
+    private(set) lazy var scroll = TranscriptViewport(field: field)
     let bubble = PanelCard()
     let playback = PanelCard()
     let track = RecordingTrack()
@@ -24,7 +24,8 @@
 
     private var applying = false
     private var backdropTop: CGFloat = 0
-    private var followTail = false
+
+    var launchedButton: ComposerButton? { motion.submission.launched }
 
     override var isFlipped: Bool { true }
 
@@ -34,6 +35,7 @@
       configurePlayer()
       configureText()
       configureButtons()
+      addSubview(motion.departures)
       addSubview(motion.drop)
     }
 
@@ -79,18 +81,16 @@
 
       motion.layout(self)
       let top =
-        subviews.filter { !$0.isHidden && $0 !== motion.drop }.map(\.frame.minY).min()
+        subviews
+        .filter { !$0.isHidden && $0 !== motion.drop && $0 !== motion.departures }
+        .map(\.frame.minY).min()
         ?? bounds.maxY
       if backdropTop != top {
         backdropTop = top
         needsDisplay = true
       }
 
-      if followTail {
-        followTail = false
-        let end = NSRange(location: field.string.utf16.count, length: 0)
-        field.scrollRangeToVisible(end)
-      }
+      scroll.followTailIfNeeded()
     }
 
     func display(_ next: ComposerState) {
@@ -143,11 +143,6 @@
       field.onInputChange = { [weak self] in
         self?.acceptInput()
       }
-      scroll.drawsBackground = false
-      scroll.borderType = .noBorder
-      scroll.hasVerticalScroller = false
-      scroll.documentView = field
-      scroll.automaticallyAdjustsContentInsets = false
       if #available(macOS 14, *) {
         bubble.clipsToBounds = false
       }
@@ -304,8 +299,7 @@
       field.setAccessibilityHelp(state.canEdit ? ComposerLabel.edit.title : state.status?.title)
 
       if recording {
-        let visible = scroll.documentVisibleRect
-        followTail = visible.maxY >= field.bounds.height - 16
+        scroll.prepareForWords()
         field.displayTranscript(state.voice?.transcript ?? "", provisional: provisional)
       } else if let suggestion = state.editor.reveal {
         field.displaySuggestion(suggestion) { [weak self] in

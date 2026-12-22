@@ -128,6 +128,24 @@
       setAccessibilityValue(time)
     }
 
+    /// Looks the same for the length of a fade, but has no action and no identity.
+    func departingCopy(withSymbol keepsSymbol: Bool) -> NSView {
+      let copy = ComposerButton("departing")
+      copy.bezelStyle = bezelStyle
+      copy.bezelColor = bezelColor
+      if #available(macOS 26, *) {
+        copy.tintProminence = tintProminence
+      }
+      copy.title = title
+      copy.font = font
+      copy.image = keepsSymbol ? image : nil
+      copy.imagePosition = imagePosition
+      copy.isEnabled = isEnabled
+      copy.setAccessibilityElement(false)
+      copy.frame = frame
+      return copy
+    }
+
     private func resetResponse() {
       hovering = false
       layer?.removeAnimation(forKey: "composerPress")

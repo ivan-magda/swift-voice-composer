@@ -96,21 +96,42 @@
       let live = LiveWaveform()
       content.layer?.addSublayer(live.layer)
       live.begin(with: [], duration: 0)
-      func receive(_ readings: ClosedRange<Int>) {
+      func receive(_ readings: ClosedRange<Int>, animated: Bool) {
         for reading in readings {
           live.append(0.5, at: Double(reading) / 30)
-          live.layout(in: content.bounds, colors: [], animated: true)
+          live.layout(in: content.bounds, colors: [], animated: animated)
         }
       }
-      receive(1...3)
+      receive(1...3, animated: false)
       CATransaction.flush()
 
       // when
-      receive(4...6)
+      receive(4...6, animated: true)
 
       // then
       let scroll = try #require(live.layer.firstAnimation(forKey: "scroll"))
-      #expect(abs(scroll.duration - 0.1) < 0.02)
+      #expect(abs(scroll.duration - 0.1) < 0.001)
+    }
+
+    @Test
+    func departingControlsNeverTakeAClick() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      try fixture.review()
+      fixture.content.layoutSubtreeIfNeeded()
+      let trash = surface.buttons.remove.frame
+      let departures = try #require(surface.subviews.compactMap { $0 as? Departures }.first)
+
+      // when
+      fixture.session.discard()
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      let point = NSPoint(x: trash.midX, y: trash.midY)
+      let covering = departures.subviews.contains { $0.frame.contains(point) }
+      #expect(covering)
+      #expect(surface.hitTest(surface.convert(point, to: surface.superview)) == nil)
     }
 
     @Test

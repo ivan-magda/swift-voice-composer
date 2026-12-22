@@ -1,0 +1,162 @@
+#if os(macOS)
+  import AppKit
+
+  /// A control that is no longer needed leaves a short-lived copy behind.
+  /// The copies live in one layer that never takes a click.
+  final class Departures: NSView {
+    private struct Departure {
+      let view: NSView
+      let copy: NSView
+    }
+
+    private var waiting: [Departure] = []
+
+    override var isFlipped: Bool { true }
+
+    init() {
+      super.init(frame: .zero)
+      wantsLayer = true
+      setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+      fatalError("Use init()")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+      nil
+    }
+
+    /// Call while the previous state is still on screen.
+    func prepare(in surface: ComposerSurface, from previous: ComposerState) {
+      waiting.removeAll()
+      let next = surface.state
+      let leaves =
+        previous.phase != next.phase || previous.status != next.status
+        || previous.canEdit != next.canEdit || previous.canReturn != next.canReturn
+        || previous.canUndoEnhancement != next.canUndoEnhancement
+      guard leaves, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        return
+      }
+
+      let buttons = surface.buttons
+      let direct = [
+        buttons.capture, buttons.remove, buttons.submit, buttons.submitText, buttons.enhance,
+        buttons.restore, buttons.undoEnhancement, buttons.edit,
+      ]
+      for button in direct where button.isOnScreen {
+        let copy = button.departingCopy(withSymbol: button !== surface.launchedButton)
+        waiting.append(Departure(view: button, copy: copy))
+      }
+
+      // Particles carry the player into the editor.
+      let crumbles = previous.showsPlayer && next.canReturn
+      let clears = next.stage == .idle && previous.stage != .idle && !surface.field.string.isEmpty
+      let pictures: [NSView] =
+        [surface.status, surface.picker] + (crumbles ? [] : [surface.playback])
+        + (clears ? [surface.scroll] : [])
+      for view in pictures where view.isOnScreen {
+        if let copy = PictureView(of: view, in: surface) {
+          waiting.append(Departure(view: view, copy: copy))
+        }
+      }
+    }
+
+    /// Call after the new state has decided which controls remain.
+    func leave(_ surface: ComposerSurface, accepted: Bool) {
+      frame = surface.bounds
+      for departure in waiting {
+        let clears = departure.view === surface.scroll
+        guard clears || departure.view.isHidden else {
+          continue
+        }
+
+        if clears {
+          // The placeholder waits until the sent words have left its line.
+          surface.field.layer?.introduce(after: 0.16, scale: 1)
+        }
+
+        addSubview(departure.copy)
+        let whole = clears || departure.view === surface.playback
+        fade(departure.copy, rises: accepted, shrinks: !whole)
+      }
+      waiting.removeAll()
+    }
+
+    func stop() {
+      waiting.removeAll()
+      for copy in subviews {
+        copy.removeFromSuperview()
+      }
+    }
+
+    private func fade(_ copy: NSView, rises: Bool, shrinks: Bool) {
+      guard let layer = copy.layer else {
+        copy.removeFromSuperview()
+        return
+      }
+
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = 1
+      fade.toValue = 0
+      let travel = CABasicAnimation(keyPath: "transform")
+      travel.fromValue = CATransform3DIdentity
+      if rises {
+        // What was sent leaves toward the document.
+        travel.toValue = CATransform3DMakeTranslation(0, -PanelMetrics.control / 2, 0)
+      } else {
+        travel.toValue = shrinks ? layer.centeredScale(0.7) : CATransform3DIdentity
+      }
+
+      let group = CAAnimationGroup()
+      group.animations = [fade, travel]
+      group.duration = shrinks ? 0.17 : 0.24
+      group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      group.fillMode = .forwards
+      group.isRemovedOnCompletion = false
+
+      CATransaction.begin()
+      CATransaction.setCompletionBlock { [weak copy] in
+        copy?.removeFromSuperview()
+      }
+      layer.add(group, forKey: "composerDeparture")
+      CATransaction.commit()
+    }
+  }
+
+  // MARK: - Copies
+
+  extension NSView {
+    fileprivate var isOnScreen: Bool {
+      !isHidden && !bounds.isEmpty && (layer?.presentation() ?? layer)?.opacity ?? 1 > 0.05
+    }
+  }
+
+  /// A still picture of a view that has no glass of its own.
+  private final class PictureView: NSView {
+    override var isFlipped: Bool { true }
+
+    init?(of view: NSView, in surface: NSView) {
+      guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+        return nil
+      }
+
+      view.cacheDisplay(in: view.bounds, to: picture)
+      super.init(frame: view.convert(view.bounds, to: surface))
+      wantsLayer = true
+      layer?.contents = picture.cgImage
+      if let card = view as? PanelCard {
+        layer?.cornerRadius = card.layer?.cornerRadius ?? 0
+        layer?.cornerCurve = .continuous
+        layer?.backgroundColor = card.layer?.backgroundColor
+        layer?.masksToBounds = true
+      }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+      fatalError("Use init(of:in:)")
+    }
+  }
+#endif

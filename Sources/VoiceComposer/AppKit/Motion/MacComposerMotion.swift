@@ -5,6 +5,7 @@
   final class ComposerMotion {
     let drop = ComposerDrop()
     let submission = SubmissionFeedback()
+    let departures = Departures()
     private var nextDrop: DropFlight?
     private var duration: TimeInterval = 0
     private var arriving: [(NSView, TimeInterval)] = []
@@ -16,6 +17,7 @@
       }
 
       submission.update(in: view, from: previous)
+      departures.prepare(in: view, from: previous)
       if previous.stage != state.stage {
         drop.stop()
         nextDrop = nil
@@ -46,6 +48,7 @@
     func controlsChanged(from previous: ComposerState, in view: ComposerSurface) {
       let buttons = view.buttons
       let state = view.state
+      departures.leave(view, accepted: previous.submission != nil && state.notice == nil)
       if state.showsPlayer && !previous.showsPlayer {
         if previous.canReturn {
           arriving.append((buttons.capture, 0.18))
@@ -121,6 +124,7 @@
       arriving.removeAll()
       drop.stop()
       submission.cancel()
+      departures.stop()
     }
   }
 
