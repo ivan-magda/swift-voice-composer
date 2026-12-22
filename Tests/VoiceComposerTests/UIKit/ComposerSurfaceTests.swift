@@ -271,6 +271,46 @@
       withExtendedLifetime(fixture) {}
     }
 
+    @Test(arguments: [true, false])
+    func sendingKeepsTheKeyboardForTheNextMessage(_ accepts: Bool) throws {
+      // given
+      let fixture = try PanelFixture()
+      let session = fixture.session
+      let field = fixture.surface.field
+      fixture.window.isHidden = false
+      try #require(field.becomeFirstResponder())
+      field.insertText("Hello")
+
+      // when
+      session.send(.action(.submit(.text) { _ in try await Task.sleep(for: .seconds(60)) }))
+      let attempt = try #require(session.state.submission)
+      // UIKit lowers the keyboard for a field that stops taking touches, then raises it again.
+      #expect(field.isUserInteractionEnabled)
+      field.insertText(" again")
+      #expect(session.state.editor.text == "Hello")
+      session.send(.submitted(attempt, accepts ? .accepted : .rejected))
+
+      // then
+      #expect(field.isFirstResponder)
+      #expect(field.text == (accepts ? "" : "Hello"))
+      withExtendedLifetime(fixture) {}
+    }
+
+    @Test func aBlackThemeKeepsItsPlayerNeutral() {
+      // given
+      let track = RecordingTrack()
+
+      // when
+      track.tintColor = .black
+
+      // then
+      var saturation: CGFloat = 1
+      var brightness: CGFloat = 1
+      track.playerColor.getHue(nil, saturation: &saturation, brightness: &brightness, alpha: nil)
+      #expect(saturation == 0)
+      #expect(brightness == 0)
+    }
+
     @Test func longTranscriptKeepsOneWidthThroughPauseAndEdit() throws {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())

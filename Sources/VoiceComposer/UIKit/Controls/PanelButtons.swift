@@ -15,6 +15,12 @@
 
   @MainActor
   final class PanelButtons {
+    private struct Appearance: Equatable {
+      let textSize: UIContentSizeCategory
+      let isOpaque: Bool
+    }
+
+    private var appearance: Appearance?
     let capture = CaptureButton(type: .system)
     let remove = PanelButton(type: .system)
     let play = PanelButton(type: .system)
@@ -46,10 +52,12 @@
 
     func update(
       _ state: ComposerState,
+      textSize: UIContentSizeCategory,
       canReceive: Bool,
       offersEnhancement: Bool,
       pending: PanelButton?
     ) {
+      updateAppearance(textSize)
       updateCapture(state)
       updatePlayer(state)
       updateSubmission(state, canReceive: canReceive, pending: pending)
@@ -71,6 +79,22 @@
       case .enhance: enhance
       case .undoEnhancement: undoEnhancement
       case .review: review
+      }
+    }
+
+    /// Fonts and glass are fixed when a button takes its look, so a new setting applies it again.
+    private func updateAppearance(_ textSize: UIContentSizeCategory) {
+      let current = Appearance(
+        textSize: textSize,
+        isOpaque: UIAccessibility.isReduceTransparencyEnabled
+      )
+      guard current != appearance else {
+        return
+      }
+
+      appearance = current
+      for role in PanelRole.allCases {
+        control(for: role).accessibilityLabel = nil
       }
     }
 
@@ -112,7 +136,7 @@
       remove.isEnabled = state.submission == nil && state.stage != .preparing
       remove.apply("trash", label: ComposerLabel.delete.title)
       play.isHidden = !state.showsPlayer
-      play.isEnabled = state.canPlay
+      play.isEnabled = state.offersPlayback
 
       let label: ComposerLabel = state.isPlaying ? .stop : .play
       play.apply(state.isPlaying ? "pause.fill" : "play.fill", label: label.title, plain: true)

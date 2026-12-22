@@ -36,6 +36,7 @@
       configureField()
       configureActions()
       configureAccessibility()
+      observeAppearance()
     }
 
     @available(*, unavailable)
@@ -208,8 +209,7 @@
     private func updateField(_ previous: ComposerState) {
       let recording = state.showsRecorder
       let enteringEditor = previous.showsRecorder && state.stage == .editing
-      let editable =
-        !recording && !state.isOpening && state.submission == nil && state.allowsText
+      let editable = !recording && !state.isOpening && state.allowsText
       if !state.editor.isComposing && field.markedTextRange != nil {
         field.unmarkText()
       }
@@ -222,7 +222,6 @@
         field.isEditable = editable
         field.isSelectable = editable
       }
-      field.isUserInteractionEnabled = state.submission == nil
       field.isTranscript = recording
       field.accessibilityHint = state.canEdit ? ComposerLabel.edit.title : nil
 
@@ -264,7 +263,7 @@
       }
     }
 
-    private func updateControls(_ previous: ComposerState) {
+    func updateControls(_ previous: ComposerState) {
       let transitioning = previous.showsPlayer != state.showsPlayer
       if transitioning && presented && !UIAccessibility.isReduceMotionEnabled {
         if state.canReturn {
@@ -282,6 +281,7 @@
 
       actions.update(
         state,
+        textSize: traitCollection.preferredContentSizeCategory,
         canReceive: owner?.delegate != nil,
         offersEnhancement: owner?.session.offersEnhancement == true,
         pending: state.submission == nil ? nil : submission.source
@@ -291,32 +291,20 @@
       status.textColor = .label
       status.backgroundColor = .secondarySystemBackground
     }
-
-    private func announceChanges(_ previous: ComposerState) {
-      guard presented, UIAccessibility.isVoiceOverRunning else {
-        return
-      }
-
-      if state.stage == .reviewing && previous.stage != .reviewing {
-        UIAccessibility.post(notification: .layoutChanged, argument: actions.play)
-      }
-
-      if state.isOpening && !previous.isOpening {
-        UIAccessibility.post(
-          notification: .announcement,
-          argument: ComposerLabel.preparing.title
-        )
-      } else if let status = state.status, previous.status != status {
-        UIAccessibility.post(notification: .announcement, argument: status.title)
-      } else if previous.voice?.recognition.isPending == true && state.canEdit {
-        UIAccessibility.post(notification: .announcement, argument: ComposerLabel.edit.title)
-      }
-    }
   }
 
   // MARK: - User input
 
   extension ComposerSurface: UITextViewDelegate {
+    func textView(
+      _ textView: UITextView,
+      shouldChangeTextIn range: NSRange,
+      replacementText text: String
+    ) -> Bool {
+      // The field keeps the keyboard for the next message while this one is accepted.
+      state.submission == nil
+    }
+
     func textViewDidChange(_ textView: UITextView) {
       acceptInput()
     }

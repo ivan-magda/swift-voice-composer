@@ -179,16 +179,16 @@
       var hue: CGFloat = 0
       var saturation: CGFloat = 0
       var brightness: CGFloat = 0
-      guard accent.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: nil),
-        saturation > 0.22
-      else {
-        return .systemIndigo
+      guard accent.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: nil) else {
+        return accent
       }
 
+      // Black, white and gray stay neutral, dark enough for the white waveform.
+      let isNeutral = saturation <= 0.22
       return UIColor(
         hue: hue,
-        saturation: max(0.72, saturation),
-        brightness: min(0.83, brightness),
+        saturation: isNeutral ? saturation : max(0.72, saturation),
+        brightness: min(isNeutral ? 0.45 : 0.83, brightness),
         alpha: 1
       )
     }
