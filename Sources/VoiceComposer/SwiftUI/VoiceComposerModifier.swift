@@ -6,6 +6,24 @@ extension View {
   /// Apply this to the document's content area, such as a chat's scroll view.
   /// The panel reserves space for the editor and floats its transcript above it.
   ///
+  /// Without a session, the draft belongs to this modifier's SwiftUI identity.
+  /// Reusing a detail view and changing only the handler or binding does not
+  /// switch the draft. For multiple conversations, keep one session per
+  /// conversation in each window, outside the replaceable detail view.
+  ///
+  /// ```swift
+  /// MessagesList(messages: conversation.messages)
+  ///   .voiceComposer(
+  ///     text: $conversation.draft,
+  ///     session: conversation.session,
+  ///     onSubmit: conversation.accept
+  ///   )
+  /// ```
+  ///
+  /// Bind to the conversation itself and capture its receiver at confirmation.
+  /// Looking up the current selection inside the handler can route a delayed
+  /// audio export to a different conversation.
+  ///
   /// - Parameters:
   ///   - text: This document's editable draft. Use a separate binding for each document.
   ///     Interim speech and unaccepted suggestions stay in the panel.

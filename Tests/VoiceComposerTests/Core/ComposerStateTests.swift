@@ -25,6 +25,7 @@ struct ComposerStateTests {
 
     // then
     #expect(effects.isEmpty)
+    state.send(.transcriptVisible(segment))
     #expect(state.phase == .reviewing)
     #expect(state.canResume)
     #expect(state.confirm(.text).submittedTexts == ["Meet at seven by the station."])
@@ -38,6 +39,7 @@ struct ComposerStateTests {
 
     // when
     state.send(.recognized(id, .final("Full\nmessage")))
+    state.send(.transcriptVisible(id))
 
     // then
     #expect(!state.canPlay)
@@ -56,6 +58,7 @@ struct ComposerStateTests {
     #expect(state.confirm(.audio).count == 1)
     let attempt = try #require(state.submission)
     state.send(.recognized(segment, .final("Available on retry")))
+    state.send(.transcriptVisible(segment))
     #expect(state.confirm(.text).isEmpty)
     state.send(.action(.discard))
     #expect(state.phase == .submitting)
@@ -171,6 +174,8 @@ struct ComposerStateTests {
     // then
     #expect(state.canPlay)
     #expect(state.confirm(.audio).isEmpty)
+    #expect(!state.canSubmit(.text))
+    state.send(.action(.editor(.openEditor(0))))
     #expect(state.canSubmit(.text))
   }
 }
@@ -213,6 +218,7 @@ extension ComposerState {
     stop(id)
     readyAudio(id)
     send(.recognized(id, .final("At seven.")))
+    send(.transcriptVisible(id))
     return id
   }
 }

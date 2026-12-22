@@ -1,37 +1,168 @@
-# Swift Voice Composer
+# VoiceComposer
 
-Идея проекта родилась из [анимаций голосового ввода в Telegram для iOS](docs/reference/README.md). Пока человек говорит, карточка растёт вместе с фразой. После нажатия «Пауза» дорожка превращается в проигрыватель. При переходе к правке слова перемещаются в поле ввода. Хотим, чтобы разработчик мог добавить такие переходы и весь сценарий диктовки в чат или заметки за несколько строк Swift.
-
-**Статус проекта.** В репозитории собраны [требования к версии 1.0](docs/VoiceComposer-PRD.md), [решения после архитектурного ревью](docs/reviews/architecture.md) и [интерактивные макеты](docs/demos/README.md). Реализация Swift Package и испытания на устройствах впереди.
-
-## Как это работает
-
-1. Нажмите микрофон один раз и говорите. Во время записи видны слова и звуковая дорожка. Отправка недоступна.
-2. Нажмите «Пауза». Как только звук готов, запись можно прослушать, даже если распознаватель ещё уточняет последние слова. Можно дозаписать фразу и снова поставить запись на паузу.
-3. Подтвердите готовый текст или голос отдельным нажатием. Панель ничего не отправляет автоматически. Приложение получает один результат и само отвечает за его сохранение или доставку.
-
-По умолчанию в переключателе «Текст / Аудио» выбран текст, рядом одна кнопка подтверждения. Приложение может выбрать две отдельные кнопки у текста и дорожки или разрешить только один формат результата. [Сравнить оба стиля в браузере](docs/demos/voice-composer-review.html) можно, открыв HTML из локальной копии репозитория.
-
-## Платформы версии 1.0
-
-- **iOS 16+ и iPadOS 16+** — общая панель UIKit.
-- **macOS 13+** — нативная панель AppKit для приложений Mac.
-- **Mac Catalyst 16+** — панель UIKit для приложения iPad, собранного для Mac. Заявим поддержку после отдельной успешной проверки.
-
-У панелей общее ядро на Swift. Разработчик сможет встроить нативное представление напрямую или использовать один и тот же модификатор SwiftUI на всех целевых системах.
+Speak once, then choose text or audio. VoiceComposer adds a native input panel to a chat, notes app or document. It handles recording, live transcription, playback, editing and the transitions between them. Your app accepts one result.
 
 ```swift
 MessagesList()
-    .voiceComposer(onSubmit: outbox.accept)
+  .voiceComposer(onSubmit: outbox.accept)
 ```
 
-Это пример проектируемого API. Обработчик приложения может использовать обычный `async throws`. При ошибке приёма черновик останется доступен для повторной попытки.
+[Latest iPhone capture](docs/demos/iphone-after.mp4) · [Full chat example](docs/demos/voice-composer-ios.mp4) · [Run the sample app](Example/README.md) · [План к 1.0](PLAN.md) · [Исследования и исходный замысел](docs/README.md)
 
-[План поддержки платформ](docs/VoiceComposer-PRD.md#план-поддержки-платформ) · [Настройка в Swift](docs/VoiceComposer-PRD.md#настройка-способа-отправки) · [Архитектура](docs/VoiceComposer-PRD.md#общее-ядро-и-нативные-панели) · [Исследования, видео и проверки](docs/README.md)
+**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See the [verification matrix](docs/Verification.md) for tested systems and remaining device checks. The video uses the sample's synthesized speech and scripted enhancement.
 
-## Разработка
+## Try it locally
 
-Нужны Xcode 26 или новее и SwiftLint (`brew install swiftlint`). Пакет пока пустой.
+Open [VoiceComposerDemo.xcodeproj](Example/VoiceComposerDemo.xcodeproj). Choose **VoiceComposerDemo** for iPhone or iPad, or **VoiceComposerDemoMac** for Mac. In Debug, the **Sample** input needs neither microphone access nor a downloaded model. Switch to **Use microphone** for live input.
 
-- `make format` исправляет форматирование, `make check` запускает линтер и тесты.
-- `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'` выбирает другой симулятор.
+1. Tap the microphone once. The live text grows above the waveform. Tap **Pause** when you're done.
+2. Play, scrub or add another take. Audio can be ready before the last words arrive. The default picker starts on **Text**. Switching formats never submits.
+3. Tap a word to edit, or request an enhancement. **Restore recording** brings back the original words and audio until your first committed edit. After that, only text remains, even if you undo the edit. **Undo enhancement** restores the text before the most recent suggestion without bringing back discarded audio.
+4. Confirm the result. A failed handoff keeps the draft available for a new attempt.
+
+Typing works without a microphone. Return inserts a newline. Nothing is submitted by releasing a button, pausing, timing out or finishing an animation.
+
+## Add the package
+
+Use Xcode with Swift 6.2 or newer and the version 26 SDKs or newer. In **File → Add Package Dependencies**, add the local checkout and link **VoiceComposer** to your app. The package has no third-party dependencies.
+
+Add usage descriptions to your app target. Use wording that describes what your app does with the input.
+
+| Key | When needed |
+| --- | --- |
+| `NSMicrophoneUsageDescription` | Recording and dictation |
+| `NSSpeechRecognitionUsageDescription` | The `SFSpeechRecognizer` path, including on-device transcription on older systems |
+
+For a sandboxed or hardened Mac app, including Catalyst, enable **Audio Input**. See the [sample entitlements](Example/AudioInput.entitlements). The package includes English and Russian controls. An app shipping other localizations can enable `CFBundleAllowMixedLocalizations` to let the system select an available package language.
+
+## SwiftUI
+
+Apply the modifier to the document area. It reserves space for the input bar and puts the transcript above it. Empty space remains interactive.
+
+```swift
+import SwiftUI
+import VoiceComposer
+
+struct NotesScreen: View {
+  @StateObject private var session = VoiceComposerSession()
+  @State private var draft = ""
+
+  let save: @MainActor (VoiceComposerOutput) async throws -> Void
+
+  private var settings: VoiceComposerConfiguration {
+    var options = VoiceComposerConfiguration()
+    options.submitAction = .save
+    options.submissionMode = .textAndAudio(.directActions)
+    return options
+  }
+
+  var body: some View {
+    ScrollView {
+      Text("Trip notes")
+    }
+    .voiceComposer(
+      text: $draft,
+      configuration: settings,
+      session: session,
+      onSubmit: save
+    )
+  }
+}
+```
+
+Omit `session` for a panel-owned draft. To keep a draft across navigation or a change of layout, store one session per document and window above the changing view. Keep the document's binding and submission closure with that session. Observe `phase` and `hasDraft`, call `pause()` before navigating, or `discard()` to clear the draft. Detaching a panel stops the microphone. Reopening it requires a new tap to resume.
+
+The binding tracks ordinary editable text. Interim words and unedited suggestions stay inside the panel. If the app writes new text during recording or submission, the latest value waits until the current draft is accepted or discarded. The optional `leading` and `trailing` builders place your controls next to the field. [SwiftUI example](Example/App/DemoWindow.swift)
+
+## UIKit and AppKit
+
+Add the self-sizing view to a vertical stack at the bottom of the document. Pass an ancestor that spans the space above the bar, so the floating transcript can receive taps and clicks. In UIKit, place the stack above the keyboard layout guide. [Complete native integration](Example/App/NativeDocument.swift)
+
+```swift
+let composer = VoiceComposerView(overlayContainer: view)
+composer.delegate = self
+composer.leadingView = attachButton
+bottomStack.addArrangedSubview(composer)
+```
+
+The delegate is weak. Implement `voiceComposerView(_:submit:)` to accept the result. The optional `voiceComposerViewDidChangeText(_:)` and `voiceComposerView(_:didEncounter:)` report editable text changes and component errors. Read and set `composer.text` for the ordinary draft. You can also pass `configuration:` and `session:` to the initializer.
+
+## Accept a result
+
+The async handler runs on the main actor. Return successfully once your app has stored the content or queued it locally. Throw before acceptance to keep the draft. Do not throw after your app has already accepted it. Your app owns retries of any subsequent network delivery.
+
+```swift
+@MainActor
+func accept(_ output: VoiceComposerOutput) async throws {
+  switch output {
+  case .text(let text):
+    try await outbox.enqueue(text)
+  case .audio(let recording):
+    try await outbox.copyAndEnqueue(recording.fileURL, duration: recording.duration)
+  }
+}
+```
+
+**Copy the temporary M4A before returning.** The library keeps the file readable until the handler exits, including when the user switches documents. Perform the copy off the main actor and roll back partial writes on failure. The sample uses [an asynchronous copy](Example/App/DemoRecording.swift) and an [in-memory outbox](Example/App/DemoDocument.swift). Only the selected representation reaches the handler. Choosing text never exports audio.
+
+SwiftUI's optional `onError` and the native delegate report `VoiceComposerError` separately. The app's own thrown error isn't sent back to it. Include `@unknown default` when switching over composer errors.
+
+## Choose a workflow
+
+Set `VoiceComposerConfiguration.submissionMode` before starting the draft.
+
+| Mode | After pausing |
+| --- | --- |
+| `.textAndAudio(.formatPicker(defaultFormat: .text))` | One confirmation button. Set the default to `.audio` to start new drafts on audio. |
+| `.textAndAudio(.directActions)` | Separate actions next to the transcript and recording. |
+| `.textOnly` | Dictate or type. Audio stays local to review. |
+| `.audioOnly` | Record and play without an editor, speech permission or enhancement. |
+
+Use `submitAction = .save` for notes. The default is `.send`. A draft retains its original style. Changing the configuration can't silently add an output to that draft.
+
+### Speech and enhancement
+
+The default locale is `Locale.current`. Set `configuration.locale` to choose the dictation language. On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The system may need to download a model. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
+
+`textEnhancement` defaults to `.automatic`. When the Apple Foundation Models runtime and language are available, the panel offers an explicit action. Generated text can change meaning. Check names, times and negations before accepting. Use `.disabled` to remove the action or supply your own provider.
+
+```swift
+configuration.textEnhancement = .custom { text, locale in
+  try await editor.proofread(text, locale: locale)
+}
+```
+
+The custom function receives only text and locale. If it sends content off the device, explain that to your users before they opt in.
+
+### Audio ownership
+
+The default `maximumRecordingDuration` is 300 recorded seconds, excluding pauses. The panel keeps temporary mono PCM segments, plays them in order and encodes one AAC file only after confirmation. An interruption pauses the draft and never restarts the microphone automatically.
+
+One capture or playback operation owns audio across the process. On iOS, iPadOS and Catalyst, `.automatic` uses `.playAndRecord` with Bluetooth hands-free support for capture and `.playback` for review. Both use the default mode. The package deactivates with `.notifyOthersOnDeactivation` and doesn't restore a previous category. Native macOS uses the input device without AVAudioSession.
+
+If your app manages calls or music, use `.manual`. Configure and activate audio in your own coordinator. Deny an operation by returning `nil`.
+
+```swift
+configuration.audioSessionManagement = .manual { operation in
+  guard let token = await audioCoordinator.acquire(operation) else {
+    return nil
+  }
+
+  return AudioSessionGrant {
+    await audioCoordinator.release(token)
+  }
+}
+```
+
+Use a fresh token per request. A cancelled request can complete after a new one. Deactivate a shared session only after its last grant returns. The release callback runs once, after the composer stops using that grant. Call `session.revokeAudioAccess()` when your app needs the device back. System microphone permission is still required.
+
+## Development
+
+```sh
+make format
+make check
+make test-mac
+make test-ui
+```
+
+`make check` runs strict formatting checks, SwiftLint and simulator tests. To pick a different simulator, use `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'`. The [verification guide](docs/Verification.md) covers audio probes, OS coverage and remaining release checks.

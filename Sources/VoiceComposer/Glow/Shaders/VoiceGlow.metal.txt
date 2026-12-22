@@ -1,0 +1,164 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Slots match GlowFrame and GlowPalette. Distances are measured in points.
+struct Field {
+  float4 size;                      // width, height, corner radius, margin
+  float4 animation;                 // clock, microphone, presence, processing
+  float4 sweep;                     // expanding wave, seconds, sheen amount, reduced motion
+  float4 emitters[3];               // xy, energy, extent
+  float4 ribbons[2];                // position, slope, energy, phase
+  float4 accent;                    // w for dark mode
+  float4 tint[3];                   // first tint's w for increased contrast
+  float4 ahead;
+  float4 behind;
+};
+
+struct Vertex {
+  float4 position [[position]];
+  float2 uv;
+};
+
+vertex Vertex voiceGlowVertex(uint id [[vertex_id]]) {
+  float2 uv = float2((id << 1) & 2, id & 2);
+  return {float4(uv * float2(2, -2) + float2(-1, 1), 0, 1), uv};
+}
+
+static float square(float x) {
+  return x * x;
+}
+
+// Project the pixel onto the nearest stretch of a continuous rounded edge.
+static float outline(float2 p, float2 extent, float r, thread float2 &normal) {
+  float2 local = abs(p) - (extent - r);
+  float2 corner = max(local, 0.f);
+  float radius = length(corner);
+  float axis = max(local.x, local.y);
+  float2 face = local.x > local.y ? float2(1, 0) : float2(0, 1);
+  normal = copysign(radius > 0.f ? corner / radius : face, p);
+  return radius + min(axis, 0.f) - r;
+}
+
+static float4 ribbon(float2 p, float halfHeight, float4 timing, constant Field &field) {
+  if (timing.z <= 0.f) return 0.f;
+  float t = field.sweep.y;
+  // Same slant, bends, falloff and fluctuation as ContourSheen in the text renderer.
+  float warp = 9.f * sin(0.05f * p.y + 2.2f * t + timing.w)
+             + 3.f * sin(0.11f * p.y - 3.4f * t + timing.w * 1.7f);
+  float dx = p.x - (timing.x + timing.y * (halfHeight - p.y) + warp);
+  float intensity = dx > 0.f
+    ? exp(-square(dx) / 242.f)
+    : 0.6f * exp(dx / 55.f) + 0.4f * exp(-square(dx) / 98.f);
+  float drift = 0.72f + 0.28f * sin(0.075f * p.y - 3.2f * t + timing.w * 2.3f);
+  float3 color = dx > 0.f ? field.ahead.rgb : field.behind.rgb;
+  float3 band = mix(field.accent.rgb, color, saturate(abs(dx) / 22.f));
+  return float4(band, 1) * timing.z * drift * (intensity + 0.12f * exp(-square(dx) / 7200.f));
+}
+
+// Scatter sparse points along the focus of the moving light without any particle buffers.
+static float glints(float2 p, float time) {
+  float2 cell = floor(p / 7.f);
+  float3 seed = fract(float3(cell.xyx) * float3(0.1031f, 0.1137f, 0.1378f));
+  seed += dot(seed, seed.yzx + 31.42f);
+  float3 bits = fract((seed.xxy + seed.yzz) * seed.zyx);
+  float2 offset = fract(p / 7.f) - 0.2f - 0.6f * bits.xy;
+  float flash = saturate(0.5f + 0.5f * sin(16.f * bits.x + time * (8.f + 10.f * bits.z)));
+  return powr(flash, 12.f) * exp(-56.f * dot(offset, offset));
+}
+
+fragment half4 voiceGlowFragment(Vertex vertexIn [[stage_in]], constant Field &field [[buffer(0)]]) {
+  float2 center = field.size.xy / 2.f;
+  float2 halfField = center - field.size.w;
+  float2 xy = vertexIn.uv * field.size.xy;
+  float2 p = xy - center;
+  float2 normal;
+  float distance = outline(p, halfField, field.size.z, normal);
+  float level = field.animation.y;
+  float processing = field.animation.w;
+  float dark = field.accent.w;
+  bool moving = field.sweep.w < 0.5f;
+
+  float depth = max(-distance, 0.f);
+  float exterior = max(distance, 0.f);
+  float4 glow = float4(0);
+  float4 body = float4(0);
+  float4 mirror = float4(0);
+  float2 edge = xy - normal * distance;
+  float hot = 0.f;
+  for (int i = 0; i < 3; ++i) {
+    float4 source = field.emitters[i];
+    float4 color = float4(field.tint[i].rgb, 1.f) * source.z;
+    float2 delta = edge - source.xy;
+    float across = dot(normal, delta);
+    float along = dot(float2(-normal.y, normal.x), delta);
+    float spread = source.w + 12.f * level;
+    float focus = dot(delta, delta) / square(spread);
+    float weight = exp(-0.62f * focus) * (1.f - smoothstep(12.f, 36.f, across));
+    glow += weight * color;
+    hot += source.z * exp(-6.f * focus);
+    if (distance < 0.f) {
+      // The nearest border changes abruptly across the medial axis. Anchor interior
+      // pools to each emitter instead, so their intensity is continuous under text.
+      float2 sourceOffset = source.xy - center;
+      float2 inset = halfField - field.size.z;
+      float2 outwards = normalize(sourceOffset - clamp(sourceOffset, -inset, inset));
+      float2 pool = xy - source.xy + outwards * (7.f + 6.f * level);
+      float2 inward = xy - source.xy;
+      float wash = exp(-0.5f * dot(inward, inward) / square(spread))
+                 * exp(-depth / (9.f + 12.f * level));
+      body += color * (0.69f * exp(-dot(pool, pool) / 1280.f) + 0.86f * wash);
+      mirror += color * smoothstep(18.f, 36.f, across) * exp(-square(along) / 410.f);
+    }
+  }
+
+  float ring = 0.f;
+  float progress = field.sweep.x;
+  if (moving && progress < 1.f) {
+    float2 origin = float2(0.f, halfField.y);
+    float front = progress * (length(2.f * halfField) + 60.f);
+    float rise = smoothstep(0.f, 0.08f, progress) * square(1.f - progress);
+    ring = rise * exp(-square((length(p - origin) - front) / (14.f + 26.f * progress)));
+  }
+
+  float4 sweep = float4(0);
+  if (moving && field.sweep.z > 0.f) {
+    float2 q = xy - field.size.w;
+    sweep = field.sweep.z * (ribbon(q, halfField.y, field.ribbons[0], field)
+                          + ribbon(q, halfField.y, field.ribbons[1], field));
+  }
+
+  float4 base = float4(field.accent.rgb, 1.f);
+  float4 core = mix(base, float4(1), 0.73f);
+  float aa = clamp(fwidth(distance), 0.4f, 1.1f);
+  float inside = 1.f - smoothstep(-aa, aa, distance);
+  float rim = 1.f - smoothstep(0.15f, 0.6f + 0.4f * aa, abs(distance + 0.56f));
+  float shine = exp(-square((distance + 0.48f) / (1.2f + level)));
+  float reflected = exp(-square((distance + 2.5f) / 0.57f));
+  float highContrast = field.tint[0].w;
+
+  float4 result = float4(0);
+  float haze = exp(-exterior / (5.f + 9.f * level + 4.f * processing));
+  float softness = 1.f - smoothstep(13.f, field.size.w - 0.25f, exterior);
+  result += (base * (0.09f + 0.11f * level + 0.33f * ring)
+           + glow * (0.15f + 0.11f * level) + sweep * 0.18f) * haze * softness * (1.f - inside);
+
+  float4 tint = mix(body, float4(body.a), 0.24f * (1.f - dark));
+  float inward = exp(-depth / (8.f + 11.f * level + 4.f * processing));
+  float shimmer = moving ? 0.95f + 0.05f * sin(p.x * 0.049f + field.animation.x * 1.2f) : 1.f;
+  float4 fill = base * (0.058f + level * 0.065f + ring * 0.19f) * inward * shimmer;
+  fill += tint * (0.106f + level * 0.082f) + sweep * 0.28f;
+  result += fill * inside * (1.f - highContrast * 0.66f);
+  result += (0.18f * glow + 0.26f * sweep + 0.42f * base * ring) * shine;
+  result += rim * (base * (0.13f + dark * 0.06f + level * 0.12f)
+           + glow * 0.32f + hot * core * 0.33f + sweep * 0.45f);
+  result += mirror * reflected * 0.12f;
+
+  if (moving && inside > 0.f && (depth < 4.f || sweep.a > 0.06f)) {
+    float flecks = glints(xy, field.animation.x);
+    result += core * flecks * saturate(sweep.a + glow.a * exp(-depth / 1.7f)) * 0.74f;
+  }
+
+  result *= field.animation.z;
+  float opacity = min(1.f, result.w);
+  return half4(half3(min(result.xyz, opacity)), half(opacity));
+}

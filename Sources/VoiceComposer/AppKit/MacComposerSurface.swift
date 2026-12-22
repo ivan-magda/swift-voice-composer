@@ -5,6 +5,9 @@
     weak var owner: VoiceComposerView?
     private(set) var state = ComposerState()
     let buttons = ComposerButtons()
+    let glow = VoiceGlowView(frame: .zero)
+    private let motion = ComposerMotion()
+    private let waves = RecordingWaves()
     let field = TranscriptField(usingTextLayoutManager: true)
     let scroll = NSScrollView()
     let bubble = PanelCard()
@@ -22,8 +25,6 @@
     private var applying = false
     private var backdropTop: CGFloat = 0
     private var followTail = false
-    private var moveFromMic = false
-    private var transition: TimeInterval = 0
 
     override var isFlipped: Bool { true }
 
@@ -33,11 +34,21 @@
       configurePlayer()
       configureText()
       configureButtons()
+      addSubview(motion.drop)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
       fatalError("Use init(frame:)")
+    }
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if window == nil {
+        motion.stop()
+        waves.stop()
+        track.cancelParticles()
+      }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -66,11 +77,10 @@
         return
       }
 
-      let duration = transition
-      transition = 0
-      arrange(duration: duration, fromMic: moveFromMic)
-      moveFromMic = false
-      let top = subviews.filter { !$0.isHidden }.map(\.frame.minY).min() ?? bounds.maxY
+      motion.layout(self)
+      let top =
+        subviews.filter { !$0.isHidden && $0 !== motion.drop }.map(\.frame.minY).min()
+        ?? bounds.maxY
       if backdropTop != top {
         backdropTop = top
         needsDisplay = true
@@ -86,6 +96,15 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+      glow.update(next)
+      waves.update(
+        around: buttons.capture,
+        in: self,
+        level: next.voice?.levels.last ?? 0,
+        active: next.stage == .recording
+      )
+      field.processingSince = glow.sheenEpoch
+      field.isListening = next.stage == .recording
 
       if onlyAudioProgress(previous) {
         updatePlayer()
@@ -94,9 +113,17 @@
 
       applying = true
       defer { applying = false }
-      prepareTransition(previous)
+      motion.prepare(previous, in: self)
+      yieldCaptureFocus(previous)
       updateControls()
       updateField()
+      if previous.stage == .recording && state.showsPlayer {
+        field.sweepAfterPause()
+      }
+      if previous.stage == .preparing && previous.voice == nil && state.stage == .recording {
+        field.revealAfterRise()
+      }
+      motion.controlsChanged(from: previous, in: self)
       updateFocus(previous)
       announceStatus(previous)
       needsLayout = true
@@ -120,6 +147,11 @@
       scroll.hasVerticalScroller = false
       scroll.documentView = field
       scroll.automaticallyAdjustsContentInsets = false
+      if #available(macOS 14, *) {
+        bubble.clipsToBounds = false
+      }
+      bubble.layer?.masksToBounds = false
+      bubble.addSubview(glow)
       bubble.addSubview(scroll)
       addSubview(bubble)
 
@@ -166,10 +198,15 @@
           return
         }
 
+        motion.submission.source = buttons.submit
         owner?.confirm(state.primaryFormat)
       }
       buttons.submitText.onPress = { [weak self] in
+        self?.motion.submission.source = self?.buttons.submitText
         self?.owner?.confirm(.text)
+      }
+      buttons.undoEnhancement.onPress = { [weak self] in
+        self?.owner?.act(.editor(.undoEnhancement))
       }
       buttons.restore.onPress = { [weak self] in
         self?.owner?.act(.editor(.returnToRecording))
@@ -205,8 +242,14 @@
       let duration = state.voice?.duration ?? 0
       let elapsed = Waveform.time(state.position > 0 ? state.position : duration)
       let recording = state.stage == .recording
-      time.stringValue = recording ? "● " + elapsed : elapsed
-      time.textColor = recording ? .systemRed : .labelColor
+      if recording {
+        let fraction = Int(duration * 100) % 100
+        time.stringValue = String(format: "● %@.%02d", elapsed, fraction)
+        time.textColor = .systemRed
+      } else {
+        buttons.play.displayPlayback(state, time: elapsed)
+      }
+      time.isHidden = !recording
       time.setAccessibilityLabel(recording ? ComposerLabel.recording.title : nil)
       time.setAccessibilityValue(elapsed)
     }
@@ -215,7 +258,7 @@
       let visible = state.showsRecorder && (state.stage != .preparing || state.voice != nil)
       playback.isHidden = !visible
       track.isHidden = !visible
-      time.isHidden = !visible
+      playback.isPlayer = state.showsPlayer
       updatePlayer()
       picker.isHidden = !state.showsPicker
       picker.isEnabled = state.phase == .reviewing
@@ -264,33 +307,6 @@
       } else if !field.hasMarkedText() && !state.editor.isComposing {
         field.display(state.editor.text, selection: state.editor.selection)
       }
-    }
-
-    private func prepareTransition(_ previous: ComposerState) {
-      guard window != nil && bounds.width > 0 else {
-        return
-      }
-
-      let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-      if previous.stage != state.stage {
-        transition = reduced ? 0 : 0.36
-      }
-
-      if previous.showsPlayer && state.canReturn {
-        transition = reduced ? 0 : 0.55
-        if !reduced {
-          track.disperse(in: self, returning: false)
-        }
-      } else if previous.canReturn && state.showsPlayer {
-        transition = reduced ? 0 : 0.55
-        if !reduced {
-          track.disperse(in: self, returning: true)
-        }
-      }
-
-      moveFromMic =
-        !reduced && previous.stage == .preparing && previous.voice == nil
-        && state.stage == .recording
     }
 
   }

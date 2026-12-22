@@ -5,6 +5,13 @@
   final class RecordingTrack: NSSlider {
     private let waveform = WaveformCell()
     private var dragging = false
+    private let dust = WaveformParticles()
+    private let clock = ComposerDisplayLink()
+    private var levels: [Float] = []
+    private var previousHeights: [CGFloat] = []
+    private var targetHeights: [CGFloat] = []
+    private var started: CFTimeInterval = 0
+    private var duration: TimeInterval = 0
 
     override init(frame: NSRect) {
       super.init(frame: frame)
@@ -27,9 +34,15 @@
     }
 
     func update(_ state: ComposerState) {
+      dust.update(state)
       let duration = state.voice?.duration ?? 0
-      waveform.levels = state.voice?.levels ?? []
-      waveform.reviewing = state.showsPlayer
+      let samples = state.voice?.levels ?? []
+      let changedMode = waveform.reviewing != state.showsPlayer
+      if changedMode || levels.count != samples.count {
+        levels = samples
+        waveform.reviewing = state.showsPlayer
+        animateLevels(duration: changedMode ? 0.32 : 0.10)
+      }
       maxValue = max(0.001, duration)
       if !dragging {
         doubleValue = state.position
@@ -47,69 +60,93 @@
       needsDisplay = true
     }
 
-    func disperse(in overlay: NSView, returning: Bool) {
-      guard let layer = overlay.layer, bounds.width > 0 else {
+    override func setFrameSize(_ newSize: NSSize) {
+      super.setFrameSize(newSize)
+      if newSize.width > 0, columns != targetHeights.count {
+        animateLevels(duration: 0)
+      }
+    }
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if window == nil {
+        clock.stop()
+      }
+    }
+
+    func disperse(in overlay: ComposerSurface, returning: Bool) {
+      dust.move(in: overlay, returning: returning)
+    }
+
+    func reanchor(in overlay: ComposerSurface) {
+      dust.reanchor(in: overlay)
+    }
+
+    func cancelParticles() {
+      dust.cancel()
+    }
+  }
+
+  // MARK: - Live meter
+
+  extension RecordingTrack {
+    private var columns: Int {
+      max(1, Int((bounds.width - 12) / 3.5))
+    }
+
+    private func animateLevels(duration: TimeInterval) {
+      previousHeights = waveform.heights
+      if waveform.reviewing {
+        targetHeights = Waveform.peaks(levels, columns: columns)
+      } else {
+        // New samples enter at the right edge. Don't stretch a growing recording
+        // across the entire timeline until it is actually ready for seeking.
+        let recent = levels.suffix(columns)
+        let padding = Array(repeating: CGFloat.zero, count: columns - recent.count)
+        targetHeights = padding + recent.map { CGFloat($0) }
+      }
+
+      guard window?.isVisible == true, duration > 0,
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+        previousHeights.count == targetHeights.count
+      else {
+        clock.stop()
+        waveform.heights = targetHeights
+        needsDisplay = true
         return
       }
 
-      let particles = CALayer()
-      particles.frame = overlay.bounds
-      layer.addSublayer(particles)
-
-      CATransaction.begin()
-      CATransaction.setCompletionBlock {
-        particles.removeFromSuperlayer()
+      started = CACurrentMediaTime()
+      self.duration = duration
+      clock.start(in: self, framesPerSecond: 120) { [weak self] now in
+        self?.sample(now)
       }
+    }
 
-      let start = CACurrentMediaTime()
-      for (index, bar) in waveform.bars(in: bounds).enumerated() {
-        for row in 0..<max(1, Int(bar.height / 3)) {
-          let point = NSPoint(x: bar.midX, y: bar.minY + CGFloat(row) * 3)
-          let origin = convert(point, to: overlay)
-          let angle = CGFloat(index * 31 + row * 7)
-          let destination = NSPoint(
-            x: origin.x + 18 * sin(angle),
-            y: origin.y - 6 - 32 * abs(cos(angle))
-          )
-
-          let dot = CALayer()
-          dot.frame = NSRect(x: origin.x, y: origin.y, width: 2, height: 2)
-          dot.cornerRadius = 1
-          dot.opacity = 0
-          dot.backgroundColor = NSColor.controlAccentColor.cgColor
-          particles.addSublayer(dot)
-
-          let position = CABasicAnimation(keyPath: "position")
-          position.fromValue = returning ? destination : origin
-          position.toValue = returning ? origin : destination
-          let opacity = CABasicAnimation(keyPath: "opacity")
-          opacity.fromValue = returning ? 0 : 1
-          opacity.toValue = returning ? 1 : 0
-          let group = CAAnimationGroup()
-          group.animations = [position, opacity]
-          group.duration = returning ? 0.23 : 0.36
-          group.beginTime = start + (returning ? 0.14 : 0.24) * bar.midX / bounds.width
-          group.fillMode = .backwards
-          dot.add(group, forKey: "disperse")
-        }
+    private func sample(_ now: CFTimeInterval) {
+      let fraction = min(1, max(0, (now - started) / duration))
+      let progress = 1 - pow(1 - fraction, 3)
+      waveform.heights = zip(previousHeights, targetHeights).map { start, end in
+        start + (end - start) * progress
       }
-      CATransaction.commit()
+      needsDisplay = true
+      if fraction == 1 {
+        clock.stop()
+      }
     }
   }
 
   private final class WaveformCell: NSSliderCell {
-    var levels: [Float] = []
+    var heights: [CGFloat] = []
     var reviewing = false
 
     func bars(in bounds: NSRect) -> [NSRect] {
-      let count = max(1, Int((bounds.width - 12) / 4))
-      let peaks = Waveform.peaks(levels, columns: count)
-      return peaks.enumerated().map { index, peak in
-        let height = 3 + 19 * peak
+      heights.enumerated().map { index, peak in
+        let height = 2.25 + 16 * peak
         return NSRect(
-          x: 6 + CGFloat(index) * 4,
+          x: 6 + CGFloat(index) * 3.5,
           y: bounds.midY - height / 2,
-          width: 2.5,
+          width: 2.25,
           height: height
         )
       }
@@ -121,11 +158,17 @@
       }
 
       let fraction = doubleValue / maxValue
-      let unplayed = NSColor.controlAccentColor.withAlphaComponent(0.45)
+      let unplayed = NSColor.white.withAlphaComponent(0.52)
       for bar in bars(in: bounds) {
+        // The center badge has a translucent native bezel. Keep the waveform
+        // clear of its play icon and digits, especially over long silence.
+        if reviewing && abs(bar.midX - bounds.midX) < 36 {
+          continue
+        }
+
         let played = bar.midX <= fraction * bounds.width
-        let color = reviewing && !played ? unplayed : NSColor.controlAccentColor
-        color.setFill()
+        let color: NSColor = played ? .white : unplayed
+        (reviewing ? color : NSColor.controlAccentColor).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.25, yRadius: 1.25).fill()
       }
     }
@@ -135,8 +178,14 @@
         return
       }
 
-      let thumb = NSRect(x: knobRect.midX - 1.5, y: bounds.midY - 11, width: 3, height: 22)
-      NSColor.controlAccentColor.setFill()
+      let behindBadge = abs(knobRect.midX - bounds.midX) < 36
+      let thumb = NSRect(
+        x: knobRect.midX - 1.5,
+        y: behindBadge ? bounds.midY + 9 : bounds.midY - 11,
+        width: 3,
+        height: behindBadge ? 3 : 22
+      )
+      NSColor.white.setFill()
       NSBezierPath(roundedRect: thumb, xRadius: 1.5, yRadius: 1.5).fill()
     }
   }

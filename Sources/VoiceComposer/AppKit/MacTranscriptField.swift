@@ -14,13 +14,47 @@
     private let draftUndo = UndoManager()
     override var undoManager: UndoManager? { draftUndo }
 
-    private var revealTask: Task<Void, Never>?
-    private var completion: (() -> Void)?
-    private var suggestionID: UUID?
-    private var provisional = false
-    private var styled = false
+    lazy var motion = TranscriptMotion(self)
+    var plainText: String { string }
+    var inkLayer: CALayer? { layer }
+    var animatesInk: Bool {
+      window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
+        && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        && !NSWorkspace.shared.isVoiceOverEnabled
+    }
+
+    override func layout() {
+      super.layout()
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        motion.updateGeometry()
+      }
+    }
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      let center = NotificationCenter.default
+      let event = NSWindow.didChangeOcclusionStateNotification
+      center.removeObserver(self, name: event, object: nil)
+      if let window {
+        center.addObserver(
+          self,
+          selector: #selector(appearanceChanged),
+          name: event,
+          object: window
+        )
+      } else {
+        cancelReveal()
+      }
+    }
 
     func prepare() {
+      wantsLayer = true
+      NSWorkspace.shared.notificationCenter.addObserver(
+        self,
+        selector: #selector(appearanceChanged),
+        name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+        object: nil
+      )
       isRichText = false
       allowsUndo = true
       isHorizontallyResizable = false
@@ -66,13 +100,13 @@
         let point = convert(event.locationInWindow, from: nil)
         onOpen?(characterIndexForInsertion(at: point))
       } else {
-        finishSuggestion()
+        motion.finishSuggestion()
         super.mouseDown(with: event)
       }
     }
 
     override func keyDown(with event: NSEvent) {
-      finishSuggestion()
+      motion.finishSuggestion()
       super.keyDown(with: event)
     }
 
@@ -107,12 +141,7 @@
     }
 
     func display(_ text: String, selection: NSRange) {
-      if string != text || styled {
-        cancelReveal()
-        reset(text)
-        styled = false
-        provisional = false
-      }
+      motion.showEditor(text)
 
       if selectedRange() != selection, NSMaxRange(selection) <= text.utf16.count {
         setSelectedRange(selection)
@@ -120,41 +149,37 @@
     }
 
     func displayTranscript(_ text: String, provisional: Bool) {
-      guard text != string || self.provisional != provisional || suggestionID != nil else {
-        return
-      }
-
-      self.provisional = provisional
-      let plan = WordReveal(replacing: string, with: text, suggestion: false)
-      cancelReveal()
-      reveal(text, plan: plan)
+      motion.showTranscript(text, provisional: provisional)
     }
 
     func displaySuggestion(_ suggestion: Suggestion, completion: @escaping () -> Void) {
-      guard suggestionID != suggestion.id else {
+      motion.showSuggestion(suggestion, completion: completion)
+    }
+
+    func scheduleLayout() {
+      needsLayout = true
+    }
+
+    func hideInsertionPoint(_ hide: Bool) {
+      insertionPointColor = hide ? .clear : .textColor
+    }
+
+    func replaceValue(_ text: String) {
+      guard string != text else {
         return
       }
 
-      cancelReveal()
-      self.completion = completion
-      suggestionID = suggestion.id
-      provisional = false
-      let plan = WordReveal(replacing: string, with: suggestion.text, suggestion: true)
-      reveal(suggestion.text, plan: plan)
-    }
-
-    func cancelReveal() {
-      revealTask?.cancel()
-      revealTask = nil
-      completion = nil
-      suggestionID = nil
-      insertionPointColor = .textColor
+      reset(text)
     }
   }
 
-  // MARK: - Word animation
+  // MARK: - Native editing
 
   extension TranscriptField {
+    @objc private func appearanceChanged() {
+      motion.refreshAppearance()
+    }
+
     @objc private func historyChanged() {
       onInputChange?()
     }
@@ -174,61 +199,5 @@
       typingAttributes = attributes
     }
 
-    private func reveal(_ value: String, plan: WordReveal) {
-      reset(value)
-      styled = true
-      let workspace = NSWorkspace.shared
-      guard !workspace.accessibilityDisplayShouldReduceMotion,
-        !workspace.isVoiceOverEnabled, !plan.ranges.isEmpty
-      else {
-        finishSuggestion()
-        return
-      }
-
-      insertionPointColor = .clear
-      shade(plan, at: 0)
-      let start = CACurrentMediaTime()
-      revealTask = Task { [weak self] in
-        while !Task.isCancelled, let self {
-          let elapsed = CACurrentMediaTime() - start
-          shade(plan, at: elapsed)
-          if elapsed >= plan.duration {
-            finishSuggestion()
-            break
-          }
-
-          try? await Task.sleep(for: .milliseconds(16))
-        }
-      }
-    }
-
-    private func finishSuggestion() {
-      guard let completion else {
-        return
-      }
-
-      cancelReveal()
-      completion()
-    }
-
-    private func shade(_ plan: WordReveal, at time: TimeInterval) {
-      guard let storage = textStorage else {
-        return
-      }
-
-      effectiveAppearance.performAsCurrentDrawingAppearance {
-        storage.beginEditing()
-        defer { storage.endEditing() }
-        for (index, range) in plan.ranges.enumerated() where NSMaxRange(range) <= storage.length {
-          let step = (time - Double(index) * plan.interval) / 0.21
-          let opacity = 1 - pow(1 - min(1, max(0, step)), 3)
-          let last = provisional && index == plan.ranges.count - 1
-          let ink: NSColor = last ? .secondaryLabelColor : .textColor
-          // Keep the final color dynamic when this window switches appearance.
-          let color = opacity == 1 ? ink : ink.withAlphaComponent(ink.alphaComponent * opacity)
-          storage.addAttribute(.foregroundColor, value: color, range: range)
-        }
-      }
-    }
   }
 #endif

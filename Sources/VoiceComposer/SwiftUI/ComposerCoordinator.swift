@@ -29,7 +29,15 @@ final class ComposerCoordinator: VoiceComposerViewDelegate, ComposerSubmissionSo
       lastText = nil
       return
     }
+
     guard incoming != lastText else {
+      return
+    }
+
+    // Reattaching can race receipt of the previous submission. A matching
+    // binding already belongs to this session and must observe its cleanup now.
+    if incoming == (view.session.state.externalText ?? view.text) {
+      lastText = incoming
       return
     }
 
@@ -81,18 +89,28 @@ final class ComposerCoordinator: VoiceComposerViewDelegate, ComposerSubmissionSo
   func submissionHandler() -> SubmissionHandler {
     // Capture the function before export. A later update can replace onSubmit.
     let accept = onSubmit
-    guard let session, let text, let lastText, !lastText.isEmpty,
-      session.state.syncedText == lastText
+    guard let session, let text, let lastText, session.state.syncedText == lastText
     else {
       return accept
     }
 
     return { output in
-      try await accept(output)
+      do {
+        try await accept(output)
+      } catch {
+        // While the panel was detached, its binding may have changed without a
+        // SwiftUI update. Queue the next draft before the session handles rejection.
+        let incoming = text.wrappedValue
+        if incoming != lastText, session.state.externalText == nil {
+          session.send(.externalText(incoming))
+        }
+
+        throw error
+      }
 
       // An attached panel handles cleanup through its delegate. A detached
       // document may still own a binding to the draft it just accepted.
-      guard session.observer == nil, session.state.externalText == nil,
+      guard !lastText.isEmpty, session.observer == nil, session.state.externalText == nil,
         text.wrappedValue == lastText
       else {
         return

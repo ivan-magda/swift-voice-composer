@@ -9,19 +9,21 @@
     case submitText
     case restore
     case enhance
+    case undoEnhancement
     case review
   }
 
   @MainActor
   final class PanelButtons {
-    let capture = UIButton(type: .system)
-    let remove = UIButton(type: .system)
-    let play = UIButton(type: .system)
-    let submit = UIButton(type: .system)
-    let submitText = UIButton(type: .system)
-    let restore = UIButton(type: .system)
-    let enhance = UIButton(type: .system)
-    let review = UIButton(type: .system)
+    let capture = CaptureButton(type: .system)
+    let remove = PanelButton(type: .system)
+    let play = PanelButton(type: .system)
+    let submit = PanelButton(type: .system)
+    let submitText = PanelButton(type: .system)
+    let restore = PanelButton(type: .system)
+    let undoEnhancement = PanelButton(type: .system)
+    let enhance = PanelButton(type: .system)
+    let review = PanelButton(type: .system)
 
     func install(in surface: UIView, action: @escaping (PanelRole) -> Void) {
       for role in PanelRole.allCases {
@@ -57,6 +59,7 @@
       case .submitText: submitText
       case .restore: restore
       case .enhance: enhance
+      case .undoEnhancement: undoEnhancement
       case .review: review
       }
     }
@@ -72,11 +75,11 @@
         capture.isEnabled = true
       case .recording:
         label = .pause
-        symbol = "pause.fill"
+        symbol = ""
         capture.isEnabled = true
       case .finishing, .reviewing:
         label = .resume
-        symbol = "mic.badge.plus"
+        symbol = ""
         capture.isEnabled = state.canResume
       default:
         label = .start
@@ -91,6 +94,7 @@
         primary: !state.showsPlayer,
         recording: state.stage == .recording
       )
+      capture.updateGlyph(state)
     }
 
     private func updatePlayer(_ state: ComposerState) {
@@ -132,7 +136,9 @@
 
     private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
       restore.isHidden = !state.canReturn
-      restore.apply("arrow.uturn.backward", label: ComposerLabel.restore.title)
+      restore.apply("waveform", label: ComposerLabel.restore.title)
+      undoEnhancement.isHidden = !state.canUndoEnhancement
+      undoEnhancement.apply("arrow.uturn.backward", label: ComposerLabel.undoEnhancement.title)
 
       let improving = state.phase == .enhancing
       let label: ComposerLabel = improving ? .cancelEnhancement : .enhance
@@ -166,7 +172,7 @@
 
       var style = Self.composerStyle(primary: primary, plain: plain)
       style.cornerStyle = .capsule
-      style.image = UIImage(systemName: symbol)
+      style.image = symbol.isEmpty ? nil : UIImage(systemName: symbol)
       let font = UIFont.preferredFont(forTextStyle: title == nil ? .body : .footnote)
       let symbolSize = min(title == nil ? 22 : 17, font.pointSize)
       style.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
@@ -194,18 +200,13 @@
         style.baseBackgroundColor = .systemRed
       }
 
-      if configuration != nil && configuration?.title == title && window != nil
-        && !UIAccessibility.isReduceMotionEnabled
-      {
-        UIView.transition(
-          with: self,
-          duration: 0.2,
-          options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]
-        ) {
-          self.configuration = style
-        }
-      } else {
-        configuration = style
+      let changesSymbol = configuration?.image != style.image && configuration?.title == title
+      configuration = style
+      if changesSymbol && window != nil && !isHidden && !UIAccessibility.isReduceMotionEnabled {
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.18
+        imageView?.layer.add(fade, forKey: "composerSymbol")
       }
 
       accessibilityLabel = label

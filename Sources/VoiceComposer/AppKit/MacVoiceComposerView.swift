@@ -85,9 +85,20 @@
       }
 
       surface.display(session.state)
+      if let voice = session.state.voice, voice.awaitingPresentation {
+        let id = voice.attempt
+        surface.field.whenTranscriptVisible { [weak self] in
+          guard let self, session.observer === self else {
+            return
+          }
+
+          session.send(.transcriptVisible(id))
+        }
+      }
     }
 
     func relinquishPanel() {
+      surface.field.cancelReveal()
       if let responder = window?.firstResponder as? NSView, responder.isDescendant(of: surface) {
         window?.makeFirstResponder(nil)
       }

@@ -3,6 +3,23 @@
 
   final class PanelCard: NSView {
     override var isFlipped: Bool { true }
+    var isPlayer = false {
+      didSet {
+        guard oldValue != isPlayer else {
+          return
+        }
+
+        let previous = layer?.presentation()?.backgroundColor ?? layer?.backgroundColor
+        updateColors()
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+          let fade = CABasicAnimation(keyPath: "backgroundColor")
+          fade.fromValue = previous
+          fade.toValue = layer?.backgroundColor
+          fade.duration = 0.27
+          layer?.add(fade, forKey: "playerTint")
+        }
+      }
+    }
 
     override init(frame: NSRect) {
       super.init(frame: frame)
@@ -27,7 +44,8 @@
 
     private func updateColors() {
       effectiveAppearance.performAsCurrentDrawingAppearance {
-        layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+        let background: NSColor = isPlayer ? .controlAccentColor : .textBackgroundColor
+        layer?.backgroundColor = background.cgColor
         layer?.borderColor = NSColor.separatorColor.cgColor
         layer?.borderWidth =
           NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.5 : 0.75
@@ -36,7 +54,7 @@
   }
 
   extension ComposerSurface {
-    func arrange(duration: TimeInterval, fromMic: Bool) {
+    func arrange(duration: TimeInterval) {
       let width = max(1, min(680, bounds.width - 24))
       let row = NSRect(
         x: floor((bounds.width - width) / 2),
@@ -45,21 +63,26 @@
         height: 36
       )
 
+      let lastTop = bubble.layer?.presentation()?.frame.minY ?? bubble.frame.minY
       let top: CGFloat
       if state.showsRecorder {
-        top = layoutVoice(row, duration: duration, fromMic: fromMic)
+        top = layoutVoice(row, duration: duration)
       } else {
         top = layoutEditor(row, duration: duration)
       }
 
       layoutUtilities(above: top, in: row)
+
+      if !bubble.isHidden && duration > 0 && lastTop > 0 && lastTop != top {
+        followCard(by: lastTop - top, duration: duration)
+      }
     }
   }
 
   // MARK: - Main controls
 
   extension ComposerSurface {
-    private func layoutVoice(_ row: NSRect, duration: TimeInterval, fromMic: Bool) -> CGFloat {
+    private func layoutVoice(_ row: NSRect, duration: TimeInterval) -> CGFloat {
       owner?.leadingView?.isHidden = true
       owner?.trailingView?.isHidden = true
 
@@ -74,6 +97,7 @@
         height: 36
       )
       buttons.capture.frame = capture
+      buttons.layoutGlyph()
       buttons.submit.frame = send
       picker.frame = NSRect(
         x: row.minX,
@@ -102,33 +126,19 @@
       let textWidth = max(1, column - row.minX - 6)
       let line = NSRect(x: row.minX, y: trackRow.minY - 42, width: textWidth, height: 36)
       buttons.submitText.frame = send.offsetBy(dx: 0, dy: line.minY - row.minY)
-      if fromMic {
-        bubble.frame = capture
-      }
 
       return placeBubble(in: line, duration: duration)
     }
 
     private func layoutPlayer(_ frame: NSRect, duration: TimeInterval) {
       playback.place(frame, duration: duration)
-      let play = NSRect(x: 0, y: 0, width: 34, height: 36)
-      buttons.play.frame = play
-      let timeWidth: CGFloat = state.showsPlayer ? 46 : 62
-      let label = NSRect(
-        x: frame.width - timeWidth - 4,
-        y: frame.height / 2 - 9,
-        width: timeWidth,
-        height: 18
-      )
-      time.frame = label
-
-      let start = state.showsPlayer ? play.maxX : 5
-      let slider = NSRect(
-        x: start,
-        y: frame.height / 2 - 12,
-        width: max(1, label.minX - start),
-        height: 24
-      )
+      let playing = state.showsPlayer
+      let width = min(78, frame.width)
+      let button = NSRect(x: (frame.width - width) / 2, y: 4, width: width, height: 28)
+      buttons.play.frame = button
+      time.frame = NSRect(x: 6, y: 9, width: 79, height: 18)
+      let start: CGFloat = playing ? 2 : 90
+      let slider = NSRect(x: start, y: 6, width: max(1, frame.width - start - 2), height: 24)
       track.frame = slider
     }
 
@@ -172,18 +182,38 @@
   extension ComposerSurface {
     private func placeBubble(in line: NSRect, duration: TimeInterval) -> CGFloat {
       let measure = field.measure(width: line.width)
-      let height = max(36, min(measure, 120, floor(bounds.height * 0.4)))
+      let previous = state.editor.reveal == nil ? 0 : bubble.bounds.height
+      let height = max(36, min(max(previous, measure), 120, floor(bounds.height * 0.4)))
       let rect = NSRect(x: line.minX, y: line.maxY - height, width: line.width, height: height)
       bubble.place(rect, duration: duration)
-      scroll.frame = NSRect(origin: .zero, size: rect.size)
+      glow.frame = bubble.bounds.insetBy(dx: -24, dy: -24)
+      glow.radius = bubble.layer?.cornerRadius ?? 16
+      scroll.place(NSRect(origin: .zero, size: rect.size), duration: duration)
       field.minSize = NSSize(width: 0, height: rect.height)
       field.setFrameSize(NSSize(width: rect.width, height: max(height, measure)))
       return rect.minY
     }
 
+    private func followCard(by distance: CGFloat, duration: TimeInterval) {
+      let views: [NSView] = [
+        buttons.edit, buttons.restore, buttons.enhance, buttons.undoEnhancement,
+        buttons.submitText, status,
+      ]
+      for view in views where !view.isHidden {
+        let travel = CABasicAnimation(keyPath: "position.y")
+        travel.fromValue = distance
+        travel.toValue = 0
+        travel.isAdditive = true
+        travel.duration = duration
+        travel.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
+        view.layer?.add(travel, forKey: "followCard")
+      }
+    }
+
     private func layoutUtilities(above top: CGFloat, in row: NSRect) {
       var cursor = top - 6
-      let tools = [buttons.restore, buttons.edit, buttons.enhance].filter { !$0.isHidden }
+      let tools = [buttons.restore, buttons.edit, buttons.enhance, buttons.undoEnhancement]
+        .filter { !$0.isHidden }
       if !tools.isEmpty {
         var leading = row.minX
         cursor -= 34
@@ -212,9 +242,12 @@
         return
       }
 
-      let origin = layer?.presentation()?.position ?? layer?.position
+      let positioned = !frame.isEmpty
+      let current = layer?.presentation() ?? layer
+      let origin = current?.position
+      let extent = current?.bounds.size
       frame = target
-      guard let layer, let origin else {
+      guard positioned, let layer, let origin, let extent else {
         return
       }
 
@@ -224,12 +257,19 @@
         return
       }
 
-      let animation = CABasicAnimation(keyPath: "position")
-      animation.fromValue = origin
-      animation.toValue = layer.position
-      animation.duration = duration > 0 ? duration : 0.15
-      animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
-      layer.add(animation, forKey: movement)
+      // The two animations share a curve. A wrapping line grows upward while
+      // the bottom edge stays fixed at the same distance from the player.
+      let move = CABasicAnimation(keyPath: "position")
+      move.fromValue = origin
+      move.toValue = layer.position
+      let resize = CABasicAnimation(keyPath: "bounds.size")
+      resize.fromValue = extent
+      resize.toValue = layer.bounds.size
+      let group = CAAnimationGroup()
+      group.animations = [move, resize]
+      group.duration = duration > 0 ? duration : 0.15
+      group.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
+      layer.add(group, forKey: movement)
     }
   }
 #endif

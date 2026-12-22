@@ -1,0 +1,105 @@
+import Foundation
+import Testing
+
+@testable import VoiceComposer
+
+struct DraftIntegrityTests {
+  @Test(arguments: ["", "   "])
+  func emptyAppendRequiresManualReview(_ suffix: String) throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    let take = try state.record()
+    state.stop(take)
+    state.readyAudio(take)
+
+    // when
+    state.send(.recognized(take, .final(suffix)))
+
+    // then
+    #expect(state.voice?.transcript == "At seven.")
+    #expect(state.voice?.recognition == .incomplete)
+    #expect(!state.canEnhance)
+    #expect(state.confirm(.text).isEmpty)
+    #expect(state.canPlay)
+  }
+
+  @Test func brokenCaptureCannotCertifyThePartOfSpeechThatReachedDisk() throws {
+    // given
+    var state = ComposerState()
+    let take = try state.record()
+    state.stop(take)
+
+    // when
+    state.send(.audioReady(take, duration: 2, complete: false, error: .recordingFailed))
+    state.send(.recognized(take, .final("Meet at")))
+
+    // then
+    #expect(state.voice?.recognition == .incomplete)
+    #expect(state.confirm(.text).isEmpty)
+    #expect(state.canPlay)
+    state.send(.action(.editor(.openEditor(0))))
+    #expect(state.canReturn)
+  }
+
+  @Test func finalTextCannotBeConfirmedWhileItsLastWordIsHidden() throws {
+    // given
+    var state = ComposerState()
+    let take = try state.record()
+    state.send(.recognized(take, .partial("Meet at")))
+    state.stop(take)
+    state.readyAudio(take)
+
+    // when
+    state.send(.recognized(take, .final("Meet at seven.")))
+
+    // then
+    #expect(!state.canEdit)
+    #expect(!state.canEnhance)
+    #expect(state.confirm(.text).isEmpty)
+    #expect(state.canPlay)
+    state.send(.transcriptVisible(UUID()))
+    #expect(!state.canSubmit(.text))
+    state.send(.transcriptVisible(take))
+    #expect(state.confirm(.text).submittedTexts == ["Meet at seven."])
+  }
+
+  @Test func undoImprovementAfterManualEditingDoesNotRestoreAudio() throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.send(.action(.editor(.openEditor(0))))
+    let caret = NSRange(location: 3, length: 0)
+    state.send(.action(.editor(.edit("At eight", selection: caret, composing: false))))
+    state.send(.action(.editor(.enhance)))
+    let id = try #require(state.editor.request)
+    state.send(.action(.editor(.enhanced(id, "At 8."))))
+    state.send(.action(.editor(.revealed(id))))
+
+    // when
+    #expect(state.canUndoEnhancement)
+    state.send(.action(.editor(.undoEnhancement)))
+
+    // then
+    #expect(!state.canUndoEnhancement)
+    #expect(state.editor.selection == caret)
+    #expect(!state.canReturn)
+    #expect(state.confirm(.text).submittedTexts == ["At eight"])
+  }
+
+  @Test func audioOnlyDoesNotAppendToPermanentlyBrokenAudio() throws {
+    // given
+    var state = ComposerState(mode: .audioOnly)
+    let id = try state.record()
+    state.stop(id)
+
+    // when
+    state.send(.audioReady(id, duration: 1, complete: false, error: .recordingFailed))
+
+    // then
+    #expect(state.canPlay)
+    #expect(!state.canResume)
+    #expect(state.confirm(.audio).isEmpty)
+    #expect(state.transition(.action(.capture(.start))).isEmpty)
+  }
+}

@@ -2,6 +2,18 @@
   import AppKit
 
   extension ComposerSurface {
+    func yieldCaptureFocus(_ previous: ComposerState) {
+      guard previous.stage == .recording, state.showsPlayer,
+        window?.firstResponder === buttons.capture
+      else {
+        return
+      }
+
+      // Before the pause button is disabled, keep AppKit from advancing to an
+      // unrelated document control. A deliberate focus change still wins.
+      window?.makeFirstResponder(nil)
+    }
+
     func updateFocus(_ previous: ComposerState) {
       guard let window else {
         return

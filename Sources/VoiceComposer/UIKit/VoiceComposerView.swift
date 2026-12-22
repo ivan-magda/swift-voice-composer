@@ -29,6 +29,7 @@
     private weak var container: UIView?
     private let surface = ComposerSurface()
     private var barHeight: CGFloat = 60
+    private var visibilityObservers: [NSKeyValueObservation] = []
 
     public init(
       overlayContainer: UIView,
@@ -53,23 +54,27 @@
     }
 
     public override var isHidden: Bool {
-      didSet {
-        surface.isHidden = isHidden
-        if isHidden {
-          session.detach(self)
-        } else if window != nil {
-          connect()
-        }
-      }
+      didSet { updateVisibility() }
     }
 
     public override func didMoveToWindow() {
       super.didMoveToWindow()
-      if window == nil {
+      visibilityObservers.removeAll()
+      guard window != nil else {
         session.detach(self)
         surface.removeFromSuperview()
-      } else if !isHidden {
-        connect()
+        return
+      }
+
+      observeAncestors()
+      updateVisibility(takeOwnership: true)
+    }
+
+    public override func didMoveToSuperview() {
+      super.didMoveToSuperview()
+      if window != nil {
+        observeAncestors()
+        updateVisibility()
       }
     }
 
@@ -79,6 +84,10 @@
     }
 
     func relinquishPanel() {
+      surface.drop.stop()
+      surface.track.cancelParticles()
+      surface.waves.stop()
+      surface.field.cancelReveal()
       surface.endEditing(true)
       surface.isHidden = true
     }
@@ -88,7 +97,25 @@
         return
       }
 
+      // Moving a whole subtree inside the same window doesn't notify its descendants.
+      let mediaActive = session.phase == .recording || session.state.playback != .stopped
+      if mediaActive && hiddenByParent {
+        observeAncestors()
+        session.detach(self)
+        return
+      }
+
       surface.display(session.state)
+      if let voice = session.state.voice, voice.awaitingPresentation {
+        let id = voice.attempt
+        surface.field.whenTranscriptVisible { [weak self] in
+          guard let self, session.observer === self else {
+            return
+          }
+
+          session.send(.transcriptVisible(id))
+        }
+      }
     }
 
     func resize(to height: CGFloat) {
@@ -98,6 +125,56 @@
 
       barHeight = height
       invalidateIntrinsicContentSize()
+    }
+  }
+
+  // MARK: - Visibility
+
+  extension VoiceComposerView {
+    private var ancestors: some Sequence<UIView> {
+      sequence(first: self as UIView, next: \.superview).dropFirst()
+    }
+
+    private var hiddenByParent: Bool {
+      // A window can still be hidden during its initial layout.
+      ancestors.contains { $0 !== window && $0.isHidden }
+    }
+
+    private func observeAncestors() {
+      // UIKit does not forward ancestor visibility changes to descendants.
+      visibilityObservers = ancestors.map { ancestor in
+        ancestor.layer.observe(\.isHidden) { [weak self, weak ancestor] _, _ in
+          MainActor.assumeIsolated {
+            self?.ancestorVisibilityChanged(ancestor)
+          }
+        }
+      }
+    }
+
+    private func ancestorVisibilityChanged(_ view: UIView?) {
+      guard let view else {
+        return
+      }
+
+      if !isDescendant(of: view) {
+        observeAncestors()
+      } else if view.isHidden {
+        session.detach(self)
+        return
+      }
+
+      updateVisibility()
+    }
+
+    private func updateVisibility(takeOwnership: Bool = false) {
+      guard window != nil, !isHidden, !hiddenByParent else {
+        session.detach(self)
+        return
+      }
+
+      if takeOwnership || session.observer == nil {
+        connect()
+      }
     }
   }
 

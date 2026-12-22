@@ -1,0 +1,99 @@
+#if os(macOS)
+  import AppKit
+  import Testing
+
+  @testable import VoiceComposer
+
+  @MainActor
+  struct AppKitMotionTests {
+    @Test
+    func pausingFromTheKeyboardKeepsFocusOnThePlayer() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let host = NSTextView(usingTextLayoutManager: true)
+      fixture.content.addSubview(host)
+      let capture = fixture.surface.buttons.capture
+      capture.performClick(nil)
+      capture.nextKeyView = host
+      fixture.window.makeFirstResponder(capture)
+      try #require(fixture.window.firstResponder === capture)
+
+      // when
+      capture.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      #expect(fixture.session.phase == .reviewing)
+      #expect(fixture.window.firstResponder === fixture.surface.buttons.play)
+    }
+
+    @Test(arguments: [DropFlight.card, .enhancement])
+    func aDropLandsOnTheCurrentTargetAfterResizing(flight: DropFlight) {
+      // given
+      let source = CGRect(x: 308, y: 336, width: 38, height: 36)
+      let card = CGRect(x: 12, y: 230, width: 280, height: 64)
+      let resized = CGRect(x: 12, y: 180, width: 445, height: 44)
+
+      // when
+      let opening = flight.sample(after: 0.05, source: source, target: card)
+      let rising = flight.sample(after: 0.2, source: source, target: resized)
+      let landing = flight.sample(after: flight.duration, source: source, target: resized)
+
+      // then
+      #expect(opening.reveal == 0)
+      #expect(rising.rect.midY < opening.rect.midY)
+      #expect(rising.rect.width < 36)
+      #expect(landing.reveal == 1)
+      #expect(landing.rect == resized)
+    }
+
+    @Test
+    func earlyPauseAndReturnNeverLeaveTheEditorTransparent() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      surface.buttons.capture.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+      let id = try #require(fixture.session.state.voice?.attempt)
+
+      // when
+      fixture.session.pause()
+      fixture.session.send(.recognized(id, .final("Room at seven")))
+      fixture.session.send(.transcriptVisible(id))
+      surface.buttons.edit.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+      surface.buttons.restore.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      #expect(fixture.session.phase == .reviewing)
+      #expect(surface.bubble.alphaValue == 1)
+      #expect(surface.bubble.frame.maxY <= surface.playback.frame.minY)
+      #expect(surface.field.string == "Room at seven")
+    }
+
+    @Test
+    func undoOfEnhancementDoesNotExitTheEditor() throws {
+      // given
+      let fixture = try ComposerWindow()
+      try fixture.review()
+      fixture.session.send(.action(.editor(.enhance)))
+      let id = try #require(fixture.session.state.editor.request)
+      fixture.session.send(.action(.editor(.enhanced(id, "At 7."))))
+      fixture.session.send(.action(.editor(.revealed(id))))
+      fixture.content.layoutSubtreeIfNeeded()
+      let buttons = fixture.surface.buttons
+      try #require(!buttons.undoEnhancement.isHidden)
+      try #require(!buttons.restore.isHidden)
+
+      // when
+      buttons.undoEnhancement.performClick(nil)
+
+      // then
+      #expect(fixture.session.phase == .editing)
+      #expect(fixture.surface.field.string == "Meet me at seven.")
+      #expect(!buttons.restore.isHidden)
+      #expect(buttons.undoEnhancement.isHidden)
+    }
+  }
+#endif

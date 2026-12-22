@@ -1,0 +1,164 @@
+#if os(macOS)
+  import AppKit
+
+  @MainActor
+  final class ComposerMotion {
+    let drop = ComposerDrop()
+    let submission = SubmissionFeedback()
+    private var nextDrop: DropFlight?
+    private var duration: TimeInterval = 0
+    private var arriving: [(NSView, TimeInterval)] = []
+
+    func prepare(_ previous: ComposerState, in view: ComposerSurface) {
+      let state = view.state
+      guard view.window != nil, view.bounds.width > 0 else {
+        return
+      }
+
+      submission.update(in: view, from: previous)
+      if previous.stage != state.stage {
+        drop.stop()
+        nextDrop = nil
+      }
+
+      if previous.showsPlayer && state.canReturn {
+        view.track.disperse(in: view, returning: false)
+      } else if previous.canReturn && state.showsPlayer {
+        view.track.disperse(in: view, returning: true)
+      }
+
+      let heightChange =
+        previous.voice?.fragment != state.voice?.fragment
+        || previous.editor.reveal?.id != state.editor.reveal?.id
+      let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      if previous.stage != state.stage || heightChange {
+        duration = reduced ? 0 : 0.45
+      }
+
+      if previous.showsRecorder != state.showsRecorder {
+        duration = reduced ? 0 : 0.55
+      }
+      if !reduced && previous.stage == .preparing && previous.voice == nil
+        && state.stage == .recording
+      {
+        nextDrop = .card
+      }
+    }
+
+    func controlsChanged(from previous: ComposerState, in view: ComposerSurface) {
+      let buttons = view.buttons
+      let state = view.state
+      if state.showsPlayer && !previous.showsPlayer {
+        if previous.canReturn {
+          arriving.append((buttons.capture, 0.18))
+        }
+        arriving.append((buttons.submit, 0.16))
+        arriving.append((buttons.submitText, 0.18))
+        arriving.append((view.picker, 0.15))
+        if previous.showsRecorder {
+          arriving.append((buttons.play, 0.07))
+        }
+      }
+
+      if state.stage == .recording && previous.stage != .recording {
+        arriving.append((buttons.remove, 0.13))
+        if previous.voice == nil {
+          arriving.append((view.playback, 0))
+        }
+      }
+
+      if previous.showsPlayer && state.canReturn {
+        arriving.append((buttons.restore, 0.17))
+        arriving.append((view.status, 0.13))
+        arriving.append((buttons.submit, 0.19))
+      }
+
+      if !previous.canEdit && state.canEdit {
+        arriving.append((buttons.edit, 0.08))
+        if previous.showsRecorder && previous.submission == nil && !buttons.enhance.isHidden {
+          nextDrop = .enhancement
+        }
+      }
+
+      if previous.phase != .enhancing && state.phase == .enhancing {
+        arriving.append((buttons.enhance, 0.04))
+      }
+      if !previous.canUndoEnhancement && state.canUndoEnhancement {
+        arriving.append((buttons.undoEnhancement, 0.06))
+      }
+    }
+
+    func layout(_ view: ComposerSurface) {
+      let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      view.arrange(duration: reduced ? 0 : duration)
+      duration = 0
+      submission.align()
+      view.track.reanchor(in: view)
+
+      if reduced {
+        drop.stop()
+      } else if let nextDrop {
+        switch nextDrop {
+        case .card:
+          drop.rise(.card, from: view.buttons.capture, into: view.bubble)
+        case .enhancement:
+          drop.rise(.enhancement, from: view.bubble, into: view.buttons.enhance)
+        }
+      }
+      nextDrop = nil
+
+      for (control, delay) in arriving where !control.isHidden {
+        control.layer?.introduce(after: delay, scale: control === view.status ? 1 : 0.82)
+      }
+      arriving.removeAll(keepingCapacity: true)
+    }
+
+    func stop() {
+      duration = 0
+      nextDrop = nil
+      arriving.removeAll()
+      drop.stop()
+      submission.cancel()
+    }
+  }
+
+  // MARK: - Appearing controls
+
+  extension CALayer {
+    @MainActor
+    func introduce(after delay: TimeInterval, scale: CGFloat) {
+      let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = 0
+      fade.toValue = opacity
+      fade.duration = reduced ? 0.12 : 0.2
+      fade.fillMode = .backwards
+      fade.beginTime = convertTime(CACurrentMediaTime(), from: nil) + (reduced ? 0 : delay)
+      add(fade, forKey: "composerArrival")
+
+      guard !reduced && scale != 1 else {
+        return
+      }
+
+      let scaleIn = CAKeyframeAnimation(keyPath: "transform")
+      scaleIn.values = [centeredScale(scale), centeredScale(1.03), transform]
+      scaleIn.keyTimes = [0, 0.64, 1]
+      scaleIn.duration = 0.36
+      scaleIn.calculationMode = .cubic
+      scaleIn.beginTime = fade.beginTime
+      scaleIn.fillMode = .backwards
+      add(scaleIn, forKey: "composerScale")
+    }
+  }
+
+  extension CALayer {
+    /// AppKit puts the anchor at a corner on many layers. Scale around the center
+    /// without moving the layer or mutating AppKit's anchor point.
+    func centeredScale(_ scale: CGFloat) -> CATransform3D {
+      let horizontal = (0.5 - anchorPoint.x) * bounds.width
+      let vertical = (0.5 - anchorPoint.y) * bounds.height
+      let offset = CATransform3DMakeTranslation(horizontal * (1 - scale), vertical * (1 - scale), 0)
+      return CATransform3DScale(offset, scale, scale, 1)
+    }
+  }
+#endif

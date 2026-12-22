@@ -1,0 +1,108 @@
+import CoreGraphics
+import Foundation
+
+/// A short swell, a rising arc, then independent expansion of the four edges.
+/// Sampled in elapsed time so the trajectory is independent of the screen's refresh rate.
+enum DropFlight {
+  case card
+  case enhancement
+
+  var duration: TimeInterval {
+    self == .card ? 0.72 : 0.56
+  }
+
+  func sample(
+    after time: TimeInterval,
+    source: CGRect,
+    target: CGRect
+  ) -> (rect: CGRect, reveal: CGFloat) {
+    let card = self == .card
+    let swell = card ? 0.10 : 0.08
+    let origin = CGPoint(x: card ? source.midX : source.minX + 15, y: source.minY + 3)
+    let growth = min(1, max(0, time / swell))
+
+    if growth < 1 {
+      let width = (card ? 12 : 6) + (card ? 14 : 18) * ease(growth)
+      let height = 6 + (card ? 14 : 18) * ease(growth)
+      return (
+        CGRect(
+          x: origin.x - width / 2,
+          y: origin.y - 10 * growth * growth - height / 2,
+          width: width,
+          height: height
+        ), 0
+      )
+    }
+
+    let arc = card ? 0.19 : 0.16
+    let progress = min(1, (time - swell) / arc)
+    let launch = CGPoint(x: origin.x, y: origin.y - 10)
+    let apex = CGPoint(
+      x: card ? target.midX : target.minX + target.height / 2,
+      y: target.midY - (card ? 16 : 5)
+    )
+    let center = position(from: launch, to: apex, progress: progress, duration: arc)
+    let stretch = 1 + 0.14 * sin(progress * .pi)
+    let side = (card ? 26 : 24) + (card ? 4 : 6) * progress
+    let width = side / stretch
+    let height = (card ? 20 + 10 * progress : side) * stretch
+    let drop = CGRect(
+      x: center.x - width / 2,
+      y: center.y - height / 2,
+      width: width,
+      height: height
+    )
+
+    let elapsed = max(0, time - swell - arc)
+    let total = duration - swell - arc
+    let rect = expand(drop, toward: target, after: elapsed, duration: total)
+    let reveal = ease(max(0, min(1, (elapsed / total - 0.4) / 0.6)))
+    return (rect, reveal)
+  }
+}
+
+// MARK: - Ballistics
+
+extension DropFlight {
+  private func ease(_ value: CGFloat) -> CGFloat {
+    value * value * (3 - 2 * value)
+  }
+
+  private func position(
+    from start: CGPoint,
+    to end: CGPoint,
+    progress: CGFloat,
+    duration: TimeInterval
+  ) -> CGPoint {
+    let blend = ease(progress)
+    let speed: CGFloat = self == .card ? 470 : min(950, 420 + 4.2 * abs(end.y - start.y))
+    let momentum = -speed * duration * progress * pow(1 - progress, 2)
+    let side = self == .card ? blend : ease(max(0, (progress - 0.36) / 0.64))
+    return CGPoint(
+      x: start.x + (end.x - start.x) * side,
+      y: start.y + (end.y - start.y) * blend + momentum
+    )
+  }
+
+  private func expand(
+    _ initial: CGRect,
+    toward target: CGRect,
+    after time: TimeInterval,
+    duration: TimeInterval
+  ) -> CGRect {
+    func edge(_ from: CGFloat, _ end: CGFloat, response: CGFloat) -> CGFloat {
+      let rate = 2 * CGFloat.pi / response
+      func spring(_ seconds: CGFloat) -> CGFloat {
+        1 - (1 + rate * seconds) * exp(-rate * seconds)
+      }
+      return from + (end - from) * min(1, spring(time) / spring(duration))
+    }
+
+    let card = self == .card
+    let left = edge(initial.minX, target.minX, response: card ? 0.48 : 0.30)
+    let right = edge(initial.maxX, target.maxX, response: card ? 0.48 : 0.36)
+    let top = edge(initial.minY, target.minY, response: card ? 0.36 : 0.28)
+    let bottom = edge(initial.maxY, target.maxY, response: card ? 0.40 : 0.28)
+    return CGRect(x: left, y: top, width: max(1, right - left), height: max(1, bottom - top))
+  }
+}

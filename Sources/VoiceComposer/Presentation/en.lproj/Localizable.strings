@@ -50,3 +50,4 @@
 "recognitionFailed" = "Transcription interrupted. Review the text.";
 "recognitionTimedOut" = "Transcription timed out. Review the text.";
 "enhancementFailed" = "Couldn’t enhance the text. Original kept.";
+"undoEnhancement" = "Undo enhancement";

@@ -247,6 +247,7 @@
       // when
       fixture.session.pause()
       fixture.session.send(.recognized(id, .final("Meet me at seven.")))
+      fixture.session.send(.transcriptVisible(id))
 
       // then
       #expect(fixture.window.firstResponder === document)
@@ -316,7 +317,7 @@
   // MARK: - Window fixture
 
   @MainActor
-  private struct ComposerWindow {
+  struct ComposerWindow {
     let window: NSWindow
     let content: NSView
     let surface: ComposerSurface
@@ -359,6 +360,7 @@
       let id = try #require(session.state.voice?.attempt)
       session.pause()
       session.send(.recognized(id, .final("Meet me at seven.")))
+      session.send(.transcriptVisible(id))
       content.layoutSubtreeIfNeeded()
     }
   }

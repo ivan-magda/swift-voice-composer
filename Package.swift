@@ -21,6 +21,7 @@ let package = Package(
       dependencies: ["VoiceComposerAudioIO"],
       resources: [
         .process("Presentation/en.lproj"), .process("Presentation/ru.lproj"),
+        .process("Presentation/VoiceDust.metal.txt"), .process("Glow/Shaders"),
         .copy("PrivacyInfo.xcprivacy"),
       ],
       swiftSettings: swiftSettings

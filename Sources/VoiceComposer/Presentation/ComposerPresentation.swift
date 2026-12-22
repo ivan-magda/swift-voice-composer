@@ -82,7 +82,7 @@ extension ComposerState {
       return nil
     }
 
-    if voice.recognition.isPending {
+    if voice.recognition.isPending || voice.awaitingPresentation {
       return .finishing
     }
 

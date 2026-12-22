@@ -64,7 +64,8 @@
       let end = stacked ? row.maxX : capture.minX - gap
       let trackEnd = inline && state.showsPlayer ? action.minX - gap : end
       track.frame = CGRect(x: start, y: trackY, width: max(0, trackEnd - start), height: 46)
-      actions.play.frame = CGRect(x: start, y: trackY, width: 44, height: 46)
+      actions.play.frame = track.playArea.offsetBy(dx: start, dy: trackY)
+      actions.play.tintColor = .white
 
       owner?.resize(to: stacked ? 116 : 62)
       guard !bubble.isHidden else {
@@ -127,12 +128,14 @@
     private func textHeight(width: CGFloat) -> CGFloat {
       let fit = field.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
       let height = min((field.font?.lineHeight ?? 21) * 4 + 24, bounds.height * 0.4)
-      return max(46, min(ceil(fit.height), ceil(height)))
+      return max(46, min(max(revealHeight, ceil(fit.height)), ceil(height)))
     }
 
     private func setBubble(_ rect: CGRect) {
       bubble.bounds.size = rect.size
       bubble.center = CGPoint(x: rect.midX, y: rect.midY)
+      glow.frame = bubble.bounds.insetBy(dx: -24, dy: -24)
+      glow.radius = bubble.layer.cornerRadius
       field.frame = bubble.bounds
       if state.showsRecorder && !field.isDragging && !field.isDecelerating {
         field.followTailIfNeeded()
@@ -153,7 +156,9 @@
 
   extension ComposerSurface {
     private func layoutBackdrop(above top: CGFloat) {
-      let views = [status, actions.enhance, actions.restore, actions.review]
+      let views = [
+        status, actions.enhance, actions.restore, actions.review, actions.undoEnhancement,
+      ]
       let edge = views.filter { !$0.isHidden }.reduce(top) { min($0, $1.frame.minY) }
       let height = bounds.maxY - edge + 64
       let background = UIColor.systemBackground
@@ -171,7 +176,8 @@
 
     private func layoutUtilities(above top: CGFloat, bounds: CGRect) {
       var cursor = top - 6
-      let buttons = [actions.restore, actions.enhance, actions.review].filter { !$0.isHidden }
+      let buttons = [actions.restore, actions.enhance, actions.undoEnhancement, actions.review]
+        .filter { !$0.isHidden }
       if !buttons.isEmpty {
         var leading = bounds.minX
         cursor -= 44

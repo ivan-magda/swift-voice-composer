@@ -1,0 +1,60 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct DustFrame {
+    float2 size;
+    float2 margin;
+    float2 canvas;
+    uint2 grid;
+    float clock;
+};
+
+struct Grain {
+    float4 position [[position]];
+    float2 uv;
+    half visibility;
+};
+
+// An independent deterministic path for each cell. Reversing time retraces it exactly.
+static float4 noise(uint cell) {
+    uint4 bits = uint4(cell) + uint4(21, 37, 49, 63) * 0x9e3779b9u;
+    bits = (bits ^ (bits >> 16)) * 0x7feb352du;
+    bits = (bits ^ (bits >> 15)) * 0x846ca68bu;
+    return float4(bits >> 8) * (1.0f / 16777216.0f);
+}
+
+vertex Grain voiceDustVertex(
+    constant DustFrame &frame [[buffer(0)]],
+    uint corner [[vertex_id]],
+    uint cell [[instance_id]]
+) {
+    uint2 index(cell % frame.grid.x, cell / frame.grid.x);
+    float2 unit = float2(corner & 1, corner >> 1);
+    float2 uv = (float2(index) + unit) / float2(frame.grid);
+    float4 seed = noise(cell);
+
+    // Release follows the leading edge. Latest release + lifetime = 610 ms.
+    float across = float(index.x) / max(1.0f, float(frame.grid.x - 1));
+    float delay = across * 0.12f + seed.x * 0.04f;
+    float life = mix(0.20f, 0.45f, seed.y);
+    float age = max(frame.clock - delay, 0.0f);
+
+    // Ease into the drift so adjacent cells initially tile the exact source image.
+    float onset = min(age / 0.07f, 1.0f);
+    float travel = onset * (age - onset * 0.035f);
+    float angle = seed.z * 6.2831853f;
+    float2 velocity = float2(cos(angle), sin(angle)) * mix(40.0f, 140.0f, seed.w);
+    float2 drift = travel * (velocity + float2(55.0f, -325.0f) * travel);
+    float2 location = (frame.margin + uv * frame.size + drift) / frame.canvas;
+
+    Grain result;
+    result.position = float4(location * float2(2, -2) + float2(-1, 1), 0, 1);
+    result.uv = uv;
+    result.visibility = half(smoothstep(0.0f, 0.12f, life - age));
+    return result;
+}
+
+fragment half4 voiceDustFragment(Grain grain [[stage_in]], texture2d<half> player [[texture(0)]]) {
+    constexpr sampler bilinear(filter::linear, address::clamp_to_edge);
+    return player.sample(bilinear, grain.uv) * grain.visibility;
+}

@@ -15,6 +15,7 @@
       let id = try #require(session.state.voice?.attempt)
       session.pause()
       session.send(.recognized(id, .final("At seven.")))
+      session.send(.transcriptVisible(id))
       session.send(.action(.editor(.openEditor(3))))
       defer { withExtendedLifetime(fixture) {} }
 
@@ -174,6 +175,7 @@
       #expect(surface.field.bounds.width == width)
       state.readyAudio(id)
       state.send(.recognized(id, .final(words)))
+      state.send(.transcriptVisible(id))
       state.send(.action(.editor(.openEditor(3))))
       surface.display(state)
       surface.layoutIfNeeded()

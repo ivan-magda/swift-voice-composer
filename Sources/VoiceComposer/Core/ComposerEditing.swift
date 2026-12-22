@@ -54,6 +54,7 @@ extension ComposerState {
       effects.append(.discardAudio)
     }
 
+    editor.beforeEnhancement = nil
     editor.text = text
     notice = nil
     stage = text.isEmpty ? .idle : .editing
@@ -111,6 +112,15 @@ extension ComposerState {
 // MARK: - Suggestions
 
 extension ComposerState {
+  mutating func undoEnhancement() {
+    guard canUndoEnhancement, let original = editor.beforeEnhancement else {
+      return
+    }
+
+    editor = EditorState(text: original.text, selection: original.selection)
+    notice = nil
+  }
+
   mutating func enhance() -> [ComposerEffect] {
     guard canEnhance else {
       return []

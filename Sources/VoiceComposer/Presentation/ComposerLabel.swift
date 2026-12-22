@@ -18,6 +18,7 @@ enum ComposerLabel: String {
   case saveText
   case saveAudio
   case restore
+  case undoEnhancement
   case edit
   case check
   case warning

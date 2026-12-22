@@ -48,6 +48,7 @@ struct VoiceDraft {
   var prefix = ""
   var fragment = ""
   var missingWords = false
+  var awaitingPresentation = false
   var recognition = RecognitionState.disabled
 
   var transcript: String {
@@ -60,12 +61,18 @@ struct Suggestion {
   let text: String
 }
 
+struct TextRevision {
+  let text: String
+  let selection: NSRange
+}
+
 struct EditorState {
   var text = ""
   var selection = NSRange(location: 0, length: 0)
   var isComposing = false
   var request: UUID?
   var reveal: Suggestion?
+  var beforeEnhancement: TextRevision?
 
   var visibleText: String {
     reveal?.text ?? text
@@ -74,6 +81,10 @@ struct EditorState {
   mutating func finishReveal() {
     guard let reveal else {
       return
+    }
+
+    if text != reveal.text {
+      beforeEnhancement = TextRevision(text: text, selection: selection)
     }
 
     text = reveal.text
@@ -146,8 +157,12 @@ struct ComposerState {
       return false
     }
 
+    guard allowsText || (allowsAudio && voice.isComplete && voice.isReadable) else {
+      return false
+    }
+
     return voice.audioSettled && !voice.recognition.isPending && !voice.atLimit
-      && voice.duration < configuration.maximumRecordingDuration && (allowsAudio || allowsText)
+      && voice.duration < configuration.maximumRecordingDuration
   }
 
   var canEdit: Bool {
@@ -155,7 +170,7 @@ struct ComposerState {
       return false
     }
 
-    return !voice.recognition.isPending
+    return !voice.recognition.isPending && !voice.awaitingPresentation
   }
 
   var canEnhance: Bool {
@@ -169,12 +184,16 @@ struct ComposerState {
 
     switch phase {
     case .reviewing:
-      return voice?.recognition == .ready
+      return canEdit && voice?.recognition == .ready
     case .editing:
       return !editor.text.isBlank
     default:
       return false
     }
+  }
+
+  var canUndoEnhancement: Bool {
+    phase == .editing && allowsText && !editor.isComposing && editor.beforeEnhancement != nil
   }
 
   var canReturn: Bool {
@@ -194,7 +213,7 @@ struct ComposerState {
     case .audio:
       return allowsAudio && voice.isReadable && voice.isComplete
     case .text:
-      return allowsText && voice.recognition == .ready && !voice.transcript.isBlank
+      return canEdit && voice.recognition == .ready && !voice.transcript.isBlank
     }
   }
 }

@@ -4,6 +4,21 @@
   /// A native control that remains reachable with Tab even when full keyboard access is off.
   final class ComposerButton: NSButton {
     var onPress: (() -> Void)?
+    private var pointer: NSTrackingArea?
+    private var hovering = false
+
+    override var isEnabled: Bool {
+      didSet {
+        if !isEnabled && oldValue {
+          resetResponse()
+        }
+      }
+    }
+
+    override func viewDidHide() {
+      super.viewDidHide()
+      resetResponse()
+    }
 
     override var acceptsFirstResponder: Bool {
       isEnabled && !isHiddenOrHasHiddenAncestor
@@ -24,8 +39,40 @@
       fatalError("Use init(_:)")
     }
 
+    override func updateTrackingAreas() {
+      super.updateTrackingAreas()
+      if let pointer {
+        removeTrackingArea(pointer)
+      }
+
+      let area = NSTrackingArea(
+        rect: .zero,
+        options: [.activeInKeyWindow, .mouseEnteredAndExited, .inVisibleRect],
+        owner: self,
+        userInfo: nil
+      )
+      pointer = area
+      addTrackingArea(area)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+      hovering = true
+      respond(pressed: false)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+      hovering = false
+      respond(pressed: false)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+      respond(pressed: true)
+      super.mouseDown(with: event)
+      respond(pressed: false, rebound: true)
+    }
+
     func configure(
-      _ symbol: String,
+      _ symbol: String?,
       label: String,
       title: String = "",
       tint: NSColor? = nil
@@ -43,7 +90,7 @@
 
       bezelColor = tint
       self.title = title
-      image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+      image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
       imagePosition = title.isEmpty ? .imageOnly : .imageLeading
       toolTip = label
       setAccessibilityLabel(label)
@@ -60,6 +107,52 @@
       super.keyDown(with: event)
     }
 
+    func displayPlayback(_ state: ComposerState, time: String) {
+      let symbol = state.isPlaying ? "pause.fill" : "play.fill"
+      let label: ComposerLabel = state.isPlaying ? .stop : .play
+      guard toolTip != label.title || title != time else {
+        return
+      }
+
+      if toolTip != label.title {
+        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        imagePosition = .imageLeading
+        bezelStyle = .accessoryBarAction
+        font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        toolTip = label.title
+        setAccessibilityLabel(label.title)
+      }
+      title = time
+      setAccessibilityValue(time)
+    }
+
+    private func resetResponse() {
+      hovering = false
+      layer?.removeAnimation(forKey: "composerPress")
+      layer?.transform = CATransform3DIdentity
+    }
+
+    private func respond(pressed: Bool, rebound: Bool = false) {
+      guard isEnabled, let layer, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        return
+      }
+
+      let from = layer.presentation()?.transform.m11 ?? layer.transform.m11
+      let target: CGFloat = pressed ? 0.91 : (hovering ? 1.036 : 1)
+      let values = rebound ? [from, target + 0.045, target] : [from, target]
+      let transforms = values.map { layer.centeredScale($0) }
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      layer.transform = layer.centeredScale(target)
+      CATransaction.commit()
+
+      let animation = CAKeyframeAnimation(keyPath: "transform")
+      animation.values = transforms
+      animation.duration = rebound ? 0.23 : 0.14
+      animation.calculationMode = .cubic
+      layer.add(animation, forKey: "composerPress")
+    }
+
     @objc private func pressed() {
       guard isEnabled, !isHiddenOrHasHiddenAncestor else {
         return
@@ -72,16 +165,27 @@
   @MainActor
   final class ComposerButtons {
     let capture = ComposerButton("capture")
+    private let glyph = CaptureGlyph()
     let remove = ComposerButton("remove")
     let play = ComposerButton("play")
     let submit = ComposerButton("submit")
     let submitText = ComposerButton("submitText")
     let restore = ComposerButton("restore")
+    let undoEnhancement = ComposerButton("undoEnhancement")
     let enhance = ComposerButton("enhance")
     let edit = ComposerButton("review")
 
+    init() {
+      glyph.frame = capture.bounds
+      capture.addSubview(glyph)
+    }
+
+    func layoutGlyph() {
+      glyph.frame = capture.bounds
+    }
+
     var all: [ComposerButton] {
-      [capture, remove, play, submit, submitText, restore, enhance, edit]
+      [capture, remove, play, submit, submitText, restore, undoEnhancement, enhance, edit]
     }
 
     func update(_ state: ComposerState, hasDelegate: Bool, offersEnhancement: Bool) {
@@ -92,8 +196,6 @@
       remove.configure("trash", label: ComposerLabel.delete.title)
       remove.isHidden = !state.showsRecorder || state.stage == .preparing
       remove.isEnabled = state.submission == nil
-      let playLabel: ComposerLabel = state.isPlaying ? .stop : .play
-      play.configure(state.isPlaying ? "pause.fill" : "play.fill", label: playLabel.title)
       play.isEnabled = state.canPlay
       play.isHidden = !state.showsPlayer
     }
@@ -105,7 +207,7 @@
     private func updateCapture(_ state: ComposerState) {
       capture.isHidden = state.stage == .editing
       let label: ComposerLabel
-      let symbol: String
+      let symbol: String?
       switch state.stage {
       case .preparing:
         label = .cancel
@@ -113,11 +215,11 @@
         capture.isEnabled = true
       case .recording:
         label = .pause
-        symbol = "pause.fill"
+        symbol = nil
         capture.isEnabled = true
       case .reviewing, .finishing:
         label = .resume
-        symbol = "mic.badge.plus"
+        symbol = nil
         capture.isEnabled = state.canResume
       default:
         label = .start
@@ -125,6 +227,7 @@
         capture.isEnabled = state.canStart
       }
 
+      glyph.update(state)
       capture.configure(
         symbol,
         label: label.title,
@@ -135,7 +238,12 @@
 
     private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
       restore.isHidden = !state.canReturn
-      restore.configure("arrow.uturn.backward", label: ComposerLabel.restore.title)
+      restore.configure("waveform", label: ComposerLabel.restore.title)
+      undoEnhancement.isHidden = !state.canUndoEnhancement
+      undoEnhancement.configure(
+        "arrow.uturn.backward",
+        label: ComposerLabel.undoEnhancement.title
+      )
       let busy = state.phase == .enhancing
       enhance.isHidden = !busy && !offersEnhancement
       enhance.configure(

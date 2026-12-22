@@ -5,6 +5,7 @@ enum ComposerEvent {
   case externalText(String)
   case action(ComposerAction)
   case recognized(UUID, RecognitionUpdate)
+  case transcriptVisible(UUID)
   case audioReady(UUID, duration: TimeInterval, complete: Bool, error: VoiceComposerError?)
   case submitted(UUID, SubmissionResult)
 }
@@ -46,6 +47,7 @@ enum EditorEvent {
   case enhanced(UUID, String?)
   case cancelEnhancement
   case revealed(UUID)
+  case undoEnhancement
 }
 
 enum RecognitionUpdate {

@@ -17,6 +17,12 @@ extension ComposerState {
       return finishSubmission(attempt, result)
     case .recognized(let attempt, let update):
       return recognize(attempt, update)
+    case .transcriptVisible(let attempt):
+      if voice?.attempt == attempt {
+        voice?.awaitingPresentation = false
+      }
+
+      return []
     case .audioReady(let attempt, let duration, let complete, let error):
       return finishAudio(attempt, duration: duration, complete: complete, error: error)
     case .action(let action):
@@ -125,6 +131,8 @@ extension ComposerState {
       stage = .reviewing
       notice = nil
       return [.cancelEnhancement]
+    case .undoEnhancement:
+      undoEnhancement()
     case .enhance:
       return enhance()
     case .enhanced(let id, let result):
@@ -189,6 +197,7 @@ extension ComposerState {
     segment.prefix = segment.transcript
     segment.fragment = ""
     segment.recognition = recognition
+    segment.awaitingPresentation = false
     segment.attempt = attempt
     segment.audioSettled = false
     segment.isReadable = false
@@ -247,6 +256,13 @@ extension ComposerState {
     voice?.atLimit = error == .recordingLimitReached
     if !complete {
       voice?.isComplete = false
+      if error == .recordingFailed || error == .insufficientStorage {
+        // A capture/write failure can stop PCM delivery before speech receives the tail.
+        voice?.missingWords = true
+        if voice?.recognition == .ready {
+          voice?.recognition = .incomplete
+        }
+      }
     }
 
     return report(error)
@@ -291,13 +307,15 @@ extension ComposerState {
       return []
     }
 
-    if text.isBlank && voice?.fragment.isBlank == false {
+    if text.isBlank {
+      // A nonempty prefix from earlier takes says nothing about this take.
       return markIncomplete(.recognitionFailed)
     }
 
     voice?.fragment = text
-    let complete = voice?.missingWords == false && voice?.transcript.isBlank == false
+    let complete = voice?.missingWords == false
     voice?.recognition = complete ? .ready : .incomplete
+    voice?.awaitingPresentation = complete
     return []
   }
 

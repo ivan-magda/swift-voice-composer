@@ -1,0 +1,35 @@
+name: Consumer
+packages:
+  VoiceComposer:
+    path: "${VOICE_COMPOSER_PATH}"
+options:
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+settings:
+  SWIFT_VERSION: "6.0"
+  GENERATE_INFOPLIST_FILE: YES
+  INFOPLIST_KEY_NSMicrophoneUsageDescription: Record your voice for a local note.
+  INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transcribe your voice on this device.
+targetTemplates:
+  App:
+    type: application
+    sources: [App]
+    dependencies:
+      - package: VoiceComposer
+    scheme: {}
+targets:
+  Consumer:
+    templates: [App]
+    platform: iOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.consumer
+      TARGETED_DEVICE_FAMILY: "1,2"
+      SUPPORTS_MACCATALYST: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  ConsumerMac:
+    templates: [App]
+    platform: macOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.consumer.mac

@@ -8,8 +8,12 @@
     private(set) var state = ComposerState()
     let field = TranscriptField(usingTextLayoutManager: true)
     let bubble = UIView()
+    let glow = VoiceGlowView(frame: .zero)
+    var revealHeight: CGFloat = 0
     let placeholder = UILabel()
     let track = RecordingTrack()
+    let waves = RecordingWaves()
+    let drop = ComposerDrop()
     let backdrop = CAGradientLayer()
     let status = InsetLabel()
     let actions = PanelButtons()
@@ -47,6 +51,7 @@
       }
 
       arrange()
+      track.reanchor(in: self)
       if focusAfterLayout && state.stage == .editing {
         focusAfterLayout = false
         field.becomeFirstResponder()
@@ -58,6 +63,12 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+      updateEffects(next, from: previous)
+
+      if previous.isPlaying && next.isPlaying && previous.position != next.position {
+        track.update(next)
+        return
+      }
 
       if previous.stage == .recording && next.stage == .recording,
         previous.voice?.fragment == next.voice?.fragment,
@@ -71,7 +82,22 @@
       applying = true
       defer { applying = false }
       updateField(previous)
+      if previous.stage == .recording && next.showsPlayer {
+        field.sweepAfterPause()
+      }
+      let enhancementHidden = actions.enhance.isHidden
       updateControls(previous)
+      if previous.stage != state.stage {
+        drop.stop()
+      }
+
+      if enhancementHidden && !actions.enhance.isHidden && state.phase == .reviewing
+        && previous.showsRecorder && presented
+      {
+        setNeedsLayout()
+        layoutIfNeeded()
+        drop.rise(.enhancement, from: bubble, into: actions.enhance)
+      }
       setNeedsLayout()
       updateMotion(previous)
       announceChanges(previous)
@@ -102,6 +128,7 @@
       field.onTap = { [weak self] offset in
         self?.openEditor(offset)
       }
+      bubble.addSubview(glow)
       bubble.addSubview(field)
 
       placeholder.font = .preferredFont(forTextStyle: .body)
@@ -152,6 +179,28 @@
   // MARK: - Rendering
 
   extension ComposerSurface {
+    private func updateEffects(_ next: ComposerState, from previous: ComposerState) {
+      glow.update(next)
+      waves.update(
+        around: actions.capture,
+        in: self,
+        level: next.voice?.levels.last ?? 0,
+        active: next.stage == .recording
+      )
+      field.processingSince = glow.sheenEpoch
+      field.isListening = state.stage == .recording
+      if previous.stage == .preparing && next.stage == .recording && previous.voice == nil {
+        field.revealAfterRise()
+      }
+
+      if previous.editor.reveal == nil && next.editor.reveal != nil {
+        revealHeight = bubble.bounds.height
+      } else if next.editor.reveal == nil {
+        revealHeight = 0
+      }
+
+    }
+
     private func updateField(_ previous: ComposerState) {
       let recording = state.showsRecorder
       let enteringEditor = previous.showsRecorder && state.stage == .editing
@@ -206,9 +255,6 @@
     }
 
     private func updateControls(_ previous: ComposerState) {
-      if presented && previous.stage == .recording && state.stage == .finishing {
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-      }
 
       let reviewing = state.showsPlayer
       let transitioning = previous.showsPlayer != reviewing
@@ -310,6 +356,8 @@
         owner.confirm(.text)
       case .restore:
         owner.act(.editor(.returnToRecording))
+      case .undoEnhancement:
+        owner.act(.editor(.undoEnhancement))
       case .enhance:
         owner.act(.editor(state.phase == .enhancing ? .cancelEnhancement : .enhance))
       case .review:
