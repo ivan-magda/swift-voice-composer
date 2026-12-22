@@ -4,6 +4,9 @@
   /// Using the native slider preserves keyboard seeking and VoiceOver adjustment.
   final class RecordingTrack: NSSlider {
     private let waveform = WaveformCell()
+    private let live = LiveWaveform(scale: 0.8)
+    private var recording = false
+    private var theme = VoiceComposerTheme.accent
     private var dragging = false
     private let dust = WaveformParticles()
     private let clock = ComposerDisplayLink()
@@ -20,6 +23,7 @@
       setAccessibilityIdentifier("voiceComposer.track")
       setAccessibilityLabel(ComposerLabel.seek.title)
       wantsLayer = true
+      layer?.addSublayer(live.layer)
     }
 
     @available(*, unavailable)
@@ -38,10 +42,11 @@
       let duration = state.voice?.duration ?? 0
       let samples = state.voice?.levels ?? []
       let changedMode = waveform.reviewing != state.showsPlayer
+      theme = state.configuration.theme
+      updateLive(state, samples: samples, duration: duration)
       if changedMode || levels.count != samples.count {
         levels = samples
         waveform.reviewing = state.showsPlayer
-        waveform.theme = state.configuration.theme
         animateLevels(duration: changedMode ? 0.32 : 0.10)
       }
       maxValue = max(0.001, duration)
@@ -59,6 +64,11 @@
       setAccessibilityElement(state.showsPlayer)
       setAccessibilityValueDescription(Waveform.time(state.position))
       needsDisplay = true
+    }
+
+    override func layout() {
+      super.layout()
+      layoutLive()
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -95,17 +105,36 @@
       max(1, Int((bounds.width - 12) / 3.5))
     }
 
+    private func updateLive(_ state: ComposerState, samples: [Float], duration: TimeInterval) {
+      let records = state.stage == .recording
+      if records && !recording {
+        live.begin(with: samples, duration: duration)
+      } else if records, let level = samples.last {
+        live.append(level, at: duration)
+      }
+
+      recording = records
+      live.layer.isHidden = state.showsPlayer
+      needsLayout = true
+    }
+
+    private func layoutLive() {
+      guard recording else {
+        return
+      }
+
+      let palette = theme.palette(for: self)
+      live.layout(
+        in: bounds,
+        colors: (0...6).map { palette.bar(at: CGFloat($0) / 6) },
+        animated: window?.isVisible == true
+          && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      )
+    }
+
     private func animateLevels(duration: TimeInterval) {
       previousHeights = waveform.heights
-      if waveform.reviewing {
-        targetHeights = Waveform.peaks(levels, columns: columns)
-      } else {
-        // New samples enter at the right edge. Don't stretch a growing recording
-        // across the entire timeline until it is actually ready for seeking.
-        let recent = levels.suffix(columns)
-        let padding = Array(repeating: CGFloat.zero, count: columns - recent.count)
-        targetHeights = padding + recent.map { CGFloat($0) }
-      }
+      targetHeights = waveform.reviewing ? Waveform.peaks(levels, columns: columns) : []
 
       guard window?.isVisible == true, duration > 0,
         !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
@@ -140,7 +169,6 @@
   private final class WaveformCell: NSSliderCell {
     var heights: [CGFloat] = []
     var reviewing = false
-    var theme = VoiceComposerTheme.accent
 
     func bars(in bounds: NSRect) -> [NSRect] {
       heights.enumerated().map { index, peak in
@@ -160,7 +188,6 @@
       }
 
       let fraction = doubleValue / maxValue
-      let palette = reviewing ? nil : controlView.map { theme.palette(for: $0) }
       let unplayed = NSColor.white.withAlphaComponent(0.52)
       for bar in bars(in: bounds) {
         // The center badge has a translucent native bezel. Keep the waveform
@@ -170,9 +197,7 @@
         }
 
         let played = bar.midX <= fraction * bounds.width
-        let color: NSColor = played ? .white : unplayed
-        let live = palette.flatMap { NSColor(cgColor: $0.bar(at: bar.midX / bounds.width)) }
-        (live ?? color).setFill()
+        (played ? .white : unplayed).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.25, yRadius: 1.25).fill()
       }
     }

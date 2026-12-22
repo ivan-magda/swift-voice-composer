@@ -62,9 +62,6 @@
 
       if state.stage == .recording && previous.stage != .recording {
         arriving.append((buttons.remove, 0.13))
-        if previous.voice == nil {
-          arriving.append((view.playback, 0))
-        }
       }
 
       if previous.showsPlayer && state.canReturn {
@@ -90,6 +87,12 @@
 
     func layout(_ view: ComposerSurface) {
       let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      if nextDrop == .card && !view.bubble.frame.isEmpty {
+        // The idle field itself becomes the timeline. The card is a new object above it.
+        view.playback.frame = view.bubble.frame
+        view.bubble.frame = .zero
+        view.scroll.frame = .zero
+      }
       view.arrange(duration: reduced ? 0 : duration)
       duration = 0
       submission.align()
@@ -100,7 +103,7 @@
       } else if let nextDrop {
         switch nextDrop {
         case .card:
-          drop.rise(.card, from: view.buttons.capture, into: view.bubble)
+          drop.rise(.card, from: view.playback, into: view.bubble)
         case .enhancement:
           drop.rise(.enhancement, from: view.bubble, into: view.buttons.enhance)
         }

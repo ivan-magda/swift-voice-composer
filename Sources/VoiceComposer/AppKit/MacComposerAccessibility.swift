@@ -36,7 +36,7 @@
         window.makeFirstResponder(buttons.play)
       } else if state.stage == .recording && previous.stage != .recording {
         window.makeFirstResponder(buttons.capture)
-      } else if state.stage == .idle && previous.showsRecorder {
+      } else if state.stage == .idle && (previous.showsRecorder || previous.isOpening) {
         window.makeFirstResponder(buttons.capture)
       }
     }
@@ -47,7 +47,9 @@
       }
 
       let label: ComposerLabel?
-      if let status = state.status, status != previous.status {
+      if state.isOpening && !previous.isOpening {
+        label = .preparing
+      } else if let status = state.status, status != previous.status {
         label = status
       } else if state.canEdit && !previous.canEdit {
         label = .edit

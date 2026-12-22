@@ -256,7 +256,7 @@
     }
 
     private func updateControls() {
-      let visible = state.showsRecorder && (state.stage != .preparing || state.voice != nil)
+      let visible = state.showsTrack
       playback.isHidden = !visible
       track.isHidden = !visible
       playback.playerColor = state.configuration.theme.mainColor
@@ -282,18 +282,20 @@
       }
 
       let recording = state.showsRecorder
-      let editable = !recording && state.submission == nil && state.allowsText
+      let editable =
+        !recording && !state.isOpening && state.submission == nil && state.allowsText
       if field.isEditable != editable {
         field.isEditable = editable
         field.isSelectable = editable
       }
 
       field.isTranscript = recording
-      bubble.isHidden =
-        state.mode == .audioOnly || (state.stage == .preparing && state.voice == nil)
+      bubble.isHidden = state.mode == .audioOnly
       let placeholder: ComposerLabel =
         state.configuration.submitAction == .save ? .notePlaceholder : .placeholder
-      field.placeholder = recording ? ComposerLabel.listening.title : placeholder.title
+      let prompt: ComposerLabel =
+        state.isOpening ? .preparing : recording ? .listening : placeholder
+      field.placeholder = prompt.title
       let provisional = state.voice?.recognition.isPending == true
       field.setAccessibilityLabel(provisional ? ComposerLabel.partial.title : placeholder.title)
       field.setAccessibilityHelp(state.canEdit ? ComposerLabel.edit.title : state.status?.title)

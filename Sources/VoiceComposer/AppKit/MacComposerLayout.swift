@@ -219,7 +219,7 @@
 
     private func layoutUtilities(above top: CGFloat, in row: NSRect) {
       var cursor = top - 6
-      let tools = [buttons.restore, buttons.edit, buttons.enhance, buttons.undoEnhancement]
+      let tools = [buttons.enhance, buttons.restore, buttons.undoEnhancement, buttons.edit]
         .filter { !$0.isHidden }
       if !tools.isEmpty {
         var leading = row.minX

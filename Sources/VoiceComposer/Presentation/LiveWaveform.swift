@@ -11,6 +11,8 @@ final class LiveWaveform {
   static let secondsPerBar = 0.09
 
   let layer = CALayer()
+  /// The tallest bar relative to the iOS timeline.
+  private let scale: CGFloat
   private let paint = CAGradientLayer()
   private let bars = CALayer()
   private let strip = CAShapeLayer()
@@ -20,7 +22,8 @@ final class LiveWaveform {
   private var size = CGSize.zero
   private var lastUpdate: CFTimeInterval = 0
 
-  init() {
+  init(scale: CGFloat = 1) {
+    self.scale = scale
     fade.startPoint = CGPoint(x: 0, y: 0.5)
     fade.endPoint = CGPoint(x: 1, y: 0.5)
     fade.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) }
@@ -82,6 +85,10 @@ extension LiveWaveform {
     CGFloat(history.duration / Self.secondsPerBar) * Self.pitch
   }
 
+  private func barHeight(_ level: CGFloat) -> CGFloat {
+    max(Self.barWidth, scale * Waveform.height(level))
+  }
+
   private func draw() {
     // Keep one spare column at each end so an animated step never uncovers a gap.
     let first = Int(((head - size.width) / Self.pitch).rounded(.down)) - 2
@@ -89,7 +96,7 @@ extension LiveWaveform {
     let quiet = CGMutablePath()
 
     for column in first..<history.peaks.count {
-      let height = column < 0 ? Self.barWidth : Waveform.height(history.peaks[column])
+      let height = column < 0 ? Self.barWidth : barHeight(history.peaks[column])
       let bar = CGRect(
         x: CGFloat(column) * Self.pitch,
         y: (size.height - height) / 2,

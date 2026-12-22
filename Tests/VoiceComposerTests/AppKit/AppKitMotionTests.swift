@@ -48,6 +48,22 @@
     }
 
     @Test
+    func theIdleFieldExplainsTheWaitUntilAudioArrives() throws {
+      // given
+      let surface = try ComposerWindow().surface
+      var state = ComposerState()
+
+      // when
+      state.stage = .preparing
+      surface.display(state)
+
+      // then
+      #expect(!surface.bubble.isHidden)
+      #expect(surface.field.placeholder == ComposerLabel.preparing.title)
+      #expect(!surface.field.isEditable)
+    }
+
+    @Test
     func earlyPauseAndReturnNeverLeaveTheEditorTransparent() throws {
       // given
       let fixture = try ComposerWindow()
