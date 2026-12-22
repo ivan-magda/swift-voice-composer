@@ -65,24 +65,29 @@ struct InkBitmap {
 
   /// Build the focus steps once, leaving interpolation and timing to Core Animation.
   func focusSteps() -> [CGImage] {
-    let width = image.width
-    let height = image.height
+    // A wide blur has no detail to lose, so it needs one pixel per point.
+    let wide = blurred(by: [6, 4, 2], scale: 1)
+    let narrow = blurred(by: [1], scale: scale)
+    return wide + narrow + [image]
+  }
+
+  private func blurred(by radii: [CGFloat], scale: CGFloat) -> [CGImage] {
     guard let input = Self.context(for: frame.size, scale: scale) else {
-      return [image]
+      return []
     }
 
-    input.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    input.draw(image, in: CGRect(x: 0, y: 0, width: input.width, height: input.height))
     var source = Self.buffer(for: input)
     defer { withExtendedLifetime(input) {} }
-    var steps: [CGImage] = []
-    let radii: [CGFloat] = [6, 4, 2, 1]
-    for radius in radii {
+    let shortest = min(input.width, input.height)
+
+    return radii.compactMap { radius in
       guard let output = Self.context(for: frame.size, scale: scale) else {
-        continue
+        return nil
       }
 
       var destination = Self.buffer(for: output)
-      let kernel = UInt32(min(Int(radius * scale), (min(width, height) - 1) / 2) * 2 + 1)
+      let kernel = UInt32(min(Int(radius * scale), (shortest - 1) / 2) * 2 + 1)
       let status = vImageTentConvolve_ARGB8888(
         &source,
         &destination,
@@ -94,12 +99,8 @@ struct InkBitmap {
         nil,
         vImage_Flags(kvImageEdgeExtend)
       )
-      if status == kvImageNoError, let blurred = output.makeImage() {
-        steps.append(blurred)
-      }
+      return status == kvImageNoError ? output.makeImage() : nil
     }
-    steps.append(image)
-    return steps
   }
 }
 
