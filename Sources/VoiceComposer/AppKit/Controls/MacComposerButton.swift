@@ -143,6 +143,9 @@
       copy.isEnabled = isEnabled
       copy.setAccessibilityElement(false)
       copy.frame = frame
+      for case let glyph as CaptureGlyph in subviews {
+        copy.addSubview(glyph.still())
+      }
       return copy
     }
 

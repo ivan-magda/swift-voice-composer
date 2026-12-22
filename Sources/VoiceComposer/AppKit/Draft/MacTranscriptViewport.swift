@@ -52,7 +52,8 @@
       field.scroll(NSPoint(x: 0, y: max(0, field.frame.height - bounds.height)))
 
       let distance = documentVisibleRect.minY - start
-      if distance > 0 && field.animatesInk, let lines = field.layer {
+      // Arriving words and the caret are drawn beside the field, inside the clip view.
+      if distance > 0 && field.animatesInk, let lines = contentView.layer {
         ScrollFade.slide(lines, by: distance)
       }
     }

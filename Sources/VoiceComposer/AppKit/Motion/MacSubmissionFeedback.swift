@@ -34,6 +34,10 @@
       }
 
       source = nil
+      guard surface.presented else {
+        return
+      }
+
       if state.notice == nil {
         finish(button, action: previous.configuration.submitAction, in: surface)
       } else {

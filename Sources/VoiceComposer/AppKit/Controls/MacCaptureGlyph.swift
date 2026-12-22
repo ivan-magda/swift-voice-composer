@@ -35,6 +35,16 @@
       }
     }
 
+    /// The same strokes at rest, for a button that is leaving.
+    func still() -> CaptureGlyph {
+      let copy = CaptureGlyph(frame: frame)
+      copy.progress = progress
+      copy.goal = goal
+      copy.available = available
+      copy.isHidden = isHidden
+      return copy
+    }
+
     func update(_ state: ComposerState) {
       available = state.stage == .recording || state.canResume
       needsDisplay = true

@@ -19,6 +19,8 @@
     }
 
     /// Shown before the ordinary field, as wide as its content while the field stays usable.
+    /// Size it with constraints or an intrinsic size. After its content changes size, set
+    /// `needsLayout` on this view.
     public var leadingView: NSView? {
       didSet { replace(oldValue, with: leadingView) }
     }
@@ -76,6 +78,11 @@
       }
     }
 
+    public override func layout() {
+      super.layout()
+      surface.needsLayout = true
+    }
+
     public override func hitTest(_ point: NSPoint) -> NSView? {
       // This view reserves space. Interactive content belongs to the overlay.
       nil
@@ -100,6 +107,7 @@
     }
 
     func relinquishPanel() {
+      surface.presented = false
       surface.field.cancelReveal()
       if let responder = window?.firstResponder as? NSView, responder.isDescendant(of: surface) {
         window?.makeFirstResponder(nil)

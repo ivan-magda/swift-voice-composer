@@ -135,6 +135,27 @@
     }
 
     @Test
+    func aPanelThatReturnsDoesNotReplayWhatItMissed() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      try fixture.review()
+      fixture.content.layoutSubtreeIfNeeded()
+      let departures = try #require(surface.subviews.compactMap { $0 as? Departures }.first)
+      fixture.bar.isHidden = true
+
+      // when
+      fixture.session.discard()
+      fixture.bar.isHidden = false
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      #expect(fixture.session.phase == .idle)
+      #expect(surface.superview === fixture.content)
+      #expect(departures.subviews.isEmpty)
+    }
+
+    @Test
     func earlyPauseAndReturnNeverLeaveTheEditorTransparent() throws {
       // given
       let fixture = try ComposerWindow()

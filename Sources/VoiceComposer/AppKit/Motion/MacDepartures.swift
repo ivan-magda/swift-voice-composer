@@ -28,6 +28,10 @@
       nil
     }
 
+    override func accessibilityChildren() -> [Any]? {
+      []
+    }
+
     /// Call while the previous state is still on screen.
     func prepare(in surface: ComposerSurface, from previous: ComposerState) {
       waiting.removeAll()

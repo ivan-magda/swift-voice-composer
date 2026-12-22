@@ -23,6 +23,8 @@
     )
 
     private var applying = false
+    /// False until the panel has been laid out on screen. Nothing moves from an unseen state.
+    var presented = false
     private var backdropTop: CGFloat = 0
 
     var launchedButton: ComposerButton? { motion.submission.launched }
@@ -91,6 +93,7 @@
       }
 
       scroll.followTailIfNeeded()
+      presented = window != nil
     }
 
     func display(_ next: ComposerState) {

@@ -12,11 +12,11 @@
 
     func prepare(_ previous: ComposerState, in view: ComposerSurface) {
       let state = view.state
-      guard view.window != nil, view.bounds.width > 0 else {
+      submission.update(in: view, from: previous)
+      guard view.presented, view.bounds.width > 0 else {
         return
       }
 
-      submission.update(in: view, from: previous)
       departures.prepare(in: view, from: previous)
       if previous.stage != state.stage {
         drop.stop()
@@ -46,6 +46,10 @@
     }
 
     func controlsChanged(from previous: ComposerState, in view: ComposerSurface) {
+      guard view.presented else {
+        return
+      }
+
       let buttons = view.buttons
       let state = view.state
       departures.leave(view, accepted: previous.submission != nil && state.notice == nil)
