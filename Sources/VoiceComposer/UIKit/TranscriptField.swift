@@ -162,9 +162,11 @@
         let amount = 1 - pow(1 - progress, 3)
         let isLast = index == plan.ranges.count - 1
         let color: UIColor = provisional && isLast ? .secondaryLabel : .label
+        let resolved = color.resolvedColor(with: traitCollection)
+        let ink = amount == 1 ? color : resolved.withAlphaComponent(amount * resolved.cgColor.alpha)
         textStorage.addAttributes(
           [
-            .foregroundColor: color.withAlphaComponent(amount * color.cgColor.alpha),
+            .foregroundColor: ink,
             .baselineOffset: -3 * (1 - amount),
           ],
           range: range

@@ -1,0 +1,58 @@
+#if os(macOS)
+  import AppKit
+
+  extension ComposerSurface {
+    func updateFocus(_ previous: ComposerState) {
+      guard let window else {
+        return
+      }
+
+      if previous.showsRecorder && state.stage == .editing {
+        window.makeFirstResponder(field)
+        field.scrollRangeToVisible(state.editor.selection)
+        return
+      }
+
+      if let focus = window.firstResponder, focus !== window {
+        guard let control = focus as? NSView, control.isDescendant(of: self) else {
+          return
+        }
+      }
+
+      let enteringReview = previous.stage != .reviewing || previous.voice?.isReadable != true
+      if state.canPlay && enteringReview {
+        window.makeFirstResponder(buttons.play)
+      } else if state.stage == .recording && previous.stage != .recording {
+        window.makeFirstResponder(buttons.capture)
+      } else if state.stage == .idle && previous.showsRecorder {
+        window.makeFirstResponder(buttons.capture)
+      }
+    }
+
+    func announceStatus(_ previous: ComposerState) {
+      guard let window, NSWorkspace.shared.isVoiceOverEnabled else {
+        return
+      }
+
+      let label: ComposerLabel?
+      if let status = state.status, status != previous.status {
+        label = status
+      } else if state.canEdit && !previous.canEdit {
+        label = .edit
+      } else {
+        label = nil
+      }
+
+      if let label {
+        NSAccessibility.post(
+          element: window,
+          notification: .announcementRequested,
+          userInfo: [
+            .announcement: label.title, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+          ]
+        )
+      }
+    }
+  }
+
+#endif

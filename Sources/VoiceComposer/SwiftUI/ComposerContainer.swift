@@ -1,0 +1,78 @@
+import SwiftUI
+
+#if os(macOS)
+  import AppKit
+  typealias ComposerContainerView = NSView
+#else
+  import UIKit
+  typealias ComposerContainerView = UIView
+#endif
+
+/// The transcript lives above the bar, so both must be inside the hit-test region.
+final class ComposerContainer: ComposerContainerView {
+  private(set) var composer: VoiceComposerView?
+  private var measuredHeight: CGFloat?
+  private var inset: Binding<CGFloat>?
+
+  func install(_ composer: VoiceComposerView, inset: Binding<CGFloat>) {
+    self.composer = composer
+    self.inset = inset
+
+    composer.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(composer)
+    NSLayoutConstraint.activate([
+      composer.leadingAnchor.constraint(equalTo: leadingAnchor),
+      composer.trailingAnchor.constraint(equalTo: trailingAnchor),
+      composer.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
+  }
+
+  func detach() {
+    inset = nil
+    composer?.delegate = nil
+    composer?.removeFromSuperview()
+    composer = nil
+  }
+
+  #if os(macOS)
+    override func layout() {
+      super.layout()
+      measureBar()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+      let hit = super.hitTest(point)
+      return hit === self ? nil : hit
+    }
+  #else
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      measureBar()
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+      let hit = super.hitTest(point, with: event)
+      return hit === self ? nil : hit
+    }
+  #endif
+}
+
+// MARK: - Bar height
+
+extension ComposerContainer {
+  private func measureBar() {
+    guard let height = composer?.bounds.height, height != measuredHeight else {
+      return
+    }
+
+    measuredHeight = height
+
+    // Publish only the most recent measurement, outside the current layout pass.
+    Task { @MainActor [weak self] in
+      guard self?.measuredHeight == height else {
+        return
+      }
+      self?.inset?.wrappedValue = height
+    }
+  }
+}

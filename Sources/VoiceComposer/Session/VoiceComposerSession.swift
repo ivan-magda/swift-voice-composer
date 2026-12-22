@@ -6,7 +6,9 @@ import Foundation
 /// Retain the session above views that may be replaced during navigation or resizing.
 /// Reconnecting a panel never resumes capture automatically.
 @MainActor
-public final class VoiceComposerSession: ObservableObject {
+public final class VoiceComposerSession: @MainActor ObservableObject {
+  public let objectWillChange = ObservableObjectPublisher()
+
   @Published public private(set) var phase: VoiceComposerPhase = .idle
   @Published public private(set) var hasDraft = false
 
@@ -85,6 +87,14 @@ public final class VoiceComposerSession: ObservableObject {
 
 extension VoiceComposerSession {
   private func publish() {
+    if phase != state.phase || hasDraft != state.hasDraft {
+      // SwiftUI can dismantle a representable in the middle of a view update.
+      // Stop audio synchronously, then invalidate the observing views on the next turn.
+      Task { @MainActor [weak self] in
+        self?.objectWillChange.send()
+      }
+    }
+
     if phase != state.phase {
       phase = state.phase
     }

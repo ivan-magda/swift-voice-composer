@@ -1,0 +1,235 @@
+#if os(macOS)
+  import AppKit
+
+  final class PanelCard: NSView {
+    override var isFlipped: Bool { true }
+
+    override init(frame: NSRect) {
+      super.init(frame: frame)
+      wantsLayer = true
+      layer?.cornerCurve = .continuous
+      layer?.cornerRadius = 16
+      layer?.shadowOpacity = 0.075
+      layer?.shadowOffset = CGSize(width: 0, height: -1)
+      layer?.shadowRadius = 5
+      updateColors()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+      fatalError("Use init(frame:)")
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+      super.viewDidChangeEffectiveAppearance()
+      updateColors()
+    }
+
+    private func updateColors() {
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+        layer?.borderColor = NSColor.separatorColor.cgColor
+        layer?.borderWidth =
+          NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.5 : 0.75
+      }
+    }
+  }
+
+  extension ComposerSurface {
+    func arrange(duration: TimeInterval, fromMic: Bool) {
+      let width = max(1, min(680, bounds.width - 24))
+      let row = NSRect(
+        x: floor((bounds.width - width) / 2),
+        y: bounds.maxY - 45,
+        width: width,
+        height: 36
+      )
+
+      let top: CGFloat
+      if state.showsRecorder {
+        top = layoutVoice(row, duration: duration, fromMic: fromMic)
+      } else {
+        top = layoutEditor(row, duration: duration)
+      }
+
+      layoutUtilities(above: top, in: row)
+    }
+  }
+
+  // MARK: - Main controls
+
+  extension ComposerSurface {
+    private func layoutVoice(_ row: NSRect, duration: TimeInterval, fromMic: Bool) -> CGFloat {
+      owner?.leadingView?.isHidden = true
+      owner?.trailingView?.isHidden = true
+
+      // The rightmost control stays at the same point through pause and resume.
+      // A second click there cannot hit a newly available submission button.
+      let actionWidth: CGFloat = state.usesDirectActions ? 86 : 38
+      let capture = NSRect(x: row.maxX - 38, y: row.minY, width: 38, height: 36)
+      let send = NSRect(
+        x: capture.minX - 6 - actionWidth,
+        y: row.minY,
+        width: actionWidth,
+        height: 36
+      )
+      buttons.capture.frame = capture
+      buttons.submit.frame = send
+      picker.frame = NSRect(
+        x: row.minX,
+        y: row.midY - 15,
+        width: max(1, send.minX - row.minX - 6),
+        height: 30
+      )
+
+      let trackRow = row.offsetBy(dx: 0, dy: state.showsPicker ? -42 : 0)
+      let audioOnly = state.mode == .audioOnly
+      let start = audioOnly ? row.minX + 42 : row.minX
+      let end = state.showsPlayer ? send.minX - 6 : capture.minX - 6
+      let width = state.showsPicker ? row.width : max(1, end - start)
+      let playerFrame = NSRect(x: start, y: trackRow.minY, width: width, height: 36)
+      layoutPlayer(playerFrame, duration: duration)
+      owner?.resize(to: state.showsPicker ? 96 : 54)
+
+      let trash = NSRect(x: row.minX, y: trackRow.minY, width: 36, height: 36)
+      buttons.remove.frame =
+        audioOnly ? trash : capture.offsetBy(dx: 0, dy: trackRow.minY - row.minY - 42)
+      guard !bubble.isHidden else {
+        return trackRow.minY
+      }
+
+      let column = state.usesDirectActions ? send.minX : capture.minX
+      let textWidth = max(1, column - row.minX - 6)
+      let line = NSRect(x: row.minX, y: trackRow.minY - 42, width: textWidth, height: 36)
+      buttons.submitText.frame = send.offsetBy(dx: 0, dy: line.minY - row.minY)
+      if fromMic {
+        bubble.frame = capture
+      }
+
+      return placeBubble(in: line, duration: duration)
+    }
+
+    private func layoutPlayer(_ frame: NSRect, duration: TimeInterval) {
+      playback.place(frame, duration: duration)
+      let play = NSRect(x: 0, y: 0, width: 34, height: 36)
+      buttons.play.frame = play
+      let timeWidth: CGFloat = state.showsPlayer ? 46 : 62
+      let label = NSRect(
+        x: frame.width - timeWidth - 4,
+        y: frame.height / 2 - 9,
+        width: timeWidth,
+        height: 18
+      )
+      time.frame = label
+
+      let start = state.showsPlayer ? play.maxX : 5
+      let slider = NSRect(
+        x: start,
+        y: frame.height / 2 - 12,
+        width: max(1, label.minX - start),
+        height: 24
+      )
+      track.frame = slider
+    }
+
+    private func layoutEditor(_ row: NSRect, duration: TimeInterval) -> CGFloat {
+      let hidden = state.mode == .audioOnly || state.voice != nil
+      let leading = placeAccessory(owner?.leadingView, in: row, hidden: hidden, leading: true)
+      let trailing = placeAccessory(owner?.trailingView, in: row, hidden: hidden, leading: false)
+      let action = NSRect(x: row.maxX - 38, y: row.minY, width: 38, height: 36)
+      buttons.capture.frame = state.mode == .audioOnly ? row : action
+
+      // Preserve the column width while the same words move into or out of the player.
+      let column: CGFloat = state.voice != nil && state.usesDirectActions ? 130 : 38
+      buttons.submit.frame = NSRect(x: row.maxX - column, y: row.minY, width: column, height: 36)
+      let width = max(1, row.width - column - 6 - leading - trailing)
+      let line = NSRect(x: row.minX + leading, y: row.minY, width: width, height: 36)
+      let top = placeBubble(in: line, duration: duration)
+      owner?.resize(to: row.maxY - top + 18)
+      return top
+    }
+
+    private func placeAccessory(
+      _ view: NSView?,
+      in row: NSRect,
+      hidden: Bool,
+      leading: Bool
+    ) -> CGFloat {
+      view?.isHidden = hidden
+      guard !hidden, let view else {
+        return 0
+      }
+
+      let width = max(36, min(76, view.intrinsicContentSize.width))
+      let origin = leading ? row.minX : row.maxX - 44 - width
+      view.frame = NSRect(x: origin, y: row.minY, width: width, height: row.height)
+      return width + 6
+    }
+  }
+
+  // MARK: - Transcript and accessories
+
+  extension ComposerSurface {
+    private func placeBubble(in line: NSRect, duration: TimeInterval) -> CGFloat {
+      let measure = field.measure(width: line.width)
+      let height = max(36, min(measure, 120, floor(bounds.height * 0.4)))
+      let rect = NSRect(x: line.minX, y: line.maxY - height, width: line.width, height: height)
+      bubble.place(rect, duration: duration)
+      scroll.frame = NSRect(origin: .zero, size: rect.size)
+      field.minSize = NSSize(width: 0, height: rect.height)
+      field.setFrameSize(NSSize(width: rect.width, height: max(height, measure)))
+      return rect.minY
+    }
+
+    private func layoutUtilities(above top: CGFloat, in row: NSRect) {
+      var cursor = top - 6
+      let tools = [buttons.restore, buttons.edit, buttons.enhance].filter { !$0.isHidden }
+      if !tools.isEmpty {
+        var leading = row.minX
+        cursor -= 34
+        for tool in tools {
+          let width = min(max(1, row.maxX - leading), max(36, tool.intrinsicContentSize.width + 4))
+          tool.frame = NSRect(x: leading, y: cursor, width: width, height: 34)
+          leading += width + 4
+        }
+        cursor -= 4
+      }
+
+      if !status.isHidden {
+        status.preferredMaxLayoutWidth = max(1, row.width - 8)
+        let height = ceil(status.intrinsicContentSize.height) + 2
+        let width = min(row.width, ceil(status.intrinsicContentSize.width) + 8)
+        status.frame = NSRect(x: row.minX, y: cursor - height, width: width, height: height)
+      }
+    }
+  }
+
+  // MARK: - Interrupted transitions
+
+  extension NSView {
+    fileprivate func place(_ target: NSRect, duration: TimeInterval) {
+      guard frame != target else {
+        return
+      }
+
+      let origin = layer?.presentation()?.position ?? layer?.position
+      frame = target
+      guard let layer, let origin else {
+        return
+      }
+
+      let movement = "composerMove"
+      let interrupted = layer.animation(forKey: movement) != nil
+      guard duration > 0 || interrupted else {
+        return
+      }
+
+      let animation = CABasicAnimation(keyPath: "position")
+      animation.fromValue = origin
+      animation.toValue = layer.position
+      animation.duration = duration > 0 ? duration : 0.15
+      animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
+      layer.add(animation, forKey: movement)
+    }
+  }
+#endif

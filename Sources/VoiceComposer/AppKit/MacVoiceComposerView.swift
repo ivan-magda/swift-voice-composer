@@ -1,0 +1,160 @@
+#if os(macOS)
+  import AppKit
+
+  /// A self-sizing bar for one document in one window.
+  /// Install the bar below the document in a descendant of the overlay container.
+  @MainActor
+  public final class VoiceComposerView: NSView {
+    public weak var delegate: (any VoiceComposerViewDelegate)? {
+      didSet { render() }
+    }
+
+    public let session: VoiceComposerSession
+    public var configuration: VoiceComposerConfiguration {
+      didSet {
+        if session.observer === self {
+          session.send(.configure(configuration))
+        }
+      }
+    }
+
+    public var leadingView: NSView? {
+      didSet { replace(oldValue, with: leadingView) }
+    }
+
+    public var trailingView: NSView? {
+      didSet { replace(oldValue, with: trailingView) }
+    }
+
+    private weak var container: NSView?
+    private let surface = ComposerSurface()
+    private var barHeight: CGFloat = 54
+
+    public init(
+      overlayContainer: NSView,
+      configuration: VoiceComposerConfiguration = .init(),
+      session: VoiceComposerSession? = nil
+    ) {
+      container = overlayContainer
+      self.configuration = configuration
+      self.session = session ?? VoiceComposerSession()
+      super.init(frame: .zero)
+      surface.owner = self
+      setContentHuggingPriority(.required, for: .vertical)
+    }
+
+    @available(*, unavailable)
+    public required init?(coder: NSCoder) {
+      fatalError("Use init(overlayContainer:configuration:session:)")
+    }
+
+    public override var intrinsicContentSize: NSSize {
+      NSSize(width: NSView.noIntrinsicMetric, height: barHeight)
+    }
+
+    public override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      observeWindow()
+      if window != nil && !isHiddenOrHasHiddenAncestor {
+        connect()
+      } else {
+        session.detach(self)
+      }
+    }
+
+    public override func viewDidHide() {
+      super.viewDidHide()
+      session.detach(self)
+    }
+
+    public override func viewDidUnhide() {
+      super.viewDidUnhide()
+      if window != nil {
+        connect()
+      }
+    }
+
+    public override func hitTest(_ point: NSPoint) -> NSView? {
+      // This view reserves space. Interactive content belongs to the overlay.
+      nil
+    }
+
+    func render() {
+      guard session.observer === self else {
+        return
+      }
+
+      surface.display(session.state)
+    }
+
+    func relinquishPanel() {
+      if let responder = window?.firstResponder as? NSView, responder.isDescendant(of: surface) {
+        window?.makeFirstResponder(nil)
+      }
+
+      surface.removeFromSuperview()
+    }
+
+    func resize(to height: CGFloat) {
+      guard barHeight != height else {
+        return
+      }
+
+      barHeight = height
+      invalidateIntrinsicContentSize()
+    }
+  }
+
+  // MARK: - Document overlay
+
+  extension VoiceComposerView {
+    private func observeWindow() {
+      let center = NotificationCenter.default
+      center.removeObserver(self, name: NSWindow.willCloseNotification, object: nil)
+      if let window {
+        center.addObserver(
+          self,
+          selector: #selector(windowWillClose),
+          name: NSWindow.willCloseNotification,
+          object: window
+        )
+      }
+    }
+
+    @objc private func windowWillClose() {
+      // A retained NSWindow keeps its view hierarchy and can be shown again.
+      act(.detach)
+    }
+
+    private func connect() {
+      guard let container, isDescendant(of: container) else {
+        return
+      }
+
+      if surface.superview == nil {
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(surface)
+        NSLayoutConstraint.activate([
+          surface.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+          surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+          surface.trailingAnchor.constraint(equalTo: trailingAnchor),
+          surface.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+      }
+
+      session.attach(self, configuration: configuration)
+    }
+
+    private func replace(_ oldView: NSView?, with view: NSView?) {
+      guard oldView !== view else {
+        return
+      }
+
+      oldView?.removeFromSuperview()
+      if let view {
+        surface.addSubview(view)
+      }
+      surface.needsLayout = true
+    }
+  }
+#endif
