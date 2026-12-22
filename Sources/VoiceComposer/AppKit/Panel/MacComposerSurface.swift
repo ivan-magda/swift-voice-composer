@@ -190,6 +190,8 @@
       for button in buttons.all where button !== buttons.play {
         addSubview(button)
       }
+      // The player is tinted in both appearances, so its controls stay white like the waveform.
+      buttons.play.appearance = NSAppearance(named: .darkAqua)
       playback.addSubview(buttons.play)
       buttons.capture.onPress = { [weak self] in
         self?.capture()

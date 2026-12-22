@@ -26,6 +26,19 @@
       #expect(surface.track.frame.minX >= surface.time.frame.maxX)
     }
 
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func playerControlsStayLightOnTheTint(_ appearance: NSAppearance.Name) throws {
+      // given
+      let fixture = try ComposerWindow()
+
+      // when
+      fixture.window.appearance = NSAppearance(named: appearance)
+      try fixture.review()
+
+      // then
+      #expect(fixture.surface.buttons.play.effectiveAppearance.name == .darkAqua)
+    }
+
     @Test
     func aWideAccessoryKeepsItsContentWidth() throws {
       // given
