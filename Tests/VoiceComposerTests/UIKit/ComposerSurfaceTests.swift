@@ -204,6 +204,43 @@
       withExtendedLifetime(fixture) {}
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func theSymbolTakesOffOnlyAfterAcceptance(_ accepts: Bool) async throws {
+      // given
+      let fixture = try PanelFixture()
+      let session = fixture.session
+      let surface = fixture.surface
+      let feedback = surface.submission
+      let (decision, app) = AsyncStream.makeStream(of: Void.self)
+      session.send(.action(.editor(.edit("Seven", selection: NSRange(), composing: false))))
+      surface.layoutIfNeeded()
+
+      // when
+      feedback.source = surface.actions.submit
+      session.send(
+        .action(
+          .submit(.text) { _ in
+            for await _ in decision {}
+            if !accepts {
+              throw VoiceComposerError.exportFailed
+            }
+          }
+        )
+      )
+      #expect(feedback.rim?.superlayer === surface.actions.submit.layer)
+      #expect(feedback.flight == nil)
+
+      app.finish()
+      while session.phase == .submitting {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+
+      // then
+      #expect(feedback.rim == nil)
+      #expect((feedback.flight != nil) == accepts)
+      withExtendedLifetime(fixture) {}
+    }
+
     @Test func longTranscriptKeepsOneWidthThroughPauseAndEdit() throws {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())

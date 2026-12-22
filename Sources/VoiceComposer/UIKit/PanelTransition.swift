@@ -43,6 +43,12 @@
           return nil
         }
 
+        if view === surface.submission.launched, let button = copy as? UIButton {
+          button.configuration?.imageColorTransformer = UIConfigurationColorTransformer { _ in
+            .clear
+          }
+        }
+
         let layer = view.layer.presentation() ?? view.layer
         guard layer.opacity > 0.05 else {
           return nil
@@ -99,8 +105,9 @@
         }
 
         for (view, frame) in origins where !view.isHidden {
-          // Resizing a button would drag its old and new titles apart.
-          let size = view is PanelButton ? view.frame.size : frame.size
+          // Resizing would drag a button's titles apart and clip a longer status.
+          let titled = view is PanelButton || view === surface.status
+          let size = titled ? view.frame.size : frame.size
           view.frame = CGRect(origin: frame.origin, size: size)
           if view is PanelButton {
             view.layoutIfNeeded()

@@ -115,6 +115,10 @@ final class DemoDocument: ObservableObject {
 
   func accept(_ output: VoiceComposerOutput) async throws {
     #if DEBUG
+      if ProcessInfo.processInfo.arguments.contains("-slow-accept") {
+        try await Task.sleep(for: .seconds(2))
+      }
+
       if rejectNext {
         rejectNext = false
         throw DemoError.rejectedForTesting

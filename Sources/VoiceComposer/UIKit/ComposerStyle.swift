@@ -39,4 +39,10 @@
       return fade
     }
   }
+
+  final class InsetLabel: UILabel {
+    override func drawText(in rect: CGRect) {
+      super.drawText(in: rect.insetBy(dx: 10, dy: 4))
+    }
+  }
 #endif

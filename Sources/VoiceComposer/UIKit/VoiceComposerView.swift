@@ -86,6 +86,7 @@
     func relinquishPanel() {
       surface.presented = false
       surface.drop.stop()
+      surface.submission.cancel()
       surface.track.cancelParticles()
       surface.waves.stop()
       surface.field.cancelReveal()

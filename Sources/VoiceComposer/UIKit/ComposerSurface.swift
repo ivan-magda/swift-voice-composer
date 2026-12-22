@@ -21,6 +21,7 @@
     let actions = PanelButtons()
     let picker = UISegmentedControl(items: [ComposerLabel.text.title, ComposerLabel.audio.title])
 
+    let submission = SubmissionFeedback()
     private let haptics = ComposerHaptics()
     private var applying = false
     var presented = false
@@ -55,6 +56,7 @@
 
       arrange()
       track.reanchor(in: self)
+      submission.align()
       if focusAfterLayout && state.stage == .editing {
         focusAfterLayout = false
         field.becomeFirstResponder()
@@ -91,6 +93,7 @@
 
       applying = true
       defer { applying = false }
+      submission.update(in: self, from: previous)
       let transition = PanelTransition(in: self, from: previous)
       updateField(previous)
       if previous.stage == .recording && next.showsPlayer {
@@ -259,7 +262,6 @@
     }
 
     private func updateControls(_ previous: ComposerState) {
-
       let reviewing = state.showsPlayer
       let transitioning = previous.showsPlayer != reviewing
       if transitioning && presented && !UIAccessibility.isReduceMotionEnabled {
@@ -364,8 +366,10 @@
       case .play:
         owner.act(.player(.togglePlayback))
       case .submit:
+        submission.source = actions.submit
         owner.confirm(state.primaryFormat)
       case .submitText:
+        submission.source = actions.submitText
         owner.confirm(.text)
       case .restore:
         owner.act(.editor(.returnToRecording))
@@ -389,12 +393,6 @@
       default:
         return
       }
-    }
-  }
-
-  final class InsetLabel: UILabel {
-    override func drawText(in rect: CGRect) {
-      super.drawText(in: rect.insetBy(dx: 10, dy: 4))
     }
   }
 #endif

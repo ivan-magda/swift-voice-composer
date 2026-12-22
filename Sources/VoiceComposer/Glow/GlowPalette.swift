@@ -102,6 +102,14 @@ extension GlowPalette {
     ink(ring.isEmpty ? tones.violet : Self.color(at: 0.8 * fraction, in: ring))
   }
 
+  /// A closed circle of light for the edge of a waiting button.
+  var rim: [CGColor] {
+    let lights = ring.isEmpty ? [tones.lead, tones.ice, tones.wake, tones.ice] : ring
+    return (lights + lights.prefix(1)).map { light in
+      CGColor(red: CGFloat(light.x), green: CGFloat(light.y), blue: CGFloat(light.z), alpha: 1)
+    }
+  }
+
   /// Live bars, from the oldest to the newest.
   func bar(at fraction: CGFloat) -> CGColor {
     ring.isEmpty ? main : ink(across: fraction)
