@@ -14,15 +14,16 @@
     func update(in surface: ComposerSurface, from previous: ComposerState) {
       launched = nil
       let state = surface.state
-      guard previous.submission != state.submission else {
+      if state.submission != nil {
+        // A panel can also return to the screen while the app is still deciding.
+        if rim == nil, let source {
+          cancel()
+          begin(on: source, palette: state.configuration.theme.palette(for: source))
+        }
         return
       }
 
-      if state.submission != nil {
-        cancel()
-        if let source, surface.presented {
-          begin(on: source, palette: state.configuration.theme.palette(for: source))
-        }
+      guard previous.submission != nil else {
         return
       }
 

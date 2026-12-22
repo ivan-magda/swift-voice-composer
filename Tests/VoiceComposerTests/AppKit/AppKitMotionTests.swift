@@ -89,6 +89,31 @@
     }
 
     @Test
+    func aBurstOfReadingsScrollsForAsLongAsItsSound() throws {
+      // given
+      let content = try ComposerWindow().content
+      content.wantsLayer = true
+      let live = LiveWaveform()
+      content.layer?.addSublayer(live.layer)
+      live.begin(with: [], duration: 0)
+      func receive(_ readings: ClosedRange<Int>) {
+        for reading in readings {
+          live.append(0.5, at: Double(reading) / 30)
+          live.layout(in: content.bounds, colors: [], animated: true)
+        }
+      }
+      receive(1...3)
+      CATransaction.flush()
+
+      // when
+      receive(4...6)
+
+      // then
+      let scroll = try #require(live.layer.firstAnimation(forKey: "scroll"))
+      #expect(abs(scroll.duration - 0.1) < 0.02)
+    }
+
+    @Test
     func earlyPauseAndReturnNeverLeaveTheEditorTransparent() throws {
       // given
       let fixture = try ComposerWindow()
@@ -135,6 +160,14 @@
       #expect(fixture.surface.field.string == "Meet me at seven.")
       #expect(!buttons.restore.isHidden)
       #expect(buttons.undoEnhancement.isHidden)
+    }
+  }
+
+  extension CALayer {
+    fileprivate func firstAnimation(forKey key: String) -> CAAnimation? {
+      let children = (sublayers ?? []) + [mask].compactMap { $0 }
+      return animation(forKey: key)
+        ?? children.lazy.compactMap { $0.firstAnimation(forKey: key) }.first
     }
   }
 #endif

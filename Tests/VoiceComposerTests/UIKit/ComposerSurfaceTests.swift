@@ -230,6 +230,12 @@
       #expect(feedback.rim?.superlayer === surface.actions.submit.layer)
       #expect(feedback.flight == nil)
 
+      fixture.panel.isHidden = true
+      #expect(feedback.rim == nil)
+      fixture.panel.isHidden = false
+      #expect(feedback.rim != nil)
+      surface.layoutIfNeeded()
+
       app.finish()
       while session.phase == .submitting {
         try await Task.sleep(for: .milliseconds(10))

@@ -20,7 +20,7 @@ final class LiveWaveform {
   private let fade = CAGradientLayer()
   private var history = LevelHistory()
   private var size = CGSize.zero
-  private var lastUpdate: CFTimeInterval = 0
+  private var isMoving = false
 
   init(scale: CGFloat = 1) {
     self.scale = scale
@@ -43,7 +43,7 @@ final class LiveWaveform {
 
   func begin(with levels: [Float], duration: TimeInterval) {
     history = LevelHistory(levels: levels, duration: duration, step: Self.secondsPerBar)
-    lastUpdate = 0
+    isMoving = false
     strip.removeAllAnimations()
     rest.removeAllAnimations()
   }
@@ -122,11 +122,11 @@ extension LiveWaveform {
       return
     }
 
-    let now = CACurrentMediaTime()
+    // Readings of one packet arrive in a burst. The distance sets the pace, not their arrival.
     let current = strip.presentation()?.position.x ?? strip.position.x
-    let interval = min(0.2, max(1 / 60, now - lastUpdate))
-    let continues = animated && lastUpdate > 0
-    lastUpdate = now
+    let interval = min(0.2, abs(current - target.x) / Self.pitch * Self.secondsPerBar)
+    let continues = animated && isMoving
+    isMoving = true
 
     for shape in [strip, rest] {
       shape.position = target
