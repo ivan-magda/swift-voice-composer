@@ -11,7 +11,7 @@ MessagesList()
 
 [Watch the video](docs/demos/voice-composer.mp4) · [Run the sample app](Example/README.md)
 
-**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See the [verification matrix](docs/Verification.md) for tested systems and remaining device checks. The video was recorded on an iPhone 15 Pro Max with the sample's synthesized speech and scripted enhancement.
+**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See [Tested systems](#tested-systems) for what has been run and what still needs a device. The video was recorded on an iPhone 15 Pro Max with the sample's synthesized speech and scripted enhancement.
 
 ## Try it locally
 
@@ -177,6 +177,16 @@ configuration.audioSessionManagement = .manual { operation in
 
 Use a fresh token per request. A cancelled request can complete after a new one. Deactivate a shared session only after its last grant returns. The release callback runs once, after the composer stops using that grant. Call `session.revokeAudioAccess()` when your app needs the device back. System microphone permission is still required.
 
+## Tested systems
+
+| System | Checked so far | Not checked yet |
+| --- | --- | --- |
+| iPhone, iOS 26.5 simulator and iOS 27.3 device | Unit and UI tests, large type, Reduce Motion, both appearances. Live recording and export ran on an earlier build | Offline speech, calls, Bluetooth, VoiceOver, 120 Hz frame pacing |
+| iPad, iPadOS 26.5 simulator | Unit tests. UI scenarios ran on an earlier build | A real device, two windows, a floating keyboard |
+| Mac, macOS 27.3 | Unit tests, native build of the demo | A changing input device, sleep, VoiceOver |
+| iOS 16–18 and macOS 13–15 | Builds with these deployment targets | Everything at run time, including the older speech path |
+| Mac Catalyst | Release build | Run-time support is not claimed |
+
 ## Development
 
 ```sh
@@ -186,4 +196,4 @@ make test-mac
 make test-ui
 ```
 
-`make check` runs strict formatting checks, SwiftLint and simulator tests. To pick a different simulator, use `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'`. The [verification guide](docs/Verification.md) covers audio probes, OS coverage and remaining release checks. The [release plan](PLAN.md) and the [design research](docs/README.md) are in Russian.
+`make check` runs strict formatting checks, SwiftLint and simulator tests. To pick a different simulator, use `make test DESTINATION='platform=iOS Simulator,name=iPhone Air'`.

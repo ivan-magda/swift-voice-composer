@@ -1,0 +1,20 @@
+# `make export` writes the public tree. Research, private recordings and working notes stay out.
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/HANDOFF.md export-ignore
+/PLAN.md export-ignore
+/docs/README.md export-ignore
+/docs/SHA256SUMS export-ignore
+/docs/Verification.md export-ignore
+/docs/VoiceComposer-PRD.md export-ignore
+/docs/experiments export-ignore
+/docs/history export-ignore
+/docs/reference export-ignore
+/docs/reviews export-ignore
+/docs/demos/*.html export-ignore
+/docs/demos/*.md export-ignore
+/docs/demos/*.mjs export-ignore
+/docs/demos/*.py export-ignore
+/docs/demos/iphone-*.mp4 export-ignore
+/docs/demos/simulator-* export-ignore
+/docs/demos/voice-composer-ios.mp4 export-ignore
