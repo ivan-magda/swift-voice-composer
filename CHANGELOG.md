@@ -13,6 +13,6 @@ The first public version.
 
 Known limits:
 
-- iOS 16–18 and macOS 13–15 are built but haven't been run.
+- On iOS 18 and macOS 15 only unit tests have run. iOS 16–17 and macOS 13–14 are built but haven't been run.
 - Mac Catalyst builds, but run-time support is not claimed.
 - Bluetooth headsets and a full VoiceOver pass still need a device check.

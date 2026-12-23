@@ -191,7 +191,8 @@ Use a fresh token per request. A cancelled request can complete after a new one.
 | iPhone 15 Pro Max, iOS 27.3 | UI tests, live dictation, playback and scrubbing, animation hitches and energy use, an automated accessibility audit. By hand: a phone call during a recording and dictation in airplane mode | Bluetooth, VoiceOver |
 | iPad, iPadOS 26.5 simulator | Unit tests. UI scenarios ran on an earlier build | A real device, a floating keyboard |
 | Mac, macOS 27.3 | Unit tests, native build of the demo | A changing input device, sleep, VoiceOver |
-| iOS 16–18 and macOS 13–15 | Builds with these deployment targets | Everything at run time, including the older speech path |
+| iOS 18.6 simulator and macOS 15 | Unit tests in CI | The panel on screen, live recording and the older speech path |
+| iOS 16–17 and macOS 13–14 | Builds with these deployment targets | Everything at run time |
 | Mac Catalyst | Release build | Run-time support is not claimed |
 
 ## Development
