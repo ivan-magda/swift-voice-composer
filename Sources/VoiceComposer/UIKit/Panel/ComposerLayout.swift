@@ -200,17 +200,21 @@
 
     private func textHeight(width: CGFloat) -> CGFloat {
       let fit = field.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-      let line = field.font?.lineHeight ?? 21
+      let line = lineHeight
       let insets = field.textContainerInset.top + field.textContainerInset.bottom
       let height = min(line * 4 + insets, bounds.height * 0.4)
       let shortest = max(Metrics.control, ceil(line + insets))
       return max(shortest, min(max(revealHeight, ceil(fit.height)), ceil(height)))
     }
 
+    /// TextKit adds the font's leading to every line, except where the font asks for less.
+    private var lineHeight: CGFloat {
+      field.font.map { $0.lineHeight + max(0, $0.leading) } ?? 22
+    }
+
     private func setTextInset(_ trailing: CGFloat?) {
       // One line of any text size sits in the middle of the field, like the placeholder.
-      let line = field.font?.lineHeight ?? 21
-      let vertical = max(12, floor((Metrics.control - line) / 2))
+      let vertical = max(12, floor((Metrics.control - lineHeight) / 2))
       var inset = field.textContainerInset
       inset.top = vertical
       inset.bottom = vertical

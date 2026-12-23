@@ -112,7 +112,7 @@
       let start = contentOffset.y
       let end = max(0, contentSize.height - bounds.height)
       setContentOffset(CGPoint(x: 0, y: end), animated: false)
-      return end - start
+      return contentOffset.y - start
     }
 
     func showEditor(_ value: String, selection: NSRange, returning: Bool) {
@@ -159,14 +159,15 @@
 
   extension TranscriptField {
     /// UIKit scrolls just far enough to show the caret and leaves the padding hidden. The first
-    /// or the last line would then rest under the fade that promises more text.
+    /// or the last line would then rest under the fade that promises more text. Leaving an edge
+    /// stays free: a dragged selection scrolls from there in steps smaller than the padding.
     private func settled(_ offset: CGPoint) -> CGPoint {
       let end = max(0, contentSize.height - bounds.height)
-      if offset.y <= textContainerInset.top {
+      if offset.y < contentOffset.y, offset.y <= textContainerInset.top {
         return CGPoint(x: offset.x, y: 0)
       }
 
-      if end - offset.y <= textContainerInset.bottom {
+      if offset.y > contentOffset.y, end - offset.y <= textContainerInset.bottom {
         return CGPoint(x: offset.x, y: end)
       }
 
