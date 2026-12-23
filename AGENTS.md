@@ -6,6 +6,7 @@ VoiceComposer is an open-source Swift package for iOS and iPadOS 16+ and macOS 1
 
 - Any feature, API or behavior → the relevant sections of `docs/VoiceComposer-PRD.md` (Russian).
 - Motion and transitions → PRD section 3 and `docs/reference/README.md`.
+- Panel look or behavior → check the counterpart in `UIKit/` and `AppKit/` (`ComposerLayout.swift` and `MacComposerLayout.swift`). Change both unless the difference is specific to one platform.
 - Apple APIs → read the docs as Markdown through [Sosumi](https://sosumi.ai/#http): replace `developer.apple.com` with `sosumi.ai` in the URL, as in [SpeechAnalyzer](https://sosumi.ai/documentation/speech/speechanalyzer). Check availability against the installed SDK; fall back to Apple's site if a page is missing.
 
 ## Commands
