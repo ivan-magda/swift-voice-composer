@@ -78,6 +78,20 @@ struct SpeechTranscriptTests {
     #expect(transcript.complete)
   }
 
+  @Test(arguments: [("", true), ("At seven", false)])
+  func anEmptyFinalResultIsConclusiveOnlyAfterSilence(_ heard: String, _ conclusive: Bool) {
+    // given
+    var transcript = LegacyTranscript()
+    transcript.update(heard, range: nil, hasMetadata: false, isFinal: false)
+
+    // when
+    transcript.update("", range: nil, hasMetadata: false, isFinal: true)
+
+    // then
+    #expect(transcript.isConclusive == conclusive)
+    #expect(transcript.text == heard)
+  }
+
   @Test
   func unconfirmedSuffixCannotEraseTimedSpeechAfterSilence() {
     // given

@@ -113,9 +113,9 @@ extension LegacySpeech {
         output.yield(Result(result))
       }
 
-      if let error {
+      if let error, !Self.meansSilence(error) {
         output.finish(throwing: error)
-      } else if result?.isFinal == true {
+      } else if error != nil || result?.isFinal == true {
         output.finish()
       }
     }
@@ -169,8 +169,14 @@ extension LegacySpeech {
       }
     }
 
-    guard endedInput, transcript.complete else {
+    guard endedInput, transcript.isConclusive else {
       throw SpeechFailure.failed
     }
+  }
+
+  /// "No speech detected". The code is missing from Apple's headers and documentation.
+  private static func meansSilence(_ error: any Error) -> Bool {
+    let error = error as NSError
+    return error.domain == "kAFAssistantErrorDomain" && error.code == 1110
   }
 }

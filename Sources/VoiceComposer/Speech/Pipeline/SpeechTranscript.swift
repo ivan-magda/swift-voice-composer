@@ -37,6 +37,11 @@ struct LegacyTranscript {
   private(set) var text = ""
   private(set) var complete = false
 
+  /// Silence leaves no text to doubt.
+  var isConclusive: Bool {
+    complete || text.isEmpty
+  }
+
   mutating func update(
     _ words: String,
     range: Range<TimeInterval>?,
