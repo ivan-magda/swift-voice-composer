@@ -28,6 +28,25 @@
       withExtendedLifetime(window) {}
     }
 
+    /// The offsets are the ones UIKit asks for when it only has to show the caret.
+    @Test func aFocusedLineRestsWholeInsideTheCard() {
+      // given
+      let field = TranscriptField(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
+      field.textContainerInset = UIEdgeInsets(top: 12, left: 15, bottom: 12, right: 15)
+      field.text = String(repeating: "By the station ", count: 60)
+      field.layoutIfNeeded()
+      let end = field.contentSize.height - field.bounds.height
+
+      // when
+      let offsets = [11, 120, end - 11].map { requested in
+        field.setContentOffset(CGPoint(x: 0, y: requested), animated: false)
+        return field.contentOffset.y
+      }
+
+      // then
+      #expect(offsets == [0, 120, end])
+    }
+
     @Test func theFinishedTakeKeepsItsSymbolWhileTheNextOnePrepares() throws {
       // given
       let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 390, height: 700))

@@ -26,8 +26,12 @@
     override var contentOffset: CGPoint {
       get { super.contentOffset }
       set {
-        let scrolls = isDragging || isDecelerating
-        super.contentOffset = holdsBeginning && !scrolls ? .zero : newValue
+        guard !isDragging, !isDecelerating else {
+          super.contentOffset = newValue
+          return
+        }
+
+        super.contentOffset = holdsBeginning ? .zero : settled(newValue)
       }
     }
 
@@ -112,15 +116,9 @@
     }
 
     func showEditor(_ value: String, selection: NSRange, returning: Bool) {
-      let replaces = text != value
       motion.showEditor(value, returning: returning)
       if selectedRange != selection, NSMaxRange(selection) <= value.utf16.count {
         selectedRange = selection
-      }
-
-      // Scrolling to the caret alone would cut the last line at the edge of the card.
-      if replaces && isFirstResponder && selection.location == value.utf16.count {
-        followTail = true
       }
     }
 
@@ -154,6 +152,25 @@
       }
       text = value
       textColor = .label
+    }
+  }
+
+  // MARK: - Scroll position
+
+  extension TranscriptField {
+    /// UIKit scrolls just far enough to show the caret and leaves the padding hidden. The first
+    /// or the last line would then rest under the fade that promises more text.
+    private func settled(_ offset: CGPoint) -> CGPoint {
+      let end = max(0, contentSize.height - bounds.height)
+      if offset.y <= textContainerInset.top {
+        return CGPoint(x: offset.x, y: 0)
+      }
+
+      if end - offset.y <= textContainerInset.bottom {
+        return CGPoint(x: offset.x, y: end)
+      }
+
+      return offset
     }
   }
 
