@@ -46,9 +46,10 @@
     }
 
     func update(_ state: ComposerState) {
-      available = state.stage == .recording || state.canResume
+      let microphone = state.captureOffer == .resume
+      available = state.canCapture
       needsDisplay = true
-      isHidden = state.stage != .recording && !state.showsPlayer
+      isHidden = !microphone && state.captureOffer != .pause
       if isHidden {
         clock.stop()
         if state.voice == nil {
@@ -57,7 +58,7 @@
         return
       }
 
-      let target: CGFloat = state.showsPlayer ? 1 : 0
+      let target: CGFloat = microphone ? 1 : 0
       guard goal != target || (!clock.isRunning && progress != target) else {
         return
       }

@@ -162,6 +162,28 @@ struct ComposerStateTests {
     #expect(state.voice?.transcript == "At seven.")
   }
 
+  @Test func aShortPreparationKeepsThePreviousOffer() throws {
+    // given
+    var state = ComposerState()
+    let finished = try state.review()
+
+    // when
+    state.send(.action(.capture(.start)))
+    state.send(.action(.capture(.delayed(finished))))
+
+    // then
+    #expect(state.captureOffer == .resume)
+    #expect(state.status == nil)
+
+    // when
+    let request = try #require(state.pendingStart)
+    state.send(.action(.capture(.delayed(request))))
+
+    // then
+    #expect(state.captureOffer == .cancel)
+    #expect(state.status == .preparing)
+  }
+
   @Test(arguments: [SubmissionMode.textOnly, .audioOnly])
   func reconfigurationCannotExpandAnExistingDraft(mode: SubmissionMode) throws {
     // given

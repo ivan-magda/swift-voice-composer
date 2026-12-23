@@ -24,6 +24,27 @@ extension ComposerState {
     showsPlayer || stage == .preparing && voice != nil
   }
 
+  /// What the main button offers. A short preparation keeps the previous offer.
+  var captureOffer: ComposerLabel {
+    switch stage {
+    case .preparing where isDelayed:
+      return .cancel
+    case .preparing where voice != nil:
+      return .resume
+    case .recording:
+      return .pause
+    case .finishing, .reviewing:
+      return .resume
+    default:
+      return .start
+    }
+  }
+
+  /// While a take prepares, the button takes it back.
+  var canCapture: Bool {
+    canStart || canResume || stage == .preparing || stage == .recording
+  }
+
   var showsPicker: Bool {
     showsPlayer && selection != nil
   }
@@ -84,11 +105,11 @@ extension ComposerState {
     switch stage {
     case .preparing:
       // The field itself says so before the first take.
-      return isOpening ? nil : .preparing
+      return isDelayed && !isOpening ? .preparing : nil
     case .finishing:
-      return .preparingAudio
+      return voice?.recognition.isPending == true ? .finishing : .preparingAudio
     case .recording:
-      return voice?.recognition == .preparing ? .loading : nil
+      return isDelayed && voice?.recognition == .preparing ? .loading : nil
     case .reviewing:
       return reviewStatus
     case .editing:

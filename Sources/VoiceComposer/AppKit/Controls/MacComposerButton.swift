@@ -241,7 +241,7 @@
       updateSubmission(state, hasDelegate: hasDelegate)
 
       remove.configure("trash", label: ComposerLabel.delete.title)
-      remove.isHidden = !state.showsRecorder || state.stage == .preparing
+      remove.isHidden = !state.showsTrack || (state.stage == .preparing && state.isDelayed)
       remove.isEnabled = state.submission == nil
       play.isEnabled = state.offersPlayback
       play.isHidden = !state.showsPlayer
@@ -253,35 +253,28 @@
   extension ComposerButtons {
     private func updateCapture(_ state: ComposerState) {
       capture.isHidden = state.stage == .editing
-      let label: ComposerLabel
+      let offer = state.captureOffer
       let symbol: String?
       var tint: NSColor? = state.configuration.theme.mainColor
-      switch state.stage {
-      case .preparing:
-        label = .cancel
+      switch offer {
+      case .cancel:
         symbol = "xmark"
-        capture.isEnabled = true
-      case .recording:
-        label = .pause
+      case .pause:
         symbol = nil
         tint = .systemRed
-        capture.isEnabled = true
-      case .reviewing, .finishing:
-        label = .resume
+      case .resume:
         symbol = nil
         tint = nil
-        capture.isEnabled = state.canResume
       default:
-        label = .start
         symbol = "mic.fill"
-        capture.isEnabled = state.canStart
       }
 
+      capture.isEnabled = state.canCapture
       glyph.update(state)
       capture.configure(
         symbol,
-        label: label.title,
-        title: state.mode == .audioOnly && state.stage == .idle ? label.title : "",
+        label: offer.title,
+        title: state.mode == .audioOnly && state.stage == .idle ? offer.title : "",
         tint: tint
       )
     }

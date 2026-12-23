@@ -123,6 +123,7 @@ extension VoiceComposerSession {
     switch effect {
     case .start(let id):
       start(id)
+      reportDelay(of: id)
     case .cancelStart, .pause:
       media.pause()
     case .discardAudio:
@@ -154,6 +155,14 @@ extension VoiceComposerSession {
     }
 
     media.start(id, configuration: configuration)
+  }
+
+  /// A quick start goes straight to the recording, with no step in between to flash by.
+  private func reportDelay(of id: UUID) {
+    Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(500))
+      self?.send(.action(.capture(.delayed(id))))
+    }
   }
 
   private func improve(_ id: UUID, _ text: String) {

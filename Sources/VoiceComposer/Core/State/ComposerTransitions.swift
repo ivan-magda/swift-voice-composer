@@ -67,6 +67,8 @@ extension ComposerState {
       return start()
     case .cancelStart:
       return cancelStart()
+    case .delayed(let attempt):
+      delayedStart = attempt
     case .unavailable(let attempt, let error):
       return pendingStart == attempt ? report(error) : []
     case .startFailed(let attempt, let error):
@@ -78,10 +80,7 @@ extension ComposerState {
     case .started(let attempt, let recognition):
       return startSegment(attempt, recognition)
     case .progress(let attempt, let duration, let level):
-      if voice?.attempt == attempt && (stage == .recording || stage == .finishing) {
-        voice?.duration = duration
-        voice?.levels.append(level)
-      }
+      extendTake(attempt, to: duration, level: level)
     case .pause:
       return pause()
     case .stopped(let attempt):

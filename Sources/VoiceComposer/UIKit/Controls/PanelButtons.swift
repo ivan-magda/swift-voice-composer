@@ -100,40 +100,32 @@
 
     private func updateCapture(_ state: ComposerState) {
       capture.isHidden = state.stage == .editing
-      let label: ComposerLabel
+      let offer = state.captureOffer
       let symbol: String
-      switch state.stage {
-      case .preparing:
-        label = .cancel
+      switch offer {
+      case .cancel:
         symbol = "xmark"
-        capture.isEnabled = true
-      case .recording:
-        label = .pause
+      case .pause, .resume:
         symbol = ""
-        capture.isEnabled = true
-      case .finishing, .reviewing:
-        label = .resume
-        symbol = ""
-        capture.isEnabled = state.canResume
       default:
-        label = .start
         symbol = "mic.fill"
-        capture.isEnabled = state.canStart
       }
+
+      capture.isEnabled = state.canCapture
 
       capture.apply(
         symbol,
-        label: label.title,
-        title: state.mode == .audioOnly && state.stage == .idle ? label.title : nil,
-        primary: !state.showsPlayer,
-        recording: state.stage == .recording
+        label: offer.title,
+        title: state.mode == .audioOnly && state.stage == .idle ? offer.title : nil,
+        primary: offer != .resume,
+        recording: offer == .pause
       )
       capture.updateGlyph(state)
     }
 
     private func updatePlayer(_ state: ComposerState) {
       remove.isHidden = !state.showsTrack
-      remove.isEnabled = state.submission == nil && state.stage != .preparing
+      remove.isEnabled = state.submission == nil && !(state.stage == .preparing && state.isDelayed)
       remove.apply("trash", label: ComposerLabel.delete.title)
       play.isHidden = !state.showsPlaySymbol
       play.isEnabled = state.offersPlayback

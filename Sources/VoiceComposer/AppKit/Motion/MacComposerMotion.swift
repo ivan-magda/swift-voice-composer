@@ -65,7 +65,8 @@
         }
       }
 
-      if state.stage == .recording && previous.stage != .recording {
+      let hidRemoval = !previous.showsTrack || previous.isDelayed
+      if state.stage == .recording && previous.stage != .recording && hidRemoval {
         arriving.append((buttons.remove, 0.13))
       }
 

@@ -105,6 +105,7 @@ struct ComposerState {
   var stage = VoiceComposerPhase.idle
   var voice: VoiceDraft?
   var pendingStart: UUID?
+  var delayedStart: UUID?
   var editor = EditorState()
   var playback = PlaybackState.stopped
   var position: TimeInterval = 0
@@ -123,6 +124,11 @@ struct ComposerState {
     }
 
     return stage
+  }
+
+  /// This take has kept the person waiting long enough to be worth explaining.
+  var isDelayed: Bool {
+    delayedStart != nil && delayedStart == pendingStart ?? voice?.attempt
   }
 
   var hasDraft: Bool {
@@ -227,5 +233,18 @@ struct ComposerState {
 extension String {
   var isBlank: Bool {
     allSatisfy(\.isWhitespace)
+  }
+}
+
+// MARK: - Growing take
+
+extension ComposerState {
+  mutating func extendTake(_ attempt: UUID, to duration: TimeInterval, level: Float) {
+    guard voice?.attempt == attempt, stage == .recording || stage == .finishing else {
+      return
+    }
+
+    voice?.duration = duration
+    voice?.levels.append(level)
   }
 }

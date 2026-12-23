@@ -143,7 +143,8 @@
         addSubview(glyph)
       }
 
-      let morph = state.stage == .recording || state.showsPlayer
+      let microphone = state.captureOffer == .resume
+      let morph = microphone || state.captureOffer == .pause
       glyph.isHidden = !morph
       guard morph else {
         if state.stage == .idle {
@@ -159,8 +160,10 @@
       let changing = lastStage == .recording || lastStage == .reviewing || lastStage == .finishing
       glyph.tintColor = .label
       glyph.alpha = isEnabled ? 1 : 0.53
-      glyph.showMicrophone(state.showsPlayer, animated: changing && isPresentedInPanel)
-      lastStage = state.stage
+      glyph.showMicrophone(microphone, animated: changing && isPresentedInPanel)
+      if state.stage != .preparing {
+        lastStage = state.stage
+      }
     }
   }
 
