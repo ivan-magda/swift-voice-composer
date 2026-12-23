@@ -67,6 +67,40 @@ struct ComposerContainerTests {
   }
 }
 
+#if !os(macOS)
+  // MARK: - Movement of the host
+
+  extension ComposerContainerTests {
+    @Test
+    func thePanelTravelsWithTheBottomEdgeThatSwiftUIAnimates() throws {
+      // given
+      let window = makeWindow()
+      let container = ComposerContainer(frame: window.bounds)
+      let session = VoiceComposerSession(media: MediaScript())
+      let view = VoiceComposerView(overlayContainer: container, session: session)
+      container.install(view, inset: .constant(0))
+      attach(container, to: window)
+      container.layoutIfNeeded()
+
+      // when
+      let resizing = CABasicAnimation(keyPath: "bounds.size")
+      resizing.duration = 0.4
+      container.layer.add(resizing, forKey: "bounds.size")
+      container.frame.size.height -= 250
+      container.layoutIfNeeded()
+
+      // then
+      for view in container.subviews {
+        let travel = view.layer.animation(forKey: "composerHost") as? CABasicAnimation
+        #expect(travel?.keyPath == "position.y")
+        #expect(travel?.fromValue as? CGFloat == 250)
+        #expect(travel?.duration == 0.4)
+      }
+      #expect(container.subviews.count == 2)
+    }
+  }
+#endif
+
 // MARK: - Input method
 
 extension ComposerContainerTests {

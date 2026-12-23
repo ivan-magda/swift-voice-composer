@@ -14,7 +14,7 @@ final class ComposerContainer: ComposerContainerView {
   private var measuredHeight: CGFloat?
   private var inset: Binding<CGFloat>?
   #if !os(macOS)
-    private var lastPosition: CGFloat?
+    private var lastPlace: (bottom: CGFloat, height: CGFloat)?
   #endif
 
   func install(_ composer: VoiceComposerView, inset: Binding<CGFloat>) {
@@ -58,7 +58,7 @@ final class ComposerContainer: ComposerContainerView {
   #else
     override func layoutSubviews() {
       super.layoutSubviews()
-      settleAfterLift()
+      followHost()
       measureBar()
     }
 
@@ -70,17 +70,18 @@ final class ComposerContainer: ComposerContainerView {
 }
 
 #if !os(macOS)
-  // MARK: - Keyboard
+  // MARK: - Movement of the host
 
   extension ComposerContainer {
-    /// Some layouts lift the whole container above the keyboard after the guide has already
+    /// Some layouts lift or resize the whole container after the keyboard guide has already
     /// moved the panel. The rest of that first movement would push the panel out of its place.
-    private func settleAfterLift() {
-      let position = convert(bounds.origin, to: nil).y
-      let lifted = lastPosition.map { $0 != position } ?? false
-      lastPosition = position
+    private func followHost() {
+      let height = bounds.height
+      let bottom = convert(CGPoint(x: 0, y: bounds.maxY), to: nil).y
+      let previous = lastPlace
+      lastPlace = (bottom, height)
 
-      guard lifted, UIView.inheritedAnimationDuration == 0 else {
+      guard let previous, previous.bottom != bottom, UIView.inheritedAnimationDuration == 0 else {
         return
       }
 
@@ -88,6 +89,27 @@ final class ComposerContainer: ComposerContainerView {
       for view in moving {
         view.layer.removeAnimation(forKey: "position")
         view.layer.removeAnimation(forKey: "bounds.size")
+      }
+
+      carryPanel(by: previous.height - height)
+    }
+
+    /// SwiftUI animates the size of the container around contents that are already in place.
+    /// The panel stands on the bottom edge, so it has to travel with that edge.
+    private func carryPanel(by distance: CGFloat) {
+      guard distance != 0,
+        let resizing = layer.animation(forKey: "bounds.size") as? CABasicAnimation,
+        let travel = resizing.copy() as? CABasicAnimation
+      else {
+        return
+      }
+
+      travel.keyPath = "position.y"
+      travel.fromValue = distance
+      travel.toValue = 0
+      travel.isAdditive = true
+      for view in subviews {
+        view.layer.add(travel, forKey: "composerHost")
       }
     }
   }
