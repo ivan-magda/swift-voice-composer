@@ -79,6 +79,33 @@ struct TextGeometry {
     }
   }
 
+  /// One word from its own line. Tall glyphs of the next line would show in its box too soon.
+  func word(in rect: CGRect) -> InkBitmap? {
+    let box = rect.integral
+    let middle = rect.midY - origin.y
+    // Empty room around the glyphs, so a blurred word spreads instead of ending at its box.
+    return InkBitmap.render(box.insetBy(dx: -6, dy: -6), scale: scale) { context in
+      context.clip(to: box)
+      _ = manager.enumerateTextLayoutFragments(from: manager.documentRange.location) { fragment in
+        let frame = fragment.layoutFragmentFrame
+        guard frame.maxY > middle else {
+          return true
+        }
+
+        for line in fragment.textLineFragments {
+          let bounds = line.typographicBounds.offsetBy(dx: frame.minX, dy: frame.minY)
+          if bounds.minY <= middle && middle < bounds.maxY {
+            line.draw(
+              at: CGPoint(x: origin.x + bounds.minX, y: origin.y + bounds.minY),
+              in: context
+            )
+          }
+        }
+        return false
+      }
+    }
+  }
+
   func textRange(_ range: NSRange) -> NSTextRange? {
     guard let content = manager.textContentManager,
       let start = content.location(content.documentRange.location, offsetBy: range.location),
@@ -102,6 +129,18 @@ struct TextGeometry {
       return rect.minY + origin.y <= viewport.maxY
     }
     return rects
+  }
+
+  /// Places of emoji, which light must not paint over.
+  func colorGlyphs(in text: String) -> [CGRect] {
+    guard text.hasColorGlyphs else {
+      return []
+    }
+
+    return text.indices.filter { String(text[$0]).hasColorGlyphs }.flatMap { index in
+      let range = NSRange(index...index, in: text)
+      return textRange(range).map(rectangles) ?? []
+    }
   }
 
   func caret() -> CGRect? {

@@ -266,20 +266,18 @@ extension TranscriptMotion {
     overlay = parent
 
     let palette = geometry.palette()
-    departure?.draw(in: parent, over: geometry.viewport, ink: palette.ink)
+    departure?.draw(in: parent, over: geometry.viewport)
 
     let sweep = suggestionID == nil ? processingSince ?? sweepEpoch : nil
-    if !plan.arrivals.isEmpty || sweep != nil, let bitmap = geometry.bitmap() {
-      paintWords(in: parent, geometry: geometry, bitmap: bitmap)
-      if let sweep {
-        InkSheen.add(
-          bitmap,
-          geometry: geometry,
-          in: parent,
-          start: sweep,
-          once: processingSince == nil
-        )
-      }
+    paintWords(in: parent, geometry: geometry)
+    if let sweep, let bitmap = geometry.bitmap() {
+      InkSheen.add(
+        bitmap.erasing(geometry.colorGlyphs(in: field.plainText)),
+        geometry: geometry,
+        in: parent,
+        start: sweep,
+        once: processingSince == nil
+      )
     }
 
     if plan.arrivals.isEmpty, let range = plan.provisionalRange,
@@ -358,37 +356,13 @@ extension TranscriptMotion {
 // MARK: - Word masks
 
 extension TranscriptMotion {
-  private func paintWords(
-    in parent: CALayer,
-    geometry: TextGeometry,
-    bitmap: InkBitmap
-  ) {
-    let now = CACurrentMediaTime()
-    let palette = geometry.palette()
-    var covered: [CGRect] = []
-    for arrival in plan.arrivals {
-      let range = arrival.range
-      guard arrival.birth + WordReveal.focus + WordReveal.cooling > now,
-        let textRange = geometry.textRange(range)
-      else {
-        continue
-      }
-
-      let rects = geometry.rectangles(for: textRange)
-      for rect in rects {
-        guard let word = bitmap.crop(to: rect) else {
-          continue
-        }
-
-        let ink = range == plan.provisionalRange ? palette.provisional : palette.ink
-        let place = word.frame.midX / max(1, geometry.viewport.width)
-        let tint = palette.light.ink(across: place)
-        InkLayers.word(word.padded(by: 6), born: arrival.birth, ink: ink, tint: tint, in: parent)
-        covered.append(word.frame)
-      }
+  private func paintWords(in parent: CALayer, geometry: TextGeometry) {
+    guard let field else {
+      return
     }
 
-    guard !covered.isEmpty, let field else {
+    let covered = InkWords(plan: plan, text: field.plainText, geometry: geometry).paint(in: parent)
+    guard !covered.isEmpty else {
       return
     }
 

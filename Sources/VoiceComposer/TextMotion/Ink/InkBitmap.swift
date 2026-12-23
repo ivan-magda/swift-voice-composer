@@ -31,17 +31,6 @@ struct InkBitmap {
     return Self(image: image, frame: bounds, scale: scale)
   }
 
-  func crop(to portion: CGRect) -> Self? {
-    let area = portion.integral.intersection(frame)
-    let pixels = area.offsetBy(dx: -frame.minX, dy: -frame.minY)
-      .applying(CGAffineTransform(scaleX: scale, y: scale))
-    guard !area.isEmpty, let crop = image.cropping(to: pixels) else {
-      return nil
-    }
-
-    return Self(image: crop, frame: area, scale: scale)
-  }
-
   func moved(from start: CGPoint, to end: CGPoint) -> Self {
     let place = frame.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
     return Self(image: image, frame: place, scale: scale)
@@ -62,27 +51,6 @@ struct InkBitmap {
     }
 
     return Self(image: image, frame: frame, scale: scale)
-  }
-
-  /// Empty room around the glyphs, so a blurred word spreads instead of ending at its box.
-  func padded(by margin: CGFloat) -> Self {
-    let area = frame.insetBy(dx: -margin, dy: -margin)
-    guard let context = Self.context(for: area.size, scale: scale) else {
-      return self
-    }
-
-    let place = CGRect(
-      x: margin * scale,
-      y: margin * scale,
-      width: CGFloat(image.width),
-      height: CGFloat(image.height)
-    )
-    context.draw(image, in: place)
-    guard let image = context.makeImage() else {
-      return self
-    }
-
-    return Self(image: image, frame: area, scale: scale)
   }
 
   /// Build the focus steps once, leaving interpolation and timing to Core Animation.

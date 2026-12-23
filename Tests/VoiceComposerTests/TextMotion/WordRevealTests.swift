@@ -104,4 +104,11 @@ struct WordRevealTests {
     )
     #expect(words.provisionalRange == NSRange(location: 10, length: 7))
   }
+
+  @Test(arguments: [
+    ("🌉", true), ("❤️", true), ("hi👍", true), ("7", false), ("#1", false), ("é", false),
+  ])
+  func onlyEmojiKeepTheirOwnColors(_ word: String, _ colored: Bool) {
+    #expect(word.hasColorGlyphs == colored)
+  }
 }

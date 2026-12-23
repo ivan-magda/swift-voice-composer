@@ -44,23 +44,12 @@ enum InkLayers {
     word.frame = bitmap.frame
     word.backgroundColor = ink
     parent.addSublayer(word)
-    word.mask = mask(bitmap, reversed: false, at: born)
+    word.mask = focus(bitmap, reversed: false, at: born)
     let start = word.convertTime(born, from: nil)
 
     if born + WordReveal.focus > CACurrentMediaTime() {
       glint(in: word, start: start)
     }
-
-    let motion = CABasicAnimation(keyPath: "transform")
-    var displacement = CATransform3DMakeTranslation(0, 3, 0)
-    displacement = CATransform3DScale(displacement, 0.96, 0.96, 1)
-    motion.fromValue = displacement
-    motion.toValue = CATransform3DIdentity
-    motion.duration = WordReveal.focus
-    motion.beginTime = start
-    motion.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
-    motion.fillMode = .backwards
-    word.add(motion, forKey: "lift")
 
     let color = CAKeyframeAnimation(keyPath: "backgroundColor")
     color.values = [tint, tint, ink]
@@ -70,23 +59,24 @@ enum InkLayers {
     color.fillMode = .backwards
     word.add(color, forKey: "cool")
 
-    let fade = CABasicAnimation(keyPath: "opacity")
-    fade.fromValue = 0
-    fade.toValue = 1
-    fade.beginTime = start
-    fade.duration = 0.11
-    fade.fillMode = .backwards
-    word.add(fade, forKey: "appear")
+    arrive(word, at: start)
   }
 
-  static func dissolve(_ image: InkBitmap, in parent: CALayer, ink: CGColor, at time: TimeInterval)
-  {
+  /// Color glyphs have no single ink to warm up, so they only come into focus.
+  static func picture(_ bitmap: InkBitmap, born: TimeInterval, in parent: CALayer) {
+    let picture = CALayer()
+    picture.frame = bitmap.frame
+    parent.addSublayer(picture)
+    picture.addSublayer(focus(bitmap, reversed: false, at: born))
+    arrive(picture, at: picture.convertTime(born, from: nil))
+  }
+
+  static func dissolve(_ image: InkBitmap, in parent: CALayer, at time: TimeInterval) {
     let old = CALayer()
     old.frame = image.frame
-    old.backgroundColor = ink
     old.opacity = 0
     parent.addSublayer(old)
-    old.mask = mask(image, reversed: true, at: time)
+    old.addSublayer(focus(image, reversed: true, at: time))
 
     let dissolve = CABasicAnimation(keyPath: "opacity")
     dissolve.fromValue = 1
@@ -191,7 +181,28 @@ extension InkLayers {
     beam.add(flash, forKey: "glint")
   }
 
-  private static func mask(_ bitmap: InkBitmap, reversed: Bool, at time: TimeInterval) -> CALayer {
+  private static func arrive(_ word: CALayer, at start: CFTimeInterval) {
+    let motion = CABasicAnimation(keyPath: "transform")
+    var displacement = CATransform3DMakeTranslation(0, 3, 0)
+    displacement = CATransform3DScale(displacement, 0.96, 0.96, 1)
+    motion.fromValue = displacement
+    motion.toValue = CATransform3DIdentity
+    motion.duration = WordReveal.focus
+    motion.beginTime = start
+    motion.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+    motion.fillMode = .backwards
+    word.add(motion, forKey: "lift")
+
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = 0
+    fade.toValue = 1
+    fade.beginTime = start
+    fade.duration = 0.11
+    fade.fillMode = .backwards
+    word.add(fade, forKey: "appear")
+  }
+
+  private static func focus(_ bitmap: InkBitmap, reversed: Bool, at time: TimeInterval) -> CALayer {
     let layer = CALayer()
     layer.frame = CGRect(origin: .zero, size: bitmap.frame.size)
     layer.contentsScale = bitmap.scale
