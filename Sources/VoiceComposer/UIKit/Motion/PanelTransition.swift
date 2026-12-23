@@ -22,7 +22,13 @@
       // With direct actions the same button sends audio, then the edited text.
       let next = surface.state
       let changesMeaning = previous.usesDirectActions && previous.showsPlayer != next.showsPlayer
-      replaced = changesMeaning ? [surface.actions.submit] : []
+      // Without text the same button is a whole row at rest and a circle while recording.
+      let changesShape =
+        next.mode == .audioOnly && (previous.stage == .idle) != (next.stage == .idle)
+      replaced = Set(
+        (changesMeaning ? [surface.actions.submit] : [])
+          + (changesShape ? [surface.actions.capture] : [])
+      )
 
       // Neither a spoken word nor a keystroke removes a control.
       let leaves =
@@ -184,6 +190,9 @@
           continue
         case actions.enhance where surface.drop.isRising:
           continue
+        case actions.capture where surface.state.stage == .idle && replaced.contains(control):
+          // The row of buttons fades straight into the one that takes its place.
+          delay = 0
         case actions.play:
           delay = 0.06
         case surface.status, actions.restore:
@@ -195,7 +204,8 @@
           delay = returns ? 0.20 : 0.08
         }
 
-        let wide = control === surface.status || control === surface.picker
+        let row = control === actions.capture && surface.state.stage == .idle
+        let wide = control === surface.status || control === surface.picker || row
         control.layer.add(.appearance(after: delay), forKey: "composerEntrance")
         control.layer.add(
           .arrival(of: "transform.scale", from: wide ? 0.94 : 0.6, after: delay),
@@ -235,7 +245,8 @@
           copy.layoutIfNeeded()
         }
 
-        let whole = clears || view === surface.track
+        let row = view === surface.actions.capture && previous.stage == .idle
+        let whole = clears || view === surface.track || row
         UIView.animate(
           // The field lands where the timeline was.
           withDuration: clears ? 0.24 : 0.16,

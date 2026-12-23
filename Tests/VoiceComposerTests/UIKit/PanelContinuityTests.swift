@@ -44,5 +44,28 @@
       #expect(!surface.actions.play.isHidden)
       #expect(!surface.actions.play.isEnabled)
     }
+
+    @Test func theWideRecordButtonDoesNotTravelAcrossThePanel() throws {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      let surface = ComposerSurface(frame: window.bounds)
+      window.addSubview(surface)
+      var state = ComposerState()
+      state.configuration.submissionMode = .audioOnly
+      surface.display(state)
+      surface.layoutIfNeeded()
+      let row = surface.actions.capture.frame
+
+      // when
+      state.send(.action(.capture(.start)))
+      surface.display(state)
+
+      // then
+      let button = surface.actions.capture
+      #expect(button.frame.width < row.width)
+      #expect(button.frame.maxX == row.maxX)
+      #expect(button.layer.animation(forKey: "position") == nil)
+      withExtendedLifetime(window) {}
+    }
   }
 #endif
