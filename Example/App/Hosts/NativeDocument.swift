@@ -66,6 +66,10 @@ final class DocumentController: PlatformController {
       let host = UIHostingController(rootView: timeline)
       addChild(host)
       let content: UIView = host.view
+      if #available(iOS 16.4, *) {
+        // The timeline ends at the panel, which already stands above the keyboard.
+        host.safeAreaRegions = .container
+      }
     #endif
 
     content.setContentHuggingPriority(.init(249), for: .vertical)
