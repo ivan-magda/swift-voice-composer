@@ -194,6 +194,7 @@ extension ComposerState {
 
     pendingStart = nil
     voice = segment
+    isSpoken = true
     stage = .recording
     position = 0
 

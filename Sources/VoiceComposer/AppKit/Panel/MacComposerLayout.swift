@@ -53,7 +53,9 @@
 
     private func layoutEditor(in row: NSRect, duration: TimeInterval) -> CGFloat {
       let top: CGFloat
-      if hasActionRow {
+      // A spoken draft keeps the row below its words, even after the first edit retires
+      // the recording. Otherwise the card would jump under the first key.
+      if state.isSpoken {
         owner?.leadingView?.isHidden = true
         owner?.trailingView?.isHidden = true
         layoutActions(in: row, duration: duration)

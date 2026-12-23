@@ -178,12 +178,6 @@
       super.init(frame: view.convert(view.bounds, to: surface))
       wantsLayer = true
       layer?.contents = picture.cgImage
-      if let card = view as? PanelCard {
-        layer?.cornerRadius = card.layer?.cornerRadius ?? 0
-        layer?.cornerCurve = .continuous
-        layer?.backgroundColor = card.layer?.backgroundColor
-        layer?.masksToBounds = true
-      }
     }
 
     @available(*, unavailable)

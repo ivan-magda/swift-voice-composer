@@ -252,6 +252,7 @@
       state.configuration.submitButtonStyle == .titleAndIcon
         && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         && rowWidth - titledColumnMargin >= Metrics.minimumSpokenColumn
+        && titledTimelineWidth >= Metrics.minimumTrackWidth
     }
 
     private var rowWidth: CGFloat {
@@ -263,7 +264,13 @@
     }
 
     private var titledColumnMargin: CGFloat {
-      field.textContainerInset.left + titledWidth + 4 * Metrics.actionInset
+      2 * field.textContainerInset.left + titledWidth + Metrics.gap
+    }
+
+    /// What a titled button would leave for the waveform beside it.
+    private var titledTimelineWidth: CGFloat {
+      let ends = Metrics.control + Metrics.toolGap + Metrics.gap + Metrics.action
+      return track.timelineWidth(in: rowWidth - ends, beside: titledWidth)
     }
 
     /// The buttons inside the card and the player.

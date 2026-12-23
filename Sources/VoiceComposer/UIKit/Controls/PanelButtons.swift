@@ -250,6 +250,7 @@
         return
       }
 
+      let turnsIntoAnother = look.map { $0.style != style && ($0.style == .bare || style == .bare) }
       look = next
 
       let plain = style == .player
@@ -281,16 +282,17 @@
         break
       }
 
-      exchange(for: configuration)
+      exchange(for: configuration, dissolves: turnsIntoAnother == true)
       accessibilityLabel = label
     }
 
-    private func exchange(for style: UIButton.Configuration) {
+    private func exchange(for style: UIButton.Configuration, dissolves: Bool) {
       let animated = isPresentedInPanel && !isHidden && !UIAccessibility.isReduceMotionEnabled
       let previousImage = configuration?.image
       let changesTitle = configuration?.title != style.title
 
-      if animated, changesTitle, style.title != nil, configuration?.title != nil {
+      let retitled = changesTitle && style.title != nil && configuration?.title != nil
+      if animated && (retitled || dissolves) {
         // The width changes at once as well, so the previous capsule fades over the new one.
         dissolve(departingCopy())
       }

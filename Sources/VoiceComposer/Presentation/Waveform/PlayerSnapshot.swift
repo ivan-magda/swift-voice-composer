@@ -55,6 +55,14 @@
     var dustParent: CALayer? { bubble.layer }
     var playerLayers: [CALayer] { [track.layer, actions.play.layer] }
 
+    private var playSymbol: UIImage? {
+      let button = actions.play.configuration
+      return UIImage(
+        systemName: "play.fill",
+        withConfiguration: button?.preferredSymbolConfigurationForImage
+      )
+    }
+
     /// The play button is a sibling, but its glyph belongs to the same capsule.
     func snapshotPlayer() -> CGImage? {
       let format = UIGraphicsImageRendererFormat()
@@ -63,7 +71,7 @@
       let renderer = UIGraphicsImageRenderer(bounds: track.bounds, format: format)
 
       return renderer.image { context in
-        track.drawIgnited(in: context.cgContext, symbol: UIImage(systemName: "play.fill"))
+        track.drawIgnited(in: context.cgContext, symbol: playSymbol)
       }.cgImage
     }
   }

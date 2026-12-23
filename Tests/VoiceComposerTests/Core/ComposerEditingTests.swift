@@ -90,6 +90,23 @@ struct ComposerEditingTests {
     #expect(state.confirm(.text).submittedTexts == ["At seven."])
   }
 
+  @Test func theNextDraftOfTheHostIsNotSpoken() throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.send(.externalText("Next"))
+
+    // when
+    state.send(.action(.editor(.openEditor(offset: 0))))
+    state.input("At eight.")
+    #expect(state.isSpoken)
+    state.send(.action(.discard))
+
+    // then
+    #expect(state.editor.text == "Next")
+    #expect(!state.isSpoken)
+  }
+
   @Test func staleSuggestionCannotReplaceIdenticalRetypedText() throws {
     // given
     var state = ComposerState()

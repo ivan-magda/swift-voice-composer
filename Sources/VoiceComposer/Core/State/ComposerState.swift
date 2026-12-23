@@ -103,6 +103,8 @@ struct ComposerState {
   var draftMode: SubmissionMode?
   var stage = VoiceComposerPhase.idle
   var voice: VoiceDraft?
+  /// The draft began as speech. It stays true after an edit retires the recording.
+  var isSpoken = false
   var pendingStart: UUID?
   var delayedStart: UUID?
   var editor = EditorState()

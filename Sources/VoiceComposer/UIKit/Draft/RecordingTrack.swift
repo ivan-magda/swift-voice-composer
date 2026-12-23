@@ -145,6 +145,11 @@
     }
 
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+      // A tap on the digits, or just beside the play button, is not a jump to the start.
+      guard touch.location(in: self).x >= content.minX - 10 else {
+        return false
+      }
+
       updatePreview(touch)
       return isEnabled
     }
@@ -192,6 +197,10 @@
       let start = Self.playWidth + clockWidth + 12
       let end = bounds.maxX - max(16, reservedWidth + 4)
       return CGRect(x: start, y: 0, width: max(1, end - start), height: bounds.height)
+    }
+
+    func timelineWidth(in width: CGFloat, beside button: CGFloat) -> CGFloat {
+      width - Self.playWidth - clockWidth - 12 - button - 2 * PanelMetrics.actionInset - 4
     }
 
     private func positionClocks() {

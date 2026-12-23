@@ -54,6 +54,23 @@
       #expect(bars.maxX <= action.minX)
     }
 
+    @Test(arguments: [(320.0, false), (402, true)])
+    func titlesGiveWayToTheWaveform(width: CGFloat, fits: Bool) throws {
+      // given
+      let surface = makeSurface(width: width)
+      var state = ComposerState()
+      state.configuration.submitButtonStyle = .titleAndIcon
+      _ = try state.review()
+
+      // when
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      let buttons = [surface.actions.submitText, surface.actions.submitAudio]
+      #expect(buttons.allSatisfy { ($0.configuration?.title != nil) == fits })
+    }
+
     @Test func aWideAccessoryKeepsItsContentWidth() {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())

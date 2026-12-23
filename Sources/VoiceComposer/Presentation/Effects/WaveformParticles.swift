@@ -46,8 +46,7 @@ final class WaveformParticles {
 
   func cancel() {
     finish()
-    embers?.removeFromSuperlayer()
-    embers = nil
+    clearEmbers()
     picture = nil
   }
 
@@ -69,6 +68,7 @@ final class WaveformParticles {
     }
 
     timeline.returning = returning
+    clearEmbers()
 
     if returning {
       concealPlayer(in: surface)
@@ -226,6 +226,11 @@ extension WaveformParticles {
     concealed.removeAll()
   }
 
+  private func clearEmbers() {
+    embers?.removeFromSuperlayer()
+    embers = nil
+  }
+
   /// The particles assemble the player in the light of the theme. It fades to the pale one.
   private func coolDown() {
     guard let canvas, let picture, let parent = canvas.superlayer else {
@@ -239,7 +244,7 @@ extension WaveformParticles {
     still.contentsScale = canvas.contentsScale
     still.contents = picture
     parent.insertSublayer(still, at: 0)
-    embers?.removeFromSuperlayer()
+    clearEmbers()
     embers = still
 
     let fade = CABasicAnimation(keyPath: "opacity")

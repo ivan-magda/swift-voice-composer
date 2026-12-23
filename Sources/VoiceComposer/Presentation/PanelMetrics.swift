@@ -24,6 +24,7 @@ enum PanelMetrics {
     /// Around a button that stands inside the card or the player.
     static let actionInset: CGFloat = 4
     static let minimumSpokenColumn: CGFloat = 160
+    static let minimumTrackWidth: CGFloat = 60
     static let minimumFieldWidth: CGFloat = 120
   #endif
 

@@ -58,7 +58,7 @@
       surface.display(state)
 
       // then
-      #expect(!surface.bubble.isHidden)
+      #expect(!surface.scroll.isHidden)
       #expect(surface.field.placeholder == ComposerLabel.preparing.title)
       #expect(!surface.field.isEditable)
     }
@@ -176,7 +176,7 @@
 
       // then
       #expect(fixture.session.phase == .reviewing)
-      #expect(surface.bubble.alphaValue == 1)
+      #expect(surface.scroll.alphaValue == 1)
       let words = surface.scroll.convert(surface.scroll.bounds, to: surface)
       #expect(words.maxY <= surface.playback.frame.minY)
       #expect(surface.field.string == "Room at seven")
