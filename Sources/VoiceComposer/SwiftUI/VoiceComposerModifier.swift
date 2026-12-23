@@ -80,7 +80,7 @@ private struct ComposerLayout<Panel: View>: ViewModifier {
         Color.clear.frame(height: height).allowsHitTesting(false)
       }
       .overlay {
-        panel($height)
+        panel($height).ignoresSafeArea(.keyboard)
       }
   }
 }

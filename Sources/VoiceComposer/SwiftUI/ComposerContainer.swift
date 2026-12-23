@@ -20,10 +20,17 @@ final class ComposerContainer: ComposerContainerView {
 
     composer.translatesAutoresizingMaskIntoConstraints = false
     addSubview(composer)
+    #if os(macOS)
+      let bottom = bottomAnchor
+    #else
+      // SwiftUI moves an embedded view past the keyboard at once. The guide travels with it.
+      let bottom = keyboardLayoutGuide.topAnchor
+    #endif
+
     NSLayoutConstraint.activate([
       composer.leadingAnchor.constraint(equalTo: leadingAnchor),
       composer.trailingAnchor.constraint(equalTo: trailingAnchor),
-      composer.bottomAnchor.constraint(equalTo: bottomAnchor),
+      composer.bottomAnchor.constraint(equalTo: bottom),
     ])
   }
 
