@@ -294,8 +294,7 @@
           )
           self?.emit?(.action(.player(.playbackStarted(id))))
         } catch {
-          let failure = error as? VoiceComposerError ?? .playbackFailed
-          self?.emit?(.action(.player(.playbackEnded(id, failure))))
+          self?.emit?(.action(.player(.playbackEnded(id, PlaybackEnd(error)))))
         }
       }
     }

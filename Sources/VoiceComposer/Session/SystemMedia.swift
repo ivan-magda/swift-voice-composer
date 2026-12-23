@@ -115,16 +115,14 @@ final class SystemMedia: ComposerMedia {
           onProgress: { [weak self] time in
             self?.emit?(.action(.player(.playbackProgress(id, time))))
           },
-          onEnd: { [weak self] error in
-            self?.emit?(.action(.player(.playbackEnded(id, error))))
+          onEnd: { [weak self] end in
+            self?.emit?(.action(.player(.playbackEnded(id, end))))
           }
         )
 
         self?.emit?(.action(.player(.playbackStarted(id))))
       } catch {
-        let failure = error as? VoiceComposerError ?? .playbackFailed
-        let reason = error is CancellationError ? nil : failure
-        self?.emit?(.action(.player(.playbackEnded(id, reason))))
+        self?.emit?(.action(.player(.playbackEnded(id, PlaybackEnd(error)))))
       }
     }
   }

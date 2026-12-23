@@ -64,6 +64,29 @@ extension AudioCaptureTests {
     }
   }
 
+  @Test(.timeLimit(.minutes(1)))
+  func interruptedPlaybackIsNotAFailure() async throws {
+    // given
+    let workspace = try AudioWorkspace()
+    let writer = try SegmentWriter(workspace: workspace, sampleRate: 24_000, maximumFrames: 2_400)
+    _ = try writer.append([Float](repeating: 0.1, count: 2_400))
+    let segment = try #require(try writer.close())
+    let audio = DraftAudio(segments: [segment])
+    let interrupting = AudioSessionManagement.manual { _ in
+      Self.interrupt()
+      return nil
+    }
+
+    // then
+    await #expect(throws: CancellationError.self) {
+      // when
+      try await audio.play(from: 0, management: interrupting) { _ in
+      } onEnd: { _ in
+        Issue.record("Playback has not started")
+      }
+    }
+  }
+
   @Test
   func hidingTheWindowWhilePreparingExplainsWhyNothingWasRecorded() throws {
     // given

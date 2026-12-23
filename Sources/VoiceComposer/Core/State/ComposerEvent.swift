@@ -36,7 +36,20 @@ enum PlayerEvent {
   case seek(TimeInterval)
   case playbackStarted(UUID)
   case playbackProgress(UUID, TimeInterval)
-  case playbackEnded(UUID, VoiceComposerError?)
+  case playbackEnded(UUID, PlaybackEnd)
+}
+
+/// Why playback stopped without the user asking for it.
+enum PlaybackEnd {
+  case finished
+  case interrupted
+  case failed(VoiceComposerError)
+
+  init(_ error: any Error) {
+    self =
+      error is CancellationError
+      ? .interrupted : .failed(error as? VoiceComposerError ?? .playbackFailed)
+  }
 }
 
 enum EditorEvent {

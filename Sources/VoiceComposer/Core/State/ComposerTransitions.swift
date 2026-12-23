@@ -105,11 +105,9 @@ extension ComposerState {
       if playback == .playing(id) {
         position = time
       }
-    case .playbackEnded(let id, let error):
+    case .playbackEnded(let id, let end):
       if playback == .playing(id) || playback == .starting(id) {
-        playback = .stopped
-        position = 0
-        return report(error)
+        return endPlayback(end)
       }
     }
 

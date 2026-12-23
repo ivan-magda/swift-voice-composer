@@ -41,6 +41,29 @@ struct DraftIntegrityTests {
     #expect(state.canEdit)
   }
 
+  @Test func anInterruptionPausesPlaybackWhereItWas() throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.send(.action(.player(.togglePlayback)))
+    guard case .starting(let attempt) = state.playback else {
+      Issue.record("Playback must start")
+      return
+    }
+
+    state.send(.action(.player(.playbackStarted(attempt))))
+    state.send(.action(.player(.playbackProgress(attempt, 1.2))))
+
+    // when
+    let effects = state.transition(.action(.player(.playbackEnded(attempt, .interrupted))))
+
+    // then
+    #expect(effects.isEmpty)
+    #expect(!state.isPlaying)
+    #expect(state.position == 1.2)
+    #expect(state.status == nil)
+  }
+
   @Test func aTakeWithoutTranscriptionRequiresManualReview() throws {
     // given
     var state = ComposerState()

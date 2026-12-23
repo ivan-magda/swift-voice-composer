@@ -186,4 +186,19 @@ extension ComposerState {
     playback = .stopped
     return [.stopPlayback]
   }
+
+  /// Only a finished take returns to its beginning. After a stop the next one continues it.
+  mutating func endPlayback(_ end: PlaybackEnd) -> [ComposerEffect] {
+    playback = .stopped
+
+    switch end {
+    case .finished:
+      position = 0
+      return []
+    case .interrupted:
+      return []
+    case .failed(let error):
+      return report(error)
+    }
+  }
 }

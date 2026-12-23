@@ -14,10 +14,10 @@ final class DraftAudio {
 
   private final class Playback {
     let access: AudioAccess
-    let onEnd: @MainActor (VoiceComposerError?) -> Void
+    let onEnd: @MainActor (PlaybackEnd) -> Void
     var monitor: Task<Void, Never>?
 
-    init(access: AudioAccess, onEnd: @escaping @MainActor (VoiceComposerError?) -> Void) {
+    init(access: AudioAccess, onEnd: @escaping @MainActor (PlaybackEnd) -> Void) {
       self.access = access
       self.onEnd = onEnd
     }
@@ -115,7 +115,7 @@ final class DraftAudio {
 
   func revokeAccess() {
     stopCapture(.audioAccessDenied)
-    finishPlayback(.audioAccessDenied)
+    finishPlayback(.failed(.audioAccessDenied), reason: .audioAccessDenied)
   }
 
   func interruptCapture() {
@@ -217,7 +217,7 @@ extension DraftAudio {
     from position: TimeInterval,
     management: AudioSessionManagement,
     onProgress: @escaping @MainActor (TimeInterval) -> Void,
-    onEnd: @escaping @MainActor (VoiceComposerError?) -> Void
+    onEnd: @escaping @MainActor (PlaybackEnd) -> Void
   ) async throws {
     guard capture == nil, reservation == nil, !segments.isEmpty else {
       throw VoiceComposerError.playbackFailed
@@ -231,7 +231,7 @@ extension DraftAudio {
 
     do {
       try await attempt.access.prepare(management: management) { [weak self] in
-        self?.finishPlayback(.playbackFailed)
+        self?.finishPlayback(.interrupted)
       }
 
       let (end, signal) = AsyncStream<Void>.makeStream()
@@ -255,7 +255,7 @@ extension DraftAudio {
         defer { ticker.cancel() }
         _ = await end.first { @Sendable _ in true }
         if self?.playback === attempt {
-          self?.finishPlayback(nil)
+          self?.finishPlayback(.finished)
         }
       }
     } catch {
@@ -268,20 +268,20 @@ extension DraftAudio {
   }
 
   func stopPlayback() {
-    finishPlayback(nil, notify: false)
+    finishPlayback(nil)
   }
 
-  private func finishPlayback(_ error: VoiceComposerError?, notify: Bool = true) {
+  private func finishPlayback(_ end: PlaybackEnd?, reason: VoiceComposerError? = nil) {
     guard let playback else {
       return
     }
 
     playback.monitor?.cancel()
-    playback.access.release(error)
+    playback.access.release(reason)
     self.playback = nil
 
-    if notify, playback.monitor != nil {
-      playback.onEnd(error)
+    if let end, playback.monitor != nil {
+      playback.onEnd(end)
     }
   }
 }

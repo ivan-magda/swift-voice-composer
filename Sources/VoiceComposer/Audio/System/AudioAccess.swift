@@ -207,7 +207,7 @@ extension AudioAccess {
     }
 
     let notify = onInterruption
-    release(operation == .record ? .recordingInterrupted : .playbackFailed)
+    release(operation == .record ? .recordingInterrupted : nil)
     notify?()
   }
 
