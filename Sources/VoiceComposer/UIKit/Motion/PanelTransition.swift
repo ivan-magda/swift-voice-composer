@@ -15,10 +15,12 @@
     /// Buttons that stay on screen but turn into another control.
     private let replaced: Set<UIView>
     private let departures: [Departure]
+    private let height: CGFloat
 
     init(in surface: ComposerSurface, from previous: ComposerState) {
       let controls = Self.controls(of: surface)
       visible = Set(controls.filter { !$0.isHidden })
+      height = surface.standingHeight
 
       // With direct actions the same button sends audio, then the edited text.
       let next = surface.state
@@ -93,15 +95,10 @@
       let persistent = controls.filter { visible.contains($0) && !replaced.contains($0) }
       let origins = (Self.anchors(of: surface) + persistent).map { ($0, $0.frame) }
       let field = surface.bubble.frame
-
-      // The keyboard should slide in with the animated pass that follows this measurement.
-      let focuses = surface.focusAfterLayout
-      surface.focusAfterLayout = false
-      UIView.performWithoutAnimation {
-        surface.setNeedsLayout()
-        surface.layoutIfNeeded()
-      }
-      surface.focusAfterLayout = focuses
+      let standing = surface.standingHeight
+      surface.measure()
+      // Places are counted from the top, and the panel may have been given another bottom edge.
+      let shift = surface.standingHeight - standing
 
       let opens = previous.isOpening && surface.state.stage == .recording
       if opens {
@@ -113,7 +110,7 @@
       UIView.performWithoutAnimation {
         if opens {
           // The idle field itself becomes the timeline. The card is a new object above it.
-          surface.track.frame = field
+          surface.track.frame = field.offsetBy(dx: 0, dy: shift)
           return
         }
 
@@ -121,7 +118,7 @@
           // Resizing would drag a button's titles apart and clip a longer status.
           let titled = view is PanelButton || view === surface.status
           let size = titled ? view.frame.size : frame.size
-          view.frame = CGRect(origin: frame.origin, size: size)
+          view.frame = CGRect(origin: frame.origin, size: size).offsetBy(dx: 0, dy: shift)
           if view is PanelButton {
             view.layoutIfNeeded()
           }
@@ -226,6 +223,7 @@
     private func depart(from surface: ComposerSurface, previous: ComposerState) {
       let crumbles = entersEditor(surface, from: previous)
       let accepted = previous.submission != nil && surface.state.notice == nil
+      let shift = surface.standingHeight - height
 
       for departure in departures {
         let view = departure.view
@@ -249,7 +247,7 @@
         copy.accessibilityElementsHidden = true
         UIView.performWithoutAnimation {
           // A button that lays out inside the fade would grow its material from a dot.
-          copy.frame = departure.frame
+          copy.frame = departure.frame.offsetBy(dx: 0, dy: shift)
           surface.insertSubview(copy, aboveSubview: surface.bubble)
           copy.layoutIfNeeded()
         }

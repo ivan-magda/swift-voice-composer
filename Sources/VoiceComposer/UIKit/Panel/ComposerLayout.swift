@@ -7,7 +7,7 @@
     func arrange() {
       let area = CGRect(
         x: max(Metrics.sideInset, (bounds.width - Metrics.maximumWidth) / 2),
-        y: bounds.minY,
+        y: 0,
         width: min(Metrics.maximumWidth, max(0, bounds.width - 2 * Metrics.sideInset)),
         height: max(0, bounds.height - Metrics.bottomInset)
       )
@@ -26,7 +26,9 @@
       }
 
       layoutUtilities(above: top, bounds: area)
-      layoutBackdrop(above: top)
+      if !isMeasuring {
+        layoutBackdrop(above: top)
+      }
       bubble.layer.borderWidth = UIAccessibility.isDarkerSystemColorsEnabled ? 1.5 : 0.5
       bubble.layer.borderColor = UIColor.separator.cgColor
       outlineShadow()
@@ -265,10 +267,11 @@
         status, actions.enhance, actions.restore, actions.review, actions.undoEnhancement,
       ]
       let edge = views.filter { !$0.isHidden }.reduce(top) { min($0, $1.frame.minY) }
-      let reserved = bounds.maxY - (owner?.intrinsicContentSize.height ?? 0)
+      let bottom = bounds.height + marginBelow
+      let reserved = bounds.height - (owner?.intrinsicContentSize.height ?? 0)
       // The document may rest right above the bar. Only a card that covers it needs a wash.
-      let height = bounds.maxY - edge + (edge < reserved ? 64 : 12)
-      let frame = CGRect(x: 0, y: bounds.maxY - height, width: bounds.width, height: height)
+      let height = bottom - edge + (edge < reserved ? 64 : 12)
+      let frame = CGRect(x: 0, y: bottom - height, width: bounds.width, height: height)
       let settled = backdrop.frame.width == frame.width && backdrop.frame.maxY == frame.maxY
       backdrop.updateColors()
 
@@ -282,6 +285,18 @@
       UIView.animate(withDuration: 0.3) {
         self.backdrop.frame = frame
       }
+    }
+
+    /// The strip under a panel that rests on the bottom safe area. The document would show
+    /// through it. Under the keyboard or the host's own content there is nothing to cover.
+    private var marginBelow: CGFloat {
+      guard let window else {
+        return 0
+      }
+
+      let edge = convert(CGPoint(x: 0, y: bounds.maxY), to: window).y
+      let margin = window.bounds.maxY - edge
+      return (0...window.safeAreaInsets.bottom + 0.5).contains(margin) ? margin : 0
     }
 
     private func layoutUtilities(above top: CGFloat, bounds: CGRect) {

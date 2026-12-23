@@ -62,4 +62,83 @@
       }
     }
   }
+
+  // MARK: - Bottom edge
+
+  struct KeyboardTiming {
+    let duration: TimeInterval
+    let curve: UInt
+  }
+
+  extension ComposerSurface {
+    func observeKeyboard() {
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(keyboardWillHide(_:)),
+        name: UIResponder.keyboardWillHideNotification,
+        object: nil
+      )
+    }
+
+    /// Measuring the next arrangement also lays out the host, which would then jump to its
+    /// final place. It has to start moving with the keyboard first.
+    func dismissKeyboard() {
+      keyboardTiming = nil
+      field.resignFirstResponder()
+      guard let keyboardTiming, let superview else {
+        return
+      }
+
+      let curve = UIView.AnimationOptions(rawValue: keyboardTiming.curve << 16)
+      UIView.animate(withDuration: keyboardTiming.duration, delay: 0, options: curve) {
+        superview.layoutIfNeeded()
+      }
+    }
+
+    @objc private func keyboardWillHide(_ notification: Notification) {
+      let details = notification.userInfo
+      guard let duration = details?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double,
+        let curve = details?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt
+      else {
+        return
+      }
+
+      keyboardTiming = KeyboardTiming(duration: duration, curve: curve)
+    }
+
+    /// Finds the next arrangement. Whatever moves on the way waits for the animated pass.
+    func measure() {
+      // The keyboard should slide in with that pass too.
+      let focuses = focusAfterLayout
+      focusAfterLayout = false
+      isMeasuring = true
+      UIView.performWithoutAnimation {
+        setNeedsLayout()
+        layoutIfNeeded()
+      }
+      isMeasuring = false
+      focusAfterLayout = focuses
+    }
+
+    /// The panel stands on the bottom edge, which the keyboard moves. It travels there in one
+    /// piece, so a control that appears or leaves on the way never parts from the others.
+    func followBottomEdge() {
+      let distance = bounds.height - standingHeight
+      standingHeight = bounds.height
+      guard presented, distance != 0 || bounds.origin.y != 0 else {
+        return
+      }
+
+      UIView.performWithoutAnimation {
+        for view in subviews {
+          view.center.y += distance
+        }
+        bounds.origin.y += distance
+      }
+
+      if !isMeasuring {
+        bounds.origin.y = 0
+      }
+    }
+  }
 #endif

@@ -26,6 +26,10 @@
     private var applying = false
     var presented = false
     var focusAfterLayout = false
+    var isMeasuring = false
+    /// The height of the last layout, or how far below the top the panel stands.
+    var standingHeight: CGFloat = 0
+    var keyboardTiming: KeyboardTiming?
     var movement: UIViewPropertyAnimator?
 
     override init(frame: CGRect) {
@@ -36,6 +40,7 @@
       configureActions()
       configureAccessibility()
       observeAppearance()
+      observeKeyboard()
     }
 
     @available(*, unavailable)
@@ -54,6 +59,7 @@
         return
       }
 
+      followBottomEdge()
       arrange()
       track.reanchor(in: self)
       submission.align()
@@ -214,7 +220,7 @@
       }
 
       if !editable && field.isFirstResponder {
-        field.resignFirstResponder()
+        dismissKeyboard()
       }
 
       if field.isEditable != editable {

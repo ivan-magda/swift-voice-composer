@@ -38,13 +38,73 @@
       let end = field.contentSize.height - field.bounds.height
 
       // when
-      let offsets = [11, 120, end - 11].map { requested in
+      let offsets = [120, 11, end - 11, end - 2].map { requested in
         field.setContentOffset(CGPoint(x: 0, y: requested), animated: false)
         return field.contentOffset.y
       }
 
       // then
-      #expect(offsets == [0, 120, end])
+      // The last request leaves the edge, as a dragged selection does in small steps.
+      #expect(offsets == [120, 0, end, end - 2])
+    }
+
+    @Test func fourLinesFitTheCardWithoutScrolling() {
+      // given
+      let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      var state = ComposerState()
+
+      // when
+      let lines = "One\nTwo\nThree\nFour"
+      let caret = NSRange(location: 0, length: 0)
+      state.send(.action(.editor(.edit(lines, selection: caret, composing: false))))
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      #expect(surface.field.contentSize.height <= surface.field.bounds.height)
+    }
+
+    @Test func thePanelTravelsWithTheKeyboardAsOnePiece() {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 390, height: 400))
+      window.addSubview(surface)
+      surface.display(ComposerState())
+      surface.layoutIfNeeded()
+      let place = surface.actions.capture.frame
+
+      // when
+      UIView.animate(withDuration: 0.4) {
+        surface.frame.size.height = 700
+        surface.layoutIfNeeded()
+      }
+
+      // then
+      #expect(surface.actions.capture.frame == place.offsetBy(dx: 0, dy: 300))
+      #expect(surface.actions.capture.layer.animation(forKey: "position") == nil)
+      let travel = surface.layer.animation(forKey: "bounds.origin") as? CABasicAnimation
+      #expect((travel?.fromValue as? NSValue)?.cgPointValue.y == 300)
+      withExtendedLifetime(window) {}
+    }
+
+    @Test func theWashGrowsTogetherWithTheCard() throws {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      let surface = ComposerSurface(frame: window.bounds)
+      window.addSubview(surface)
+      var state = ComposerState()
+      surface.display(state)
+      surface.layoutIfNeeded()
+      let height = surface.backdrop.frame.height
+
+      // when
+      _ = try state.review()
+      surface.display(state)
+
+      // then
+      #expect(surface.backdrop.frame.height > height)
+      #expect(surface.backdrop.layer.animation(forKey: "bounds.size") != nil)
+      withExtendedLifetime(window) {}
     }
 
     @Test func theFinishedTakeKeepsItsSymbolWhileTheNextOnePrepares() throws {

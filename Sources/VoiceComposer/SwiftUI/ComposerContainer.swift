@@ -85,10 +85,11 @@ final class ComposerContainer: ComposerContainerView {
         return
       }
 
-      let moving = subviews + subviews.flatMap(\.subviews)
-      for view in moving {
-        view.layer.removeAnimation(forKey: "position")
-        view.layer.removeAnimation(forKey: "bounds.size")
+      for layer in subviews.map(\.layer) {
+        for key in layer.animationKeys() ?? []
+        where key.hasPrefix("position") || key.hasPrefix("bounds") {
+          layer.removeAnimation(forKey: key)
+        }
       }
 
       carryPanel()
