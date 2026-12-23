@@ -8,16 +8,20 @@ import QuartzCore
   import UIKit
 #endif
 
+/// The player as particles see it: in the light of the theme and in its own colors.
+struct PlayerPicture {
+  let ignited: CGImage
+  let settled: CGImage
+}
+
 /// The snapshot outlives the animation but never the right to return to the player.
 @MainActor
 final class WaveformParticles {
   private static let concealment = "voiceComposer.assembling"
 
   private let clock = ComposerDisplayLink()
-  private var picture: CGImage?
+  private var picture: PlayerPicture?
   private var canvas: CALayer?
-  /// The assembled picture stays under the player until its own colors are back.
-  private var embers: CALayer?
   private var renderer: DustRenderer?
   private var concealed: [CALayer] = []
   private var timeline = DustTimeline()
@@ -46,7 +50,6 @@ final class WaveformParticles {
 
   func cancel() {
     finish()
-    clearEmbers()
     picture = nil
   }
 
@@ -68,7 +71,6 @@ final class WaveformParticles {
     }
 
     timeline.returning = returning
-    clearEmbers()
 
     if returning {
       concealPlayer(in: surface)
@@ -93,10 +95,6 @@ final class WaveformParticles {
       }
 
       if timeline.advance(to: timestamp) {
-        if timeline.returning {
-          coolDown()
-        }
-
         finish()
       } else {
         draw(in: surface)
@@ -138,22 +136,22 @@ extension WaveformParticles {
 
     let stage = CALayer()
     stage.bounds.size = anchor.size
-    stage.contentsScale = CGFloat(picture.width) / anchor.width
+    stage.contentsScale = CGFloat(picture.ignited.width) / anchor.width
     parent.insertSublayer(stage, at: 0)
     canvas = stage
 
-    renderer = DustRenderer(image: picture, size: anchor.size)
+    renderer = DustRenderer(picture: picture, size: anchor.size)
     if let renderer {
       stage.addSublayer(renderer.layer)
       if !returning {
-        stage.contents = picture
+        stage.contents = picture.ignited
       }
     } else {
       // A soft edge wipe still follows the same direction without Metal.
       let mask = CAGradientLayer()
       mask.frame = stage.bounds
       mask.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)]
-      stage.contents = picture
+      stage.contents = returning ? picture.settled : picture.ignited
       stage.mask = mask
     }
 
@@ -192,7 +190,7 @@ extension WaveformParticles {
         return
       }
 
-      renderer.draw(at: timeline.position)
+      renderer.draw(at: timeline.position, cooling: timeline.cooling)
       if renderer.presented {
         canvas.contents = nil
       }
@@ -224,55 +222,6 @@ extension WaveformParticles {
     }
 
     concealed.removeAll()
-  }
-
-  private func clearEmbers() {
-    embers?.removeFromSuperlayer()
-    embers = nil
-  }
-
-  /// The particles assemble the player in the light of the theme. It fades to the pale one.
-  private func coolDown() {
-    guard let canvas, let picture, let parent = canvas.superlayer else {
-      return
-    }
-
-    let still = CALayer()
-    still.bounds = canvas.bounds
-    still.position = canvas.position
-    still.setAffineTransform(canvas.affineTransform())
-    still.contentsScale = canvas.contentsScale
-    still.contents = picture
-    parent.insertSublayer(still, at: 0)
-    clearEmbers()
-    embers = still
-
-    let fade = CABasicAnimation(keyPath: "opacity")
-    fade.fromValue = 0
-    fade.toValue = 1
-    fade.duration = 0.26
-    fade.fillMode = .backwards
-
-    let decay = CABasicAnimation(keyPath: "opacity")
-    decay.fromValue = 1
-    decay.toValue = 0
-    decay.duration = 0.32
-    // It holds its light while the player comes back over it.
-    decay.timingFunction = CAMediaTimingFunction(name: .easeIn)
-
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    CATransaction.setCompletionBlock { [weak still] in
-      still?.removeFromSuperlayer()
-    }
-
-    still.opacity = 0
-    still.add(decay, forKey: "voiceComposer.cooling")
-    for layer in concealed {
-      layer.add(fade, forKey: "voiceComposer.cooling")
-    }
-
-    CATransaction.commit()
   }
 
   private func finish() {
@@ -325,18 +274,24 @@ struct DustTimeline {
   let duration: TimeInterval
   var returning: Bool
   private(set) var position: TimeInterval
+  /// How far a grain at rest shows the player's own color instead of the light. Particles
+  /// leave in the light and cool down on their way back.
+  private(set) var cooling: Double
   private var previous: TimeInterval?
 
   init(duration: TimeInterval = 0.61, returning: Bool = false) {
     self.duration = duration
     self.returning = returning
     position = returning ? duration : 0
+    cooling = returning ? 1 : 0
   }
 
   mutating func advance(to timestamp: TimeInterval) -> Bool {
     // First keyboard focus can delay the first visible frame. Start on that frame.
     let step = max(0, timestamp - (previous ?? timestamp))
     previous = timestamp
+    // A change of mind halfway must not switch the colors at once.
+    cooling = min(1, max(0, cooling + (returning ? step : -step) / 0.12))
 
     if returning {
       position = max(0, position - step * 1.4)

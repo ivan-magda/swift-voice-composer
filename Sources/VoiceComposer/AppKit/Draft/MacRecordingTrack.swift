@@ -91,9 +91,38 @@
       }
     }
 
-    /// The player in the light of the theme. On the pale card it would fall apart unseen.
-    /// The symbol and the digits stand where the play button shows them.
-    func drawIgnited(in rect: NSRect, over play: ComposerButton) {
+    /// On the pale card the player would fall apart unseen, so it leaves in the light of the
+    /// theme. The symbol and the digits stand where the play button shows them.
+    func draw(in rect: NSRect, over play: ComposerButton, ignited: Bool) {
+      if ignited {
+        fillWithLight(rect)
+      }
+
+      NSGraphicsContext.saveGraphicsState()
+      let place = NSAffineTransform()
+      place.translateX(by: frame.minX, yBy: frame.minY)
+      place.concat()
+      waveform.drawBars(in: bounds, color: ignited ? .white : nil)
+      NSGraphicsContext.restoreGraphicsState()
+
+      guard let cell = play.cell as? NSButtonCell else {
+        return
+      }
+
+      // Playback stops before the player leaves.
+      let ink: NSColor = ignited ? .white : .labelColor
+      let symbol = ComposerButton.playbackSymbol("play.fill", color: ink)
+      symbol?.draw(in: cell.imageRect(forBounds: play.frame))
+
+      let digits = NSAttributedString(
+        string: play.title,
+        attributes: [.font: ComposerButton.playbackFont, .foregroundColor: ink]
+      )
+      let title = cell.titleRect(forBounds: play.frame)
+      digits.draw(at: NSPoint(x: title.minX, y: title.midY - digits.size().height / 2))
+    }
+
+    private func fillWithLight(_ rect: NSRect) {
       let palette = theme.palette(for: self)
       let colors = (0...6).compactMap { NSColor(cgColor: palette.bar(at: CGFloat($0) / 6)) }
       let capsule = NSBezierPath(
@@ -102,27 +131,6 @@
         yRadius: rect.height / 2
       )
       NSGradient(colors: colors)?.draw(in: capsule, angle: 0)
-
-      NSColor.white.setFill()
-      for bar in waveform.bars(in: bounds) {
-        let place = bar.offsetBy(dx: frame.minX, dy: frame.minY)
-        NSBezierPath(roundedRect: place, xRadius: 1.25, yRadius: 1.25).fill()
-      }
-
-      guard let cell = play.cell as? NSButtonCell else {
-        return
-      }
-
-      // Playback stops before the player leaves.
-      let symbol = ComposerButton.playbackSymbol("play.fill", color: .white)
-      symbol?.draw(in: cell.imageRect(forBounds: play.frame))
-
-      let digits = NSAttributedString(
-        string: play.title,
-        attributes: [.font: ComposerButton.playbackFont, .foregroundColor: NSColor.white]
-      )
-      let title = cell.titleRect(forBounds: play.frame)
-      digits.draw(at: NSPoint(x: title.minX, y: title.midY - digits.size().height / 2))
     }
 
     func disperse(in overlay: ComposerSurface, returning: Bool) {
@@ -228,16 +236,19 @@
     }
 
     override func drawBar(inside rect: NSRect, flipped: Bool) {
-      guard let bounds = controlView?.bounds else {
-        return
+      if let bounds = controlView?.bounds {
+        drawBars(in: bounds, color: nil)
       }
+    }
 
+    /// Without a color the bars show how much has been played.
+    func drawBars(in bounds: NSRect, color: NSColor?) {
       let fraction = doubleValue / maxValue
       let unplayed = NSColor.labelColor.withAlphaComponent(0.3)
 
       for bar in bars(in: bounds) {
         let played = bar.midX <= fraction * bounds.width
-        (played ? tint : unplayed).setFill()
+        (color ?? (played ? tint : unplayed)).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.25, yRadius: 1.25).fill()
       }
     }

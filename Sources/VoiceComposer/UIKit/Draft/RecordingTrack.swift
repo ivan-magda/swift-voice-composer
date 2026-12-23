@@ -302,32 +302,26 @@
       setNeedsLayout()
     }
 
-    /// The player in the light of the theme. A pale capsule would fall apart unseen.
-    func drawIgnited(in context: CGContext, symbol: UIImage?) {
-      let palette = theme.palette(for: self)
-      let colors = (0...6).map { palette.bar(at: CGFloat($0) / 6) } as CFArray
+    /// A pale capsule would fall apart unseen, so it leaves in the light of the theme.
+    func draw(in context: CGContext, symbol: UIImage?, ignited: Bool) {
       let radius = min(layer.cornerRadius, bounds.height / 2)
-
       context.addPath(UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath)
       context.clip()
-      if let light = CGGradient(colorsSpace: nil, colors: colors, locations: nil) {
-        context.drawLinearGradient(
-          light,
-          start: .zero,
-          end: CGPoint(x: bounds.maxX, y: 0),
-          options: []
-        )
+
+      if ignited {
+        fillWithLight(context)
+      } else {
+        context.setFillColor(resolved(.composerSurface))
+        context.fill(bounds)
       }
 
-      UIColor.white.setFill()
-      for bar in bars {
-        UIBezierPath(roundedRect: bar, cornerRadius: bar.width / 2).fill()
-      }
+      drawBars(in: context, ignited: ignited)
 
+      let ink: UIColor = ignited ? .white : .label.resolvedColor(with: traitCollection)
       let digits = clock.text.map { $0 as NSString }
       digits?.draw(
         at: clock.frame.origin,
-        withAttributes: [.font: clock.font as Any, .foregroundColor: UIColor.white]
+        withAttributes: [.font: clock.font as Any, .foregroundColor: ink]
       )
 
       if let symbol {
@@ -335,8 +329,47 @@
           x: playArea.midX - symbol.size.width / 2,
           y: playArea.midY - symbol.size.height / 2
         )
-        symbol.withTintColor(.white, renderingMode: .alwaysOriginal).draw(at: origin)
+        symbol.withTintColor(ink, renderingMode: .alwaysOriginal).draw(at: origin)
       }
+    }
+
+    private func fillWithLight(_ context: CGContext) {
+      let palette = theme.palette(for: self)
+      let colors = (0...6).map { palette.bar(at: CGFloat($0) / 6) } as CFArray
+      guard let light = CGGradient(colorsSpace: nil, colors: colors, locations: nil) else {
+        return
+      }
+
+      context.drawLinearGradient(
+        light,
+        start: .zero,
+        end: CGPoint(x: bounds.maxX, y: 0),
+        options: []
+      )
+    }
+
+    private func drawBars(in context: CGContext, ignited: Bool) {
+      let shape = UIBezierPath()
+      for bar in bars {
+        shape.append(UIBezierPath(roundedRect: bar, cornerRadius: bar.width / 2))
+      }
+
+      context.setFillColor(
+        ignited ? UIColor.white.cgColor : resolved(.label.withAlphaComponent(0.3))
+      )
+      context.addPath(shape.cgPath)
+      context.fillPath()
+
+      guard !ignited, playbackMask.frame.width > 0 else {
+        return
+      }
+
+      context.saveGState()
+      context.clip(to: playbackMask.frame)
+      context.setFillColor(resolved(tintColor))
+      context.addPath(shape.cgPath)
+      context.fillPath()
+      context.restoreGState()
     }
 
     func scatter(in container: ComposerSurface) {

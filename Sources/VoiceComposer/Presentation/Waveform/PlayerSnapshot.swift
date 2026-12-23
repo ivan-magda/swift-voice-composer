@@ -7,7 +7,17 @@
     var dustParent: CALayer? { bubble.layer }
     var playerLayers: [CALayer] { [playback.layer].compactMap { $0 } }
 
-    func snapshotPlayer() -> CGImage? {
+    func snapshotPlayer() -> PlayerPicture? {
+      guard let ignited = picturePlayer(ignited: true),
+        let settled = picturePlayer(ignited: false)
+      else {
+        return nil
+      }
+
+      return PlayerPicture(ignited: ignited, settled: settled)
+    }
+
+    private func picturePlayer(ignited: Bool) -> CGImage? {
       let scale = window?.backingScaleFactor ?? 2
       let size = playback.bounds.size
       guard
@@ -32,7 +42,10 @@
       defer { NSGraphicsContext.restoreGraphicsState() }
       NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
 
-      track.drawIgnited(in: playback.bounds, over: buttons.play)
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        track.draw(in: playback.bounds, over: buttons.play, ignited: ignited)
+      }
+
       return context.makeImage()
     }
   }
@@ -54,14 +67,24 @@
     }
 
     /// The play button is a sibling, but its glyph belongs to the same capsule.
-    func snapshotPlayer() -> CGImage? {
+    func snapshotPlayer() -> PlayerPicture? {
+      guard let ignited = picturePlayer(ignited: true),
+        let settled = picturePlayer(ignited: false)
+      else {
+        return nil
+      }
+
+      return PlayerPicture(ignited: ignited, settled: settled)
+    }
+
+    private func picturePlayer(ignited: Bool) -> CGImage? {
       let format = UIGraphicsImageRendererFormat()
       format.scale = traitCollection.displayScale
       format.preferredRange = .standard
       let renderer = UIGraphicsImageRenderer(bounds: track.bounds, format: format)
 
       return renderer.image { context in
-        track.drawIgnited(in: context.cgContext, symbol: playSymbol)
+        track.draw(in: context.cgContext, symbol: playSymbol, ignited: ignited)
       }.cgImage
     }
   }
