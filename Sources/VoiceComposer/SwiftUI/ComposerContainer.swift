@@ -13,6 +13,9 @@ final class ComposerContainer: ComposerContainerView {
   private(set) var composer: VoiceComposerView?
   private var measuredHeight: CGFloat?
   private var inset: Binding<CGFloat>?
+  #if !os(macOS)
+    private var lastPosition: CGFloat?
+  #endif
 
   func install(_ composer: VoiceComposerView, inset: Binding<CGFloat>) {
     self.composer = composer
@@ -55,6 +58,7 @@ final class ComposerContainer: ComposerContainerView {
   #else
     override func layoutSubviews() {
       super.layoutSubviews()
+      settleAfterLift()
       measureBar()
     }
 
@@ -64,6 +68,30 @@ final class ComposerContainer: ComposerContainerView {
     }
   #endif
 }
+
+#if !os(macOS)
+  // MARK: - Keyboard
+
+  extension ComposerContainer {
+    /// Some layouts lift the whole container above the keyboard after the guide has already
+    /// moved the panel. The rest of that first movement would push the panel out of its place.
+    private func settleAfterLift() {
+      let position = convert(bounds.origin, to: nil).y
+      let lifted = lastPosition.map { $0 != position } ?? false
+      lastPosition = position
+      guard lifted, UIView.inheritedAnimationDuration == 0 else {
+        return
+      }
+
+      for view in subviews {
+        for layer in [view.layer] + view.subviews.map(\.layer) {
+          layer.removeAnimation(forKey: "position")
+          layer.removeAnimation(forKey: "bounds.size")
+        }
+      }
+    }
+  }
+#endif
 
 // MARK: - Bar height
 
