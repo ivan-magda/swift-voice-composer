@@ -42,6 +42,8 @@
     }
 
     var plainText: String { text }
+    /// The panel shows it in a label of its own.
+    var placeholder = ""
     var inkLayer: CALayer? { layer }
     var theme = VoiceComposerTheme.accent {
       didSet {

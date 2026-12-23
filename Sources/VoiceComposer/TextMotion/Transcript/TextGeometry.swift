@@ -4,9 +4,11 @@ import QuartzCore
 #if os(macOS)
   import AppKit
   typealias InkColor = NSColor
+  typealias InkFont = NSFont
 #else
   import UIKit
   typealias InkColor = UIColor
+  typealias InkFont = UIFont
 #endif
 
 @MainActor
@@ -76,6 +78,28 @@ struct TextGeometry {
         }
         return frame.minY <= visible.maxY
       }
+    }
+  }
+
+  func bitmap(of placeholder: String, font: InkFont) -> InkBitmap? {
+    let size = CGSize(width: viewport.width - 2 * origin.x, height: viewport.height)
+    let place = CGRect(origin: origin, size: size)
+    return InkBitmap.render(viewport, scale: scale) { context in
+      #if os(macOS)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let color = InkColor.placeholderTextColor
+      #else
+        UIGraphicsPushContext(context)
+        defer { UIGraphicsPopContext() }
+        let color = InkColor.secondaryLabel
+      #endif
+
+      (placeholder as NSString).draw(
+        in: place,
+        withAttributes: [.font: font, .foregroundColor: color]
+      )
     }
   }
 

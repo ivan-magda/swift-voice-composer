@@ -107,6 +107,26 @@
       withExtendedLifetime(window) {}
     }
 
+    @Test func theInvitationToSpeakDissolvesUnderTheFirstWord() throws {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+      let field = TranscriptField(frame: CGRect(x: 0, y: 0, width: 300, height: 46))
+      field.font = .preferredFont(forTextStyle: .body)
+      field.placeholder = "Listening…"
+      window.addSubview(field)
+      field.showTranscript("", provisional: true)
+      field.layoutIfNeeded()
+
+      // when
+      field.showTranscript("Hello", provisional: true)
+      field.layoutIfNeeded()
+
+      // then
+      let overlays = (field.layer.superlayer?.sublayers ?? []).flatMap { $0.sublayers ?? [] }
+      #expect(overlays.contains { $0.animation(forKey: "dissolve") != nil })
+      withExtendedLifetime(window) {}
+    }
+
     @Test func theFinishedTakeKeepsItsSymbolWhileTheNextOnePrepares() throws {
       // given
       let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 390, height: 700))

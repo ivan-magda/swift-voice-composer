@@ -105,6 +105,9 @@ final class TranscriptMotion {
       departure = old
       plan.refocus(words, at: lastUpdate + 0.12)
     } else if !restoringOriginal {
+      if previous.isEmpty && !words.isEmpty && now >= plan.notBefore {
+        departure = InkDeparture(placeholderOf: field, at: now)
+      }
       plan.transcribe(words, replacing: previous, provisional: provisional, at: lastUpdate)
     }
     clearOverlay()

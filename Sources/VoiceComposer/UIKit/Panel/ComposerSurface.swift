@@ -251,6 +251,7 @@
         state.voice?.recognition.isPending == true
         ? ComposerLabel.partial.title : state.inputLabel.title
       placeholder.text = state.prompt.title
+      field.placeholder = state.prompt.title
       if state.isOpening && !previous.isOpening && presented {
         placeholder.layer.add(.appearance(after: 0.25), forKey: "composerPreparing")
       }

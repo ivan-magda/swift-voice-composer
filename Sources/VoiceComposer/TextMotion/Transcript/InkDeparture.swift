@@ -25,23 +25,24 @@ struct InkDeparture {
       .filter { $0.birth > now }
       .compactMap { geometry.textRange($0.range) }
 
-    // The panel can change outside a layout pass, where text would take a default appearance.
-    var bitmap: InkBitmap?
-    #if os(macOS)
-      field.effectiveAppearance.performAsCurrentDrawingAppearance {
-        bitmap = geometry.bitmap()
-      }
-    #else
-      field.traitCollection.performAsCurrent {
-        bitmap = geometry.bitmap()
-      }
-    #endif
-
-    guard let bitmap else {
+    guard let bitmap = Self.capture(field, { geometry.bitmap() }) else {
       return nil
     }
 
     image = bitmap.erasing(unseen.flatMap(geometry.rectangles))
+    viewport = geometry.viewport
+    self.time = time
+  }
+
+  /// The invitation to speak, which the first word takes the place of.
+  init?(placeholderOf field: TranscriptField, at time: TimeInterval) {
+    guard field.animatesInk, let font = field.font, let geometry = TextGeometry(field),
+      let bitmap = Self.capture(field, { geometry.bitmap(of: field.placeholder, font: font) })
+    else {
+      return nil
+    }
+
+    image = bitmap
     viewport = geometry.viewport
     self.time = time
   }
@@ -54,5 +55,27 @@ struct InkDeparture {
 
     let place = image.moved(from: viewport.origin, to: current.origin)
     InkLayers.dissolve(place, in: parent, at: time)
+  }
+}
+
+// MARK: - Appearance
+
+extension InkDeparture {
+  /// The panel can change outside a layout pass, where text would take a default appearance.
+  private static func capture(
+    _ field: TranscriptField,
+    _ draw: () -> InkBitmap?
+  ) -> InkBitmap? {
+    var bitmap: InkBitmap?
+    #if os(macOS)
+      field.effectiveAppearance.performAsCurrentDrawingAppearance {
+        bitmap = draw()
+      }
+    #else
+      field.traitCollection.performAsCurrent {
+        bitmap = draw()
+      }
+    #endif
+    return bitmap
   }
 }
