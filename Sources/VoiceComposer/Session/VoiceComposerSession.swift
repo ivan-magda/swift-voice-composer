@@ -15,12 +15,15 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
   private(set) var state = ComposerState()
   private(set) weak var observer: (any ComposerObserver)?
   let media: any ComposerMedia
+  private let defaults: UserDefaults?
   private var enhancement: Task<Void, Never>?
   private var processingEvents = false
   private var pending: [ComposerEvent] = []
 
-  init(media: any ComposerMedia) {
+  /// Without `defaults` nothing is remembered, and every session explains itself again.
+  init(media: any ComposerMedia, defaults: UserDefaults? = nil) {
     self.media = media
+    self.defaults = defaults
     media.emit = { [weak self] in self?.send($0) }
   }
 
@@ -82,6 +85,7 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     processingEvents = true
     defer { processingEvents = false }
     while !pending.isEmpty {
+      refreshExplanation()
       var effects = state.transition(pending.removeFirst())
       // Freeze the timestamp before a panel redraw can move the recording boundary.
       if case .pause? = effects.first {
@@ -117,7 +121,23 @@ extension VoiceComposerSession {
     }
 
     observer?.render()
+    rememberExplanation()
   }
+
+  /// One explanation is enough for a person, but it stays for the whole visit to the editor.
+  private func refreshExplanation() {
+    if state.stage != .editing {
+      state.explainsEditing = defaults?.bool(forKey: Self.explanationKey) != true
+    }
+  }
+
+  private func rememberExplanation() {
+    if observer != nil && state.status == .warning {
+      defaults?.set(true, forKey: Self.explanationKey)
+    }
+  }
+
+  private static let explanationKey = "VoiceComposer.explainedEditing"
 
   private func perform(_ effect: ComposerEffect) {
     switch effect {

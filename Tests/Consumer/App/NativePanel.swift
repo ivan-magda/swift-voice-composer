@@ -36,7 +36,7 @@ extension NativePanel {
   private func makeContainer() -> NativeView {
     let container = NativeView()
     var configuration = VoiceComposerConfiguration()
-    configuration.submissionMode = .textAndAudio(.directActions)
+    configuration.submissionMode = .textAndAudio(primary: .audio)
 
     let panel = VoiceComposerView(
       overlayContainer: container,

@@ -18,7 +18,6 @@ struct ComposerStateTests {
     #expect(state.offersPlayback)
     #expect(!state.canResume)
     #expect(state.confirm(.text).isEmpty)
-    #expect(state.confirm(.audio).isEmpty)
     #expect(state.transition(.action(.editor(.openEditor(offset: 2)))).isEmpty)
     #expect(state.transition(.action(.editor(.enhance))).isEmpty)
 
@@ -50,9 +49,9 @@ struct ComposerStateTests {
     #expect(state.confirm(.text).submittedTexts == ["Full\nmessage"])
   }
 
-  @Test func firstDirectActionWinsEvenIfReceiverFails() throws {
+  @Test func firstActionWinsEvenIfReceiverFails() throws {
     // given
-    var state = ComposerState(mode: .textAndAudio(.directActions))
+    var state = ComposerState()
     let segment = try state.record()
     state.stop(attempt: segment)
     state.readyAudio(attempt: segment)
@@ -124,11 +123,10 @@ struct ComposerStateTests {
     #expect(state.position == 1)
   }
 
-  @Test func resumeKeepsChoiceAndStopsPlayback() throws {
+  @Test func resumeStopsPlaybackAndOffersBothResultsAgain() throws {
     // given
     var state = ComposerState()
     let first = try state.review()
-    state.send(.action(.select(.audio)))
     state.send(.action(.player(.togglePlayback)))
     guard case .starting(let player) = state.playback else {
       Issue.record("Expected the player to start")
@@ -150,9 +148,7 @@ struct ComposerStateTests {
     // then
     #expect(state.position == 0)
     #expect(state.voice?.transcript == "At seven. By the station.")
-    #expect(state.selection == .audio)
     #expect(state.canSubmit(.audio))
-    #expect(!state.canSubmit(.text))
   }
 
   @Test func cancelBeforePermissionPreservesPreviousRecording() throws {
@@ -211,7 +207,7 @@ struct ComposerStateTests {
 
   @Test func incompleteAudioIsPlayableButNeverSubmitted() throws {
     // given
-    var state = ComposerState(mode: .textAndAudio(.directActions))
+    var state = ComposerState()
     let id = try state.record()
     state.stop(attempt: id)
 

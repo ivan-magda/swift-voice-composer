@@ -58,18 +58,16 @@
       surface.display(state)
 
       // then
-      #expect(!surface.bubble.isHidden)
+      #expect(!surface.scroll.isHidden)
       #expect(surface.field.placeholder == ComposerLabel.preparing.title)
       #expect(!surface.field.isEditable)
     }
 
     @Test
-    func theTimelineGrowsOutOfTheFieldBesideAnAccessory() throws {
+    func theFieldGrowsIntoTheCardAboveItsLowerEdge() throws {
       // given
       let fixture = try ComposerWindow()
       let surface = fixture.surface
-      fixture.bar.leadingView = NSButton(title: "Date", target: nil, action: nil)
-      fixture.content.layoutSubtreeIfNeeded()
       let field = surface.bubble.frame
       // Commits the layers, so an earlier frame is on record when the take starts.
       CATransaction.flush()
@@ -79,13 +77,14 @@
       fixture.content.layoutSubtreeIfNeeded()
 
       // then
-      let motion = surface.playback.layer?.animation(forKey: "composerMove") as? CAAnimationGroup
+      let card = surface.bubble.frame
+      let motion = surface.bubble.layer?.animation(forKey: "composerMove") as? CAAnimationGroup
       let steps = try #require(motion?.animations as? [CABasicAnimation])
-      let start = try #require(steps.first { $0.keyPath == "position" }?.fromValue as? NSPoint)
       let size = try #require(steps.first { $0.keyPath == "bounds.size" }?.fromValue as? NSSize)
-      #expect(field.minX > surface.playback.frame.minX)
-      #expect(start.x == field.minX)
-      #expect(size.width == field.width)
+      #expect(size.height == field.height)
+      #expect(card.height > field.height)
+      #expect(card.maxY == field.maxY)
+      #expect(card.contains(surface.playback.frame))
     }
 
     @Test
@@ -132,7 +131,29 @@
       let point = NSPoint(x: trash.midX, y: trash.midY)
       let covering = departures.subviews.contains { $0.frame.contains(point) }
       #expect(covering)
-      #expect(surface.hitTest(surface.convert(point, to: surface.superview)) == nil)
+      let hit = surface.hitTest(surface.convert(point, to: surface.superview))
+      #expect(hit?.isDescendant(of: departures) != true)
+    }
+
+    /// The button stands on the card, so a layer beside the card ends up behind it.
+    @Test
+    func theAcceptedSymbolFliesOverTheCard() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      let receiver = Receiver()
+      fixture.bar.delegate = receiver
+      try fixture.review()
+      surface.buttons.submitText.performClick(nil)
+      let attempt = try #require(fixture.session.state.submission)
+
+      // when
+      fixture.session.send(.submitted(id: attempt, result: .accepted))
+
+      // then
+      let flight = surface.layer?.sublayers?.first { $0.animation(forKey: "accepted") != nil }
+      let card = try #require(surface.bubble.layer)
+      #expect(try #require(flight).zPosition > card.zPosition)
     }
 
     @Test
@@ -176,8 +197,9 @@
 
       // then
       #expect(fixture.session.phase == .reviewing)
-      #expect(surface.bubble.alphaValue == 1)
-      #expect(surface.bubble.frame.maxY <= surface.playback.frame.minY)
+      #expect(surface.scroll.alphaValue == 1)
+      let words = surface.scroll.convert(surface.scroll.bounds, to: surface)
+      #expect(words.maxY <= surface.playback.frame.minY)
       #expect(surface.field.string == "Room at seven")
     }
 

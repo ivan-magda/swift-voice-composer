@@ -70,7 +70,6 @@ struct ComposerEditingTests {
     // given
     var state = ComposerState()
     _ = try state.review()
-    state.send(.action(.select(.audio)))
     state.send(.action(.editor(.openEditor(offset: 3))))
 
     // when
@@ -80,7 +79,7 @@ struct ComposerEditingTests {
     #expect(state.canReturn)
     #expect(!state.canSubmit(.text))
     state.send(.action(.editor(.returnToRecording)))
-    #expect(state.selection == .audio)
+    #expect(state.canSubmit(.audio))
     state.send(.action(.editor(.openEditor(offset: 3))))
     state.input("At eight.")
     state.input("At seven.")
@@ -89,6 +88,23 @@ struct ComposerEditingTests {
     #expect(!state.canReturn)
     #expect(state.voice == nil)
     #expect(state.confirm(.text).submittedTexts == ["At seven."])
+  }
+
+  @Test func theNextDraftOfTheHostIsNotSpoken() throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.send(.externalText("Next"))
+
+    // when
+    state.send(.action(.editor(.openEditor(offset: 0))))
+    state.input("At eight.")
+    #expect(state.isSpoken)
+    state.send(.action(.discard))
+
+    // then
+    #expect(state.editor.text == "Next")
+    #expect(!state.isSpoken)
   }
 
   @Test func staleSuggestionCannotReplaceIdenticalRetypedText() throws {

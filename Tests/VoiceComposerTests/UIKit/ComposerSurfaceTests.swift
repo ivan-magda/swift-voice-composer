@@ -31,14 +31,16 @@
     }
 
     @Test(arguments: [
-      SubmissionStyle.directActions,
-      .formatPicker(defaultFormat: .audio),
+      SubmissionMode.textAndAudio(primary: .text),
+      .textAndAudio(primary: .audio),
+      .textOnly,
+      .audioOnly,
     ])
-    func pauseLocationDoesNotBecomeConfirmation(style: SubmissionStyle) throws {
+    func pauseLocationDoesNotBecomeConfirmation(mode: SubmissionMode) throws {
       // given
       let fixture = try PanelFixture()
       let panel = fixture.panel
-      panel.configuration.submissionMode = .textAndAudio(style)
+      panel.configuration.submissionMode = mode
       let surface = fixture.surface
       fixture.session.send(.action(.capture(.start)))
       surface.layoutIfNeeded()
@@ -49,10 +51,9 @@
       surface.layoutIfNeeded()
 
       // then
-      #expect(!surface.actions.submit.frame.contains(point))
-      #expect(
-        !surface.actions.submitText.frame.contains(point) || surface.actions.submitText.isHidden
-      )
+      for button in [surface.actions.submitText, surface.actions.submitAudio] {
+        #expect(button.isHidden || !button.frame.contains(point))
+      }
     }
 
     @Test func recordingDigitsLeaveWithThePauseAndReturnWithTheNextTake() throws {
@@ -129,7 +130,7 @@
       let panel = fixture.panel
       panel.leadingView = UIButton()
       let surface = fixture.surface
-      var state = ComposerState(mode: .textAndAudio(.directActions))
+      var state = ComposerState()
       _ = try state.review()
       state.send(.action(.editor(.openEditor(offset: 0))))
       surface.display(state)
@@ -241,7 +242,7 @@
       surface.layoutIfNeeded()
 
       // when
-      feedback.source = surface.actions.submit
+      feedback.source = surface.actions.submitText
       session.send(
         .action(
           .submit(.text) { _ in
@@ -253,7 +254,7 @@
         )
       )
 
-      #expect(feedback.rim?.superlayer === surface.actions.submit.layer)
+      #expect(feedback.rim?.superlayer === surface.actions.submitText.layer)
       #expect(feedback.flight == nil)
 
       fixture.panel.isHidden = true
@@ -298,39 +299,26 @@
       withExtendedLifetime(fixture) {}
     }
 
-    @Test func aBlackThemeKeepsItsPlayerNeutral() {
-      // given
-      let track = RecordingTrack()
-
-      // when
-      track.tintColor = .black
-
-      // then
-      var saturation: CGFloat = 1
-      var brightness: CGFloat = 1
-      track.playerColor.getHue(nil, saturation: &saturation, brightness: &brightness, alpha: nil)
-      #expect(saturation == 0)
-      #expect(brightness == 0)
-    }
-
-    @Test func longTranscriptKeepsOneWidthThroughPauseAndEdit() throws {
+    @Test(arguments: [SubmitButtonStyle.iconOnly, .titleAndIcon])
+    func longTranscriptKeepsOneColumnThroughPauseAndEdit(style: SubmitButtonStyle) throws {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())
       let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 320, height: 500))
       surface.owner = panel
       var state = ComposerState()
+      state.configuration.submitButtonStyle = style
       let id = try state.record()
       let words = String(repeating: "By the station ", count: 35)
       state.send(.recognized(attempt: id, update: .partial(words)))
       surface.display(state)
       surface.layoutIfNeeded()
-      let width = surface.field.bounds.width
+      let width = surface.field.textContainer.size.width
 
       // when
       state.stop(attempt: id)
       surface.display(state)
       surface.layoutIfNeeded()
-      #expect(surface.field.bounds.width == width)
+      #expect(surface.field.textContainer.size.width == width)
 
       state.readyAudio(attempt: id)
       state.send(.recognized(attempt: id, update: .final(words)))
@@ -340,7 +328,7 @@
       surface.layoutIfNeeded()
 
       // then
-      #expect(surface.field.bounds.width == width)
+      #expect(surface.field.textContainer.size.width == width)
       #expect(surface.field.text == words)
       #expect(surface.field.selectedRange.location == 3)
       #expect(surface.field.contentSize.height > surface.field.bounds.height)
@@ -348,7 +336,7 @@
   }
 
   @MainActor
-  private struct PanelFixture {
+  struct PanelFixture {
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 660))
     let media = MediaScript()
     let session: VoiceComposerSession

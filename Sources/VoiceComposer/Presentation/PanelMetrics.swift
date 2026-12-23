@@ -9,6 +9,11 @@ enum PanelMetrics {
     static let gap: CGFloat = 6
     static let cornerRadius: CGFloat = 16
     static let bottomInset: CGFloat = 9
+    /// Around the row of buttons inside the card.
+    static let actionInset: CGFloat = 4
+    /// Between buttons that must not be mistaken for each other.
+    static let separation: CGFloat = 10
+    static let minimumTrackWidth: CGFloat = 44
     static let minimumFieldWidth: CGFloat = 120
   #else
     static let control: CGFloat = 46
@@ -16,6 +21,10 @@ enum PanelMetrics {
     static let gap: CGFloat = 8
     static let cornerRadius: CGFloat = control / 2
     static let bottomInset: CGFloat = 8
+    /// Around a button that stands inside the card or the player.
+    static let actionInset: CGFloat = 4
+    static let minimumSpokenColumn: CGFloat = 160
+    static let minimumTrackWidth: CGFloat = 60
     static let minimumFieldWidth: CGFloat = 120
   #endif
 
@@ -23,6 +32,9 @@ enum PanelMetrics {
   static let maximumWidth: CGFloat = 680
   static let toolGap: CGFloat = 6
   static let accessoryGap: CGFloat = 6
+
+  /// A button that stands inside the card or the player.
+  static let innerControl = control - 2 * actionInset
 
   /// From one row of controls to the next.
   static let row = control + gap

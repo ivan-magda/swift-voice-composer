@@ -101,12 +101,15 @@ struct EditorState {
 struct ComposerState {
   var configuration = VoiceComposerConfiguration()
   var draftMode: SubmissionMode?
-  var selection: MessageFormat?
   var stage = VoiceComposerPhase.idle
   var voice: VoiceDraft?
+  /// The draft began as speech. It stays true after an edit retires the recording.
+  var isSpoken = false
   var pendingStart: UUID?
   var delayedStart: UUID?
   var editor = EditorState()
+  /// The person has yet to learn that an edit retires the recording.
+  var explainsEditing = true
   var playback = PlaybackState.stopped
   var position: TimeInterval = 0
   var submission: UUID?
@@ -209,7 +212,7 @@ struct ComposerState {
       return format == .text && allowsText && !editor.isComposing && !editor.text.isBlank
     }
 
-    guard phase == .reviewing, let voice, selection == nil || selection == format else {
+    guard phase == .reviewing, let voice else {
       return false
     }
 

@@ -88,6 +88,8 @@
       line.lineWidth = 2
       line.lineCap = .round
       line.opacity = 0.9
+      // Glass draws above the layers that are added to its button.
+      line.zPosition = 1
       parent.addSublayer(line)
       rim = line
       align()
@@ -149,6 +151,8 @@
       shape.fillColor = nil
       shape.path = symbol(for: action)
       shape.opacity = 0
+      // The button stands on the card, whose layer would cover the flight.
+      shape.zPosition = 1
 
       CATransaction.begin()
       CATransaction.setCompletionBlock {
@@ -171,7 +175,7 @@
     ) -> CAAnimation {
       let rise = CABasicAnimation(keyPath: "position.y")
       rise.fromValue = center.y - 4
-      rise.toValue = center.y - height * (action == .send ? 1 : 0.4)
+      rise.toValue = center.y - height
 
       let fade = CAKeyframeAnimation(keyPath: "opacity")
       fade.values = [0, 1, 0.9, 0]

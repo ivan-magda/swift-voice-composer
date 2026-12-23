@@ -55,7 +55,7 @@ struct ComposerCoordinatorTests {
     #expect(session.phase == .idle)
 
     // when
-    configuration.submissionMode = .textAndAudio(.directActions)
+    configuration.submissionMode = .textAndAudio()
     session.send(.configure(configuration))
 
     // then

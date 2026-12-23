@@ -12,15 +12,12 @@
     }
 
     private let visible: Set<UIView>
-    /// Buttons that stay on screen but turn into another control.
-    private let replaced: Set<UIView>
     private let departures: [Departure]
     private let height: CGFloat
 
     init(in surface: ComposerSurface, from previous: ComposerState) {
       visible = Set(Self.controls(of: surface).filter { !$0.isHidden })
       height = surface.standingHeight
-      replaced = Self.replacedControls(of: surface, from: previous)
       departures = Self.departures(from: surface, previous: previous)
     }
 
@@ -42,9 +39,7 @@
     }
 
     func prepare(_ surface: ComposerSurface, from previous: ComposerState) {
-      let persistent = Self.controls(of: surface).filter { control in
-        visible.contains(control) && !replaced.contains(control)
-      }
+      let persistent = Self.controls(of: surface).filter(visible.contains)
       let origins = (Self.anchors(of: surface) + persistent).map { ($0, $0.frame) }
       let field = surface.bubble.frame
       let standing = surface.standingHeight
@@ -69,11 +64,6 @@
         }
       }
 
-      // The departing copies already show what these buttons were.
-      for case let button as PanelButton in replaced {
-        button.finishExchange()
-      }
-
       arrive(on: surface, from: previous)
       depart(from: surface, previous: previous)
     }
@@ -82,27 +72,6 @@
   // MARK: - Before the change
 
   extension PanelTransition {
-    private static func replacedControls(
-      of surface: ComposerSurface,
-      from previous: ComposerState
-    ) -> Set<UIView> {
-      let next = surface.state
-      var replaced: Set<UIView> = []
-
-      // With direct actions the same button sends audio, then the edited text.
-      if previous.usesDirectActions && previous.showsPlayer != next.showsPlayer {
-        replaced.insert(surface.actions.submit)
-      }
-
-      // Without text the same button is a whole row at rest and a circle while recording.
-      let startsOrEnds = (previous.stage == .idle) != (next.stage == .idle)
-      if next.mode == .audioOnly && startsOrEnds {
-        replaced.insert(surface.actions.capture)
-      }
-
-      return replaced
-    }
-
     private static func departures(
       from surface: ComposerSurface,
       previous: ComposerState
@@ -158,6 +127,11 @@
         let size = titled ? view.frame.size : frame.size
         view.frame = CGRect(origin: frame.origin, size: size).offsetBy(dx: 0, dy: shift)
 
+        if view === surface.actions.submitText {
+          // It is smaller inside the card than beside the editor.
+          view.center = CGPoint(x: frame.midX, y: frame.midY + shift)
+        }
+
         if view is PanelButton {
           view.layoutIfNeeded()
         }
@@ -175,8 +149,8 @@
     private static func controls(of surface: ComposerSurface) -> [UIView] {
       let actions = surface.actions
       return [
-        surface.track, surface.picker, surface.status, actions.capture, actions.remove,
-        actions.play, actions.submit, actions.submitText, actions.enhance, actions.restore,
+        surface.track, surface.status, actions.capture, actions.remove,
+        actions.play, actions.submitText, actions.submitAudio, actions.enhance, actions.restore,
         actions.undoEnhancement, actions.review,
       ]
     }
@@ -209,14 +183,13 @@
   extension PanelTransition {
     private func arrive(on surface: ComposerSurface, from previous: ComposerState) {
       for control in Self.controls(of: surface) where !control.isHidden {
-        guard !visible.contains(control) || replaced.contains(control),
+        guard !visible.contains(control),
           let delay = arrivalDelay(of: control, on: surface, from: previous)
         else {
           continue
         }
 
-        let isRow = control === surface.actions.capture && surface.state.stage == .idle
-        let wide = isRow || control === surface.status || control === surface.picker
+        let wide = control === surface.status
         control.layer.add(.appearance(after: delay), forKey: "composerEntrance")
         control.layer.add(
           .arrival(of: "transform.scale", from: wide ? 0.94 : 0.6, after: delay),
@@ -242,15 +215,12 @@
         return nil
       case actions.enhance where surface.drop.isRising:
         return nil
-      case actions.capture where surface.state.stage == .idle && replaced.contains(control):
-        // The row of buttons fades straight into the one that takes its place.
-        return 0
       case actions.play:
         return 0.06
       case surface.status, actions.restore:
         // The card first has to sink from under the place where these two appear.
         return entersEditor(surface, from: previous) ? 0.24 : 0.12
-      case actions.submit, actions.submitText, surface.picker:
+      case actions.submitText, actions.submitAudio:
         return returns ? 0.24 : 0.14
       default:
         return returns ? 0.20 : 0.08
@@ -265,18 +235,14 @@
       for departure in departures {
         let view = departure.view
         let clears = view === surface.viewport
-        guard view.isHidden || replaced.contains(view) || clears else {
+        guard view.isHidden || clears else {
           continue
         }
 
-        // Particles already carry the player away.
+        // The pale player only uncovers its burning picture, which the particles carry away.
         let isPlayer = view === surface.track || view === surface.actions.play
-        guard !(crumbles && isPlayer) else {
-          continue
-        }
-
-        if clears {
-          // The placeholder waits until the sent words have left its line.
+        if clears || (view === surface.track && surface.state.stage == .idle) {
+          // The placeholder waits until the sent words or the player have left its line.
           surface.placeholder.layer.add(.appearance(after: 0.16), forKey: "composerEntrance")
         }
 
@@ -290,8 +256,7 @@
           copy.layoutIfNeeded()
         }
 
-        let isRow = view === surface.actions.capture && previous.stage == .idle
-        let keepsSize = isRow || clears || view === surface.track
+        let keepsSize = clears || view === surface.track || (crumbles && isPlayer)
         // The field lands where the timeline was.
         let duration = clears ? 0.24 : 0.16
         Self.fadeOut(copy, duration: duration, rises: accepted, shrinks: !keepsSize)

@@ -78,7 +78,11 @@ struct DemoWindow: View {
               Button(action: document.insertDate) {
                 Label("Insert date", systemImage: "calendar.badge.plus")
                   .labelStyle(.iconOnly)
-                  .frame(minWidth: 44, minHeight: 44)
+                  #if os(iOS)
+                    .frame(minWidth: 44, minHeight: 44)
+                  #else
+                    .frame(minWidth: 28, minHeight: 28)
+                  #endif
                   .contentShape(.rect)
               }
               .buttonStyle(.plain)

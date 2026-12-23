@@ -11,7 +11,7 @@ final class VoiceComposerFlowTests: XCTestCase {
 
     // when
     app.buttons["voiceComposer.capture"].tap()
-    XCTAssertTrue(app.segmentedControls["voiceComposer.format"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["voiceComposer.submitText"].waitForExistence(timeout: 5))
     XCTAssertFalse(field.exists)
     app.buttons["voiceComposer.remove"].tap()
 
@@ -22,7 +22,7 @@ final class VoiceComposerFlowTests: XCTestCase {
     XCTAssertEqual(field.value as? String, "Coffee at eight")
   }
 
-  func testAudioOnlyNeverOffersAFieldOrSelector() {
+  func testAudioOnlyNeverOffersText() {
     // given
     let app = launch("-audio-only")
     let field = app.descendants(matching: .any)["voiceComposer.input"]
@@ -32,11 +32,11 @@ final class VoiceComposerFlowTests: XCTestCase {
 
     // when
     app.buttons["voiceComposer.capture"].tap()
-    let submit = app.buttons["voiceComposer.submit"]
+    let submit = app.buttons["voiceComposer.submitAudio"]
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
 
     // then
-    XCTAssertFalse(app.segmentedControls["voiceComposer.format"].exists)
+    XCTAssertFalse(app.buttons["voiceComposer.submitText"].exists)
     XCTAssertFalse(field.exists)
     XCTAssertFalse(app.buttons["voiceComposer.enhance"].exists)
     XCTAssertEqual(submit.label, "Send voice message")
@@ -62,38 +62,36 @@ final class VoiceComposerFlowTests: XCTestCase {
     XCTAssertFalse(app.buttons["Pause recording"].exists)
   }
 
-  func testFormatPicker() {
+  func testVoiceIsSentFromThePlayer() {
     // given
     let app = launch()
     let capture = app.buttons["voiceComposer.capture"]
-    let submit = app.buttons["voiceComposer.submit"]
-    let picker = app.segmentedControls["voiceComposer.format"]
+    let sendText = app.buttons["voiceComposer.submitText"]
+    let sendAudio = app.buttons["voiceComposer.submitAudio"]
     capture.tap()
     XCTAssertTrue(app.buttons["Pause recording"].waitForExistence(timeout: 5))
-    XCTAssertFalse(submit.exists)
-    XCTAssertFalse(picker.exists)
+    XCTAssertFalse(sendText.exists)
+    XCTAssertFalse(sendAudio.exists)
     snapshot("Recording")
 
     // when
     capture.tap()
-    XCTAssertTrue(picker.waitForExistence(timeout: 5))
-    XCTAssertTrue(picker.buttons["Text"].isSelected)
-    picker.buttons["Audio"].tap()
-    XCTAssertEqual(submit.label, "Send voice message")
-    snapshot("Audio")
+    XCTAssertTrue(sendAudio.waitForExistence(timeout: 5))
+    XCTAssertEqual(sendText.label, "Send text")
+    XCTAssertEqual(sendAudio.label, "Send voice message")
+    snapshot("Paused")
     app.buttons["voiceComposer.play"].tap()
     XCTAssertTrue(app.buttons["Add to recording"].waitForExistence(timeout: 5))
     waitUntilEnabled(capture)
     capture.tap()
     XCTAssertTrue(app.buttons["Pause recording"].waitForExistence(timeout: 5))
-    XCTAssertFalse(submit.exists)
+    XCTAssertFalse(sendAudio.exists)
     capture.tap()
 
     // then
-    XCTAssertTrue(picker.waitForExistence(timeout: 5))
-    XCTAssertTrue(picker.buttons["Audio"].isSelected)
-    waitUntilEnabled(submit)
-    submit.tap()
+    XCTAssertTrue(sendAudio.waitForExistence(timeout: 5))
+    waitUntilEnabled(sendAudio)
+    sendAudio.tap()
     XCTAssertTrue(app.buttons["Start recording"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Play recording"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["demo.acceptedAudio"].exists)
@@ -102,7 +100,7 @@ final class VoiceComposerFlowTests: XCTestCase {
 
   func testEnhancementAndReturn() {
     // given
-    let app = launch("-native", "-direct")
+    let app = launch("-native")
     let capture = app.buttons["voiceComposer.capture"]
     capture.tap()
     XCTAssertTrue(app.buttons["Pause recording"].waitForExistence(timeout: 5))
@@ -115,22 +113,21 @@ final class VoiceComposerFlowTests: XCTestCase {
     let confirmText = app.buttons["voiceComposer.submitText"]
     XCTAssertTrue(confirmText.isEnabled)
     XCTAssertEqual(confirmText.label, "Send text")
-    snapshot("Direct actions")
+    snapshot("Transcript")
 
     // when
     improve.tap()
     let restore = app.buttons["voiceComposer.restore"]
     XCTAssertTrue(restore.waitForExistence(timeout: 5))
-    let submit = app.buttons["voiceComposer.submit"]
-    waitUntilEnabled(submit)
-    XCTAssertEqual(submit.label, "Send text")
+    waitUntilEnabled(confirmText)
+    XCTAssertFalse(app.buttons["voiceComposer.submitAudio"].exists)
     snapshot("Enhanced")
     restore.tap()
 
     // then
     XCTAssertTrue(confirmText.waitForExistence(timeout: 5))
     XCTAssertFalse(restore.exists)
-    XCTAssertEqual(submit.label, "Send voice message")
+    XCTAssertTrue(app.buttons["voiceComposer.submitAudio"].exists)
     confirmText.tap()
     let original = "Let’s meet, let’s meet at seven by the station."
     XCTAssertTrue(app.staticTexts[original].waitForExistence(timeout: 5))
@@ -153,8 +150,8 @@ final class VoiceComposerFlowTests: XCTestCase {
 
     // then
     XCTAssertFalse(restore.exists)
-    XCTAssertFalse(app.segmentedControls["voiceComposer.format"].exists)
-    XCTAssertEqual(app.buttons["voiceComposer.submit"].label, "Send text")
+    XCTAssertFalse(app.buttons["voiceComposer.submitAudio"].exists)
+    XCTAssertEqual(app.buttons["voiceComposer.submitText"].label, "Send text")
   }
 
   func testMultilineRetryInNotes() {
@@ -163,7 +160,7 @@ final class VoiceComposerFlowTests: XCTestCase {
     let field = app.textViews["voiceComposer.input"]
     field.tap()
     field.typeText("Seven\nEight")
-    let submit = app.buttons["voiceComposer.submit"]
+    let submit = app.buttons["voiceComposer.submitText"]
 
     // when
     submit.tap()

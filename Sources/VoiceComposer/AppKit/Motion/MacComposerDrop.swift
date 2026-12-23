@@ -1,10 +1,15 @@
 #if os(macOS)
   import AppKit
 
-  /// The moving surface is separate from the final card. Its text never stretches
+  /// The moving surface is separate from the final one. Its text never stretches
   /// through the narrow neck of the drop, and the text system keeps its final width.
-  final class ComposerDrop: NSView {
-    private let material: NSView
+  final class ComposerDrop: PanelBackground {
+    /// Glass opens into a tool above the card.
+    private let glass: NSView
+    /// Light leaves the microphone and opens where the words will come.
+    private let light = CAGradientLayer()
+    /// The light has no edge. It is dense in the middle and thins out toward its outline.
+    private let softness = CAGradientLayer()
     private let clock = ComposerDisplayLink()
     private weak var source: NSView?
     private weak var destination: NSView?
@@ -13,20 +18,30 @@
 
     override init(frame: NSRect) {
       if #available(macOS 26, *) {
-        material = NSGlassEffectView()
+        glass = NSGlassEffectView()
       } else {
         let effect = NSVisualEffectView()
         effect.blendingMode = .withinWindow
         effect.material = .popover
         effect.wantsLayer = true
         effect.layer?.masksToBounds = true
-        material = effect
+        glass = effect
       }
 
       super.init(frame: frame)
       isHidden = true
-      addSubview(material)
-      setAccessibilityElement(false)
+      addSubview(glass)
+
+      light.startPoint = CGPoint(x: 0, y: 0)
+      light.endPoint = CGPoint(x: 1, y: 1)
+
+      softness.type = .radial
+      softness.colors = [0.95, 0.8, 0].map { CGColor(gray: 0, alpha: $0) }
+      softness.locations = [0, 0.45, 1]
+      softness.startPoint = CGPoint(x: 0.5, y: 0.5)
+      softness.endPoint = CGPoint(x: 1, y: 1)
+      light.mask = softness
+      layer?.addSublayer(light)
     }
 
     @available(*, unavailable)
@@ -34,11 +49,12 @@
       fatalError("Use init(frame:)")
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-      nil
-    }
-
-    func rise(_ flight: DropFlight, from source: NSView, into destination: NSView) {
+    func rise(
+      _ flight: DropFlight,
+      from source: NSView,
+      into destination: NSView,
+      palette: GlowPalette
+    ) {
       stop()
       guard window != nil, !destination.isHidden, !destination.bounds.isEmpty else {
         return
@@ -47,6 +63,10 @@
       self.flight = flight
       self.source = source
       self.destination = destination
+
+      glass.isHidden = flight == .card
+      light.isHidden = flight != .card
+      light.colors = palette.rim
 
       start = CACurrentMediaTime()
       isHidden = false
@@ -70,28 +90,41 @@
 
   extension ComposerDrop {
     private func render(at time: CFTimeInterval) {
-      guard let source, let destination, !destination.isHidden, window != nil,
-        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+      guard let surface = superview, let source, let destination, !destination.isHidden,
+        window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
         time - start < flight.duration
       else {
         stop()
         return
       }
 
+      let elapsed = time - start
       let sample = flight.sample(
-        after: time - start,
-        source: source.frame,
-        target: destination.frame
+        after: elapsed,
+        source: source.convert(source.bounds, to: surface),
+        target: destination.convert(destination.bounds, to: surface)
       )
 
       frame = sample.rect
-      material.frame = bounds
+      if flight == .card {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        light.frame = bounds.insetBy(dx: -bounds.height / 3, dy: -bounds.height / 3)
+        softness.frame = light.bounds
+        CATransaction.commit()
 
+        // The invitation to speak leaves before the light opens over its place.
+        alphaValue = 1 - sample.spread
+        destination.alphaValue = max(1 - elapsed / 0.1, sample.reveal)
+        return
+      }
+
+      glass.frame = bounds
       let corner = min(bounds.width, bounds.height, 2 * PanelMetrics.cornerRadius) / 2
-      if #available(macOS 26, *), let glass = material as? NSGlassEffectView {
+      if #available(macOS 26, *), let glass = glass as? NSGlassEffectView {
         glass.cornerRadius = corner
       } else {
-        material.layer?.cornerRadius = corner
+        glass.layer?.cornerRadius = corner
       }
 
       alphaValue = 1 - sample.reveal

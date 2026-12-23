@@ -50,7 +50,6 @@ extension ComposerState {
 
     if voice != nil {
       voice = nil
-      self.selection = nil
       effects.append(.discardAudio)
     }
 
@@ -59,6 +58,7 @@ extension ComposerState {
     notice = nil
     stage = text.isEmpty ? .idle : .editing
     draftMode = text.isEmpty ? nil : mode
+    isSpoken = isSpoken && !text.isEmpty
 
     if let externalText, text.isEmpty {
       self.externalText = nil
@@ -100,6 +100,7 @@ extension ComposerState {
     editor = EditorState(text: text, selection: NSRange(location: text.utf16.count, length: 0))
     stage = text.isEmpty ? .idle : .editing
     draftMode = text.isEmpty ? nil : configuration.submissionMode
+    isSpoken = false
     notice = nil
   }
 }

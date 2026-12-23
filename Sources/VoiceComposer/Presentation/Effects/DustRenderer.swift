@@ -36,8 +36,11 @@ final class DustRenderer {
     }
   }
 
-  init?(image: CGImage, size: CGSize) {
-    guard let pipeline = Self.pipeline, let texture = pipeline.texture(for: image) else {
+  init?(picture: PlayerPicture, size: CGSize) {
+    guard let pipeline = Self.pipeline,
+      let ignited = pipeline.texture(for: picture.ignited),
+      let settled = pipeline.texture(for: picture.settled)
+    else {
       return nil
     }
 
@@ -45,7 +48,7 @@ final class DustRenderer {
     frame = Frame(size: size)
 
     let layer = CAMetalLayer()
-    let scale = CGFloat(image.width) / size.width
+    let scale = CGFloat(picture.ignited.width) / size.width
     let rect = frame.bounds
 
     layer.device = pipeline.queue.device
@@ -57,15 +60,16 @@ final class DustRenderer {
       height: ceil(rect.height * scale)
     )
 
-    surface = Surface(layer: layer, texture: texture)
+    surface = Surface(layer: layer, textures: [ignited, settled])
   }
 
   isolated deinit {
     pending.withLock { $0 = nil }
   }
 
-  func draw(at time: TimeInterval) {
+  func draw(at time: TimeInterval, cooling: Double) {
     frame.clock = Float(time)
+    frame.cooling = Float(cooling)
 
     // Waiting for the next drawable can block. Keep one request on the render queue,
     // replacing its timestamp with the latest visible frame, even on reversal.
@@ -91,7 +95,7 @@ final class DustRenderer {
       }
 
       guard let drawable, let latest,
-        let buffer = shader.encode(latest, texture: surface.texture, into: drawable)
+        let buffer = shader.encode(latest, textures: surface.textures, into: drawable)
       else {
         return
       }
@@ -118,11 +122,11 @@ final class DustRenderer {
 
 extension DustRenderer {
   /// The main actor configures both objects before handoff. Only the serial worker
-  /// requests drawables and reads the immutable texture. Layout moves the parent,
+  /// requests drawables and reads the immutable textures. Layout moves the parent,
   /// never resizing the render target while the worker is using it.
   private struct Surface: @unchecked Sendable {
     let layer: CAMetalLayer
-    let texture: any MTLTexture
+    let textures: [any MTLTexture]
   }
 
   /// Matches DustFrame in VoiceDust.metal.txt. Dimensions are in points.
@@ -132,6 +136,7 @@ extension DustRenderer {
     var canvas: SIMD2<Float>
     var grid: SIMD2<UInt32>
     var clock: Float = 0
+    var cooling: Float = 0
 
     var bounds: CGRect {
       CGRect(
@@ -184,7 +189,7 @@ extension DustRenderer {
 
     func encode(
       _ frame: Frame,
-      texture: any MTLTexture,
+      textures: [any MTLTexture],
       into drawable: any CAMetalDrawable
     ) -> (any MTLCommandBuffer)? {
       guard let buffer = queue.makeCommandBuffer() else {
@@ -204,7 +209,7 @@ extension DustRenderer {
       var frame = frame
       encoder.setRenderPipelineState(program)
       encoder.setVertexBytes(&frame, length: MemoryLayout<Frame>.stride, index: 0)
-      encoder.setFragmentTexture(texture, index: 0)
+      encoder.setFragmentTextures(textures, range: 0..<textures.count)
 
       encoder.drawPrimitives(
         type: .triangleStrip,

@@ -20,8 +20,9 @@
     let backdrop = PanelBackdrop()
     let status = InsetLabel()
     let actions = PanelButtons()
-    let picker = UISegmentedControl(items: [ComposerLabel.text.title, ComposerLabel.audio.title])
 
+    /// Without text the whole field starts a recording, not only its microphone.
+    private let startTap = UITapGestureRecognizer()
     let submission = SubmissionFeedback()
     private let haptics = ComposerHaptics()
     /// True while the panel itself changes the field, so no edit is reported back.
@@ -64,6 +65,10 @@
       }
 
       followBottomEdge()
+      if actions.showsTitles != showsSubmitTitles {
+        updateControls(from: state)
+      }
+
       arrange()
       track.reanchor(in: self)
       submission.align()
@@ -108,6 +113,7 @@
       }
 
       updateControls(from: previous)
+      releaseFocusIfIdle()
       if previous.stage != state.stage {
         drop.stop()
       }
@@ -144,6 +150,8 @@
         self?.openEditor(at: offset)
       }
 
+      startTap.addTarget(self, action: #selector(startRecording))
+      bubble.addGestureRecognizer(startTap)
       bubble.addSubview(glow)
       bubble.addSubview(viewport)
     }
@@ -173,10 +181,6 @@
       track.onSeek = { [weak self] time in
         self?.owner?.act(.player(.seek(position: time)))
       }
-
-      picker.accessibilityIdentifier = "voiceComposer.format"
-      picker.addTarget(self, action: #selector(pickedFormat), for: .valueChanged)
-      addSubview(picker)
 
       actions.install(in: self) { [weak self] role in
         self?.perform(role)
@@ -270,7 +274,9 @@
 
       focusAfterLayout = enteringEditor && state.editor.request == nil
       updatePrompt(from: previous)
-      bubble.isHidden = state.mode == .audioOnly
+      bubble.isHidden = !state.showsCard
+      startTap.isEnabled = state.mode == .audioOnly && state.canStart
+      viewport.isHidden = state.mode == .audioOnly
     }
 
     private func updatePrompt(from previous: ComposerState) {
@@ -311,10 +317,7 @@
       track.isHidden = !state.showsTrack
       track.update(state)
 
-      picker.isHidden = !state.showsPicker
-      picker.isEnabled = state.phase == .reviewing
-      picker.selectedSegmentIndex = state.selection == .audio ? 1 : 0
-
+      actions.showsTitles = showsSubmitTitles
       actions.update(
         state,
         textSize: traitCollection.preferredContentSizeCategory,

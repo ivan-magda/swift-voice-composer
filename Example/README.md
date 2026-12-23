@@ -16,7 +16,7 @@ Select a signing team to run on a physical iPhone or iPad. The project includes 
 3. Try again and choose the enhancement action. Return to the recording and add another phrase. The sample has three sentences. Each take includes a complete sentence even if you pause early. Waiting adds silence until the sample pauses at 15 seconds.
 4. Switch to **Notes** to save a draft. Switch back to **Chat** to recover the first draft. Each document in each window owns a session. Entries live in memory, and the demo copies accepted recordings to temporary files before returning from the handler.
 
-Use the sliders menu on an empty draft to compare direct actions, the format picker, and single-format modes. The same menu switches between [SwiftUI](App/DemoWindow.swift) and the [native delegate](App/Hosts/NativeDocument.swift). In SwiftUI Notes the calendar button starts an empty draft with today’s date through a text binding. To exercise the retry path, enable **Reject next submission**.
+Use the sliders menu on an empty draft to choose the primary format or a single one, and to show button titles. The same menu switches between [SwiftUI](App/DemoWindow.swift) and the [native delegate](App/Hosts/NativeDocument.swift). In SwiftUI Notes the calendar button starts an empty draft with today’s date through a text binding. To exercise the retry path, enable **Reject next submission**.
 
 Use **Sample → Use microphone** for live input. The sliders menu then lets you choose the system language, US English, or Russian. Recognition and built-in text enhancement depend on the device and available models. Release builds always use live input.
 

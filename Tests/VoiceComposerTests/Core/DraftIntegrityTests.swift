@@ -93,7 +93,7 @@ struct DraftIntegrityTests {
     let silent = try state.record()
     state.stop(attempt: silent)
     state.readyAudio(attempt: silent)
-    state.configuration.submissionMode = .textAndAudio(.directActions)
+    state.configuration.submissionMode = .textAndAudio()
     let last = try state.record()
     state.stop(attempt: last)
     state.readyAudio(attempt: last)

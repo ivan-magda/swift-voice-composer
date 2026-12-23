@@ -61,13 +61,14 @@
           continue
         }
 
-        if clears {
-          // The placeholder waits until the sent words have left its line.
+        let isPlayer = departure.view === surface.playback
+        if clears || (isPlayer && surface.state.stage == .idle) {
+          // The placeholder waits until the sent words or the player have left its line.
           surface.field.layer?.introduce(after: 0.16, scale: 1)
         }
 
         addSubview(departure.copy)
-        let whole = clears || departure.view === surface.playback
+        let whole = clears || isPlayer
         fade(departure.copy, rises: accepted, shrinks: !whole)
       }
 
@@ -88,7 +89,7 @@
     private func buttons(of surface: ComposerSurface) -> [ComposerButton] {
       let buttons = surface.buttons
       return [
-        buttons.capture, buttons.remove, buttons.submit, buttons.submitText, buttons.enhance,
+        buttons.capture, buttons.remove, buttons.submitText, buttons.submitAudio, buttons.enhance,
         buttons.restore, buttons.undoEnhancement, buttons.edit,
       ]
     }
@@ -98,13 +99,10 @@
       from previous: ComposerState
     ) -> [NSView] {
       let next = surface.state
-      var views: [NSView] = [surface.status, surface.picker]
+      var views: [NSView] = [surface.status]
 
-      // Particles carry the player into the editor.
-      let crumbles = previous.showsPlayer && next.canReturn
-      if !crumbles {
-        views.append(surface.playback)
-      }
+      // The pale player only uncovers its burning picture, which the particles carry away.
+      views.append(surface.playback)
 
       let clears = next.stage == .idle && previous.stage != .idle && !surface.field.string.isEmpty
       if clears {
@@ -181,12 +179,6 @@
       super.init(frame: view.convert(view.bounds, to: surface))
       wantsLayer = true
       layer?.contents = picture.cgImage
-      if let card = view as? PanelCard {
-        layer?.cornerRadius = card.layer?.cornerRadius ?? 0
-        layer?.cornerCurve = .continuous
-        layer?.backgroundColor = card.layer?.backgroundColor
-        layer?.masksToBounds = true
-      }
     }
 
     @available(*, unavailable)

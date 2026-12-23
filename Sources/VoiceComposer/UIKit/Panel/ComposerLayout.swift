@@ -6,9 +6,9 @@
   extension ComposerSurface {
     func arrange() {
       let area = CGRect(
-        x: max(Metrics.sideInset, (bounds.width - Metrics.maximumWidth) / 2),
+        x: max(Metrics.sideInset, (bounds.width - rowWidth) / 2),
         y: 0,
-        width: min(Metrics.maximumWidth, max(0, bounds.width - 2 * Metrics.sideInset)),
+        width: rowWidth,
         height: max(0, bounds.height - Metrics.bottomInset)
       )
 
@@ -64,15 +64,6 @@
       owner?.leadingView?.isHidden = true
       owner?.trailingView?.isHidden = true
 
-      let direct = state.usesDirectActions
-
-      let gap = Metrics.gap
-      let actionWidth = direct ? directActionWidth : Metrics.action
-      let separate = direct && separatesActions(in: row)
-      let inline = direct && !separate
-      let stacked = state.showsPlayer && !inline
-      let trackY = stacked ? row.minY - Metrics.row : row.minY
-
       // Keep the pause location free of confirmation actions, even on an immediate stop.
       let capture = CGRect(
         x: row.maxX - Metrics.action,
@@ -80,45 +71,31 @@
         width: Metrics.action,
         height: row.height
       )
-      let action = CGRect(
-        x: capture.minX - actionWidth - gap,
-        y: row.minY,
-        width: actionWidth,
-        height: row.height
-      )
-      let single = CGRect(
-        x: row.minX,
-        y: row.minY,
-        width: max(1, capture.minX - gap - row.minX),
-        height: row.height
-      )
-
       actions.capture.frame = capture
-      actions.submit.frame = stacked && !state.showsPicker ? single : action
 
-      picker.frame = CGRect(
-        x: row.minX,
-        y: row.midY - 16,
-        width: max(1, action.minX - row.minX - gap),
-        height: 32
-      )
-
-      let remove = CGRect(x: row.minX, y: trackY, width: 44, height: row.height)
+      let remove = CGRect(x: row.minX, y: row.minY, width: 44, height: row.height)
       actions.remove.frame = remove
 
       let start = actions.remove.isHidden ? row.minX : remove.maxX + Metrics.toolGap
-      let end = stacked ? row.maxX : capture.minX - gap
-      let trackEnd = inline && state.showsPlayer ? action.minX - gap : end
-      placeTrack(
-        CGRect(x: start, y: trackY, width: max(0, trackEnd - start), height: row.height)
+      let end = capture.minX - Metrics.gap
+      let timeline = CGRect(x: start, y: row.minY, width: max(0, end - start), height: row.height)
+
+      let button = submitSize
+      let hasAction = !actions.submitAudio.isHidden
+      track.reservedWidth = hasAction ? button.width + 2 * Metrics.actionInset : 0
+      place(
+        actions.submitAudio,
+        in: CGRect(
+          x: timeline.maxX - Metrics.actionInset - button.width,
+          y: timeline.midY - button.height / 2,
+          width: button.width,
+          height: button.height
+        )
       )
+      placeTrack(timeline)
 
-      owner?.resize(to: stacked ? Metrics.bar + Metrics.row : Metrics.bar)
-      guard !bubble.isHidden else {
-        return trackY
-      }
-
-      return layoutCard(in: row, above: trackY, inline: inline, single: single)
+      owner?.resize(to: Metrics.bar)
+      return bubble.isHidden ? row.minY : layoutCard(in: row)
     }
 
     private func placeTrack(_ frame: CGRect) {
@@ -132,34 +109,31 @@
       actions.play.frame = track.playArea.offsetBy(dx: frame.minX, dy: frame.minY)
     }
 
-    private func layoutCard(
-      in row: CGRect,
-      above track: CGFloat,
-      inline: Bool,
-      single: CGRect
-    ) -> CGFloat {
-      // Direct actions sit inside the card, so its edge matches the row below.
-      let action = directActionWidth
-      let separate = state.usesDirectActions && !inline
-      let width = max(60, inline ? row.width : single.width)
-      setTextInset(inline ? action + 12 : nil)
+    /// The finished card reaches the edge of the row to hold its action.
+    /// The words keep their column, so no line breaks anew.
+    private func layoutCard(in row: CGRect) -> CGFloat {
+      let width = row.width - (state.showsPlayer ? 0 : Metrics.action + Metrics.gap)
+      setTextInset(width - field.textContainerInset.left - spokenColumn(in: row))
 
       let height = textHeight(width: width)
-      let bottom = track - Metrics.gap - (separate && state.showsPlayer ? Metrics.row : 0)
-      let rect = CGRect(x: row.minX, y: bottom - height, width: width, height: height)
-
+      let rect = CGRect(
+        x: row.minX,
+        y: row.minY - Metrics.gap - height,
+        width: width,
+        height: height
+      )
       setBubble(rect)
 
-      if separate {
-        actions.submitText.frame = single.offsetBy(dx: 0, dy: -2 * Metrics.row)
-      } else {
-        actions.submitText.frame = CGRect(
-          x: rect.maxX - action - 4,
-          y: rect.maxY - row.height + 4,
-          width: action,
-          height: row.height - 8
+      let button = submitSize
+      place(
+        actions.submitText,
+        in: CGRect(
+          x: row.maxX - Metrics.actionInset - button.width,
+          y: rect.maxY - Metrics.actionInset - button.height,
+          width: button.width,
+          height: button.height
         )
-      }
+      )
 
       return rect.minY
     }
@@ -177,9 +151,14 @@
         height: row.height
       )
 
-      let action = row.maxX - Metrics.action
+      let action = CGRect(
+        x: row.maxX - editorActionWidth,
+        y: row.minY,
+        width: editorActionWidth,
+        height: row.height
+      )
       owner?.trailingView?.frame = CGRect(
-        x: action - trailing,
+        x: action.minX - trailing,
         y: row.minY,
         width: max(0, trailing - Metrics.accessoryGap),
         height: row.height
@@ -187,34 +166,19 @@
 
       // The same words keep their line breaks. Improved ones get the whole field.
       let improved = state.editor.reveal != nil || state.editor.beforeEnhancement != nil
-      let keepsColumn =
-        state.voice != nil && !improved && state.usesDirectActions && !separatesActions(in: row)
-      let width = max(60, action - Metrics.gap - trailing - start)
-      setTextInset(keepsColumn ? directActionWidth + 12 - Metrics.action - Metrics.gap : nil)
+      let width = max(60, action.minX - Metrics.gap - trailing - start)
+      let spoken = width - field.textContainerInset.left - spokenColumn(in: row)
+      setTextInset(state.voice != nil && !improved ? spoken : nil)
 
       let height = textHeight(width: width)
       let rect = CGRect(x: start, y: row.maxY - height, width: width, height: height)
 
-      actions.submit.frame = CGRect(
-        x: action,
-        y: row.minY,
-        width: Metrics.action,
-        height: row.height
-      )
-      actions.capture.frame = state.mode == .audioOnly ? row : actions.submit.frame
+      place(actions.submitText, in: action)
+      actions.capture.frame = action
 
       setBubble(rect)
       owner?.resize(to: height + 2 * Metrics.bottomInset)
       return rect.minY
-    }
-
-    private var directActionWidth: CGFloat {
-      max(92, PanelButtons.width(of: [ComposerLabel.text.title, ComposerLabel.audio.title]))
-    }
-
-    private func separatesActions(in row: CGRect) -> Bool {
-      traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        || row.width - directActionWidth < 244
     }
 
     private func textHeight(width: CGFloat) -> CGFloat {
@@ -280,103 +244,70 @@
     }
   }
 
-  // MARK: - Secondary actions
+  // MARK: - Submission buttons
 
   extension ComposerSurface {
-    private func layoutBackdrop(above top: CGFloat) {
-      let views = [
-        status, actions.enhance, actions.restore, actions.review, actions.undoEnhancement,
-      ]
-      let edge = views.filter { !$0.isHidden }.reduce(top) { min($0, $1.frame.minY) }
-
-      let bottom = bounds.height + marginBelow
-      let reserved = bounds.height - (owner?.intrinsicContentSize.height ?? 0)
-
-      // The document may rest right above the bar. Only a card that covers it needs a wash.
-      let height = bottom - edge + (edge < reserved ? 64 : 12)
-      let frame = CGRect(x: 0, y: bottom - height, width: bounds.width, height: height)
-
-      let settled = backdrop.frame.width == frame.width && backdrop.frame.maxY == frame.maxY
-      backdrop.updateColors()
-
-      guard settled, UIView.inheritedAnimationDuration == 0,
-        !UIAccessibility.isReduceMotionEnabled
-      else {
-        backdrop.frame = frame
-        return
-      }
-
-      UIView.animate(withDuration: 0.3) {
-        self.backdrop.frame = frame
-      }
+    /// Short titles need room for the words beside them. Otherwise only the symbols stay.
+    var showsSubmitTitles: Bool {
+      state.configuration.submitButtonStyle == .titleAndIcon
+        && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        && rowWidth - titledColumnMargin >= Metrics.minimumSpokenColumn
+        && titledTimelineWidth >= Metrics.minimumTrackWidth
     }
 
-    /// The strip under a panel that rests on the bottom safe area. The document would show
-    /// through it. Under the keyboard or the host's own content there is nothing to cover.
-    /// A sheet can float above the edge of the window, so its own safe area counts first.
-    private var marginBelow: CGFloat {
-      let largest = window?.safeAreaInsets.bottom ?? 0
-      var ancestor = superview
-      while let host = ancestor {
-        let inset = host.safeAreaInsets.bottom
-        let edge = convert(CGPoint(x: 0, y: bounds.maxY), to: host).y
-        let margin = host.bounds.maxY - edge
-        if inset > 0 && inset <= largest && (0...inset + 0.5).contains(margin) {
-          return margin
-        }
-
-        ancestor = host.superview
-      }
-
-      return 0
+    private var rowWidth: CGFloat {
+      min(Metrics.maximumWidth, max(0, bounds.width - 2 * Metrics.sideInset))
     }
 
-    private func layoutUtilities(above top: CGFloat, bounds: CGRect) {
-      let edge = layoutTools(above: top - 6, in: bounds)
-      layoutStatus(above: edge, in: bounds)
+    private var titledWidth: CGFloat {
+      max(72, PanelButtons.width(of: [ComposerLabel.text.title, ComposerLabel.audio.title]))
     }
 
-    /// Returns the edge where the status may start.
-    private func layoutTools(above bottom: CGFloat, in bounds: CGRect) -> CGFloat {
-      let gap = Metrics.toolGap
-      let buttons = [actions.enhance, actions.restore, actions.undoEnhancement, actions.review]
-        .filter { !$0.isHidden }
-      let widths = buttons.map { button in
-        min(bounds.width, max(44, button.intrinsicContentSize.width + 12))
-      }
-
-      // The first row in reading order is the highest one.
-      var cursor = bottom
-      for line in Metrics.rows(of: widths, in: bounds.width, gap: gap).reversed() {
-        var leading = bounds.minX
-        cursor -= 44
-
-        for index in line {
-          buttons[index].frame = CGRect(x: leading, y: cursor, width: widths[index], height: 44)
-          leading += widths[index] + gap
-        }
-
-        cursor -= gap
-      }
-
-      return cursor
+    private var titledColumnMargin: CGFloat {
+      2 * field.textContainerInset.left + titledWidth + Metrics.gap
     }
 
-    private func layoutStatus(above bottom: CGFloat, in bounds: CGRect) {
-      guard let text = status.text, !text.isEmpty else {
-        return
-      }
-
-      let size = status.sizeThatFits(
-        CGSize(width: max(1, bounds.width - 20), height: .greatestFiniteMagnitude)
+    /// What a titled button would leave for the waveform beside it.
+    private var titledTimelineWidth: CGFloat {
+      let ends = Metrics.control + Metrics.toolGap + Metrics.gap + Metrics.action
+      return track.timelineWidth(
+        in: rowWidth - ends,
+        beside: titledWidth,
+        limit: state.configuration.maximumRecordingDuration
       )
-      let height = max(26, ceil(size.height) + 8)
-      status.frame = CGRect(
-        x: bounds.minX,
-        y: bottom - height,
-        width: min(bounds.width, ceil(size.width) + 22),
-        height: height
-      )
+    }
+
+    /// The buttons inside the card and the player.
+    private var submitSize: CGSize {
+      let height = Metrics.innerControl
+      return CGSize(width: showsSubmitTitles ? titledWidth : height, height: height)
+    }
+
+    private var editorActionWidth: CGFloat {
+      showsSubmitTitles && state.stage == .editing ? titledWidth : Metrics.action
+    }
+
+    /// Only the place animates. A button that is resized inside an animation, such as the
+    /// keyboard's, keeps its symbol where the previous size had it.
+    private func place(_ button: PanelButton, in frame: CGRect) {
+      if button.bounds.size != frame.size {
+        UIView.performWithoutAnimation {
+          button.bounds.size = frame.size
+          button.setNeedsLayout()
+          button.layoutIfNeeded()
+        }
+      }
+
+      button.center = CGPoint(x: frame.midX, y: frame.midY)
+    }
+
+    /// The width of the words from the first take to the editor.
+    private func spokenColumn(in row: CGRect) -> CGFloat {
+      guard showsSubmitTitles else {
+        return max(60, row.width - Metrics.action - Metrics.gap - 2 * field.textContainerInset.left)
+      }
+
+      return row.width - titledColumnMargin
     }
   }
 #endif

@@ -8,13 +8,19 @@ import QuartzCore
   import UIKit
 #endif
 
+/// The player as particles see it: in the light of the theme and in its own colors.
+struct PlayerPicture {
+  let ignited: CGImage
+  let settled: CGImage
+}
+
 /// The snapshot outlives the animation but never the right to return to the player.
 @MainActor
 final class WaveformParticles {
   private static let concealment = "voiceComposer.assembling"
 
   private let clock = ComposerDisplayLink()
-  private var picture: CGImage?
+  private var picture: PlayerPicture?
   private var canvas: CALayer?
   private var renderer: DustRenderer?
   private var concealed: [CALayer] = []
@@ -130,22 +136,22 @@ extension WaveformParticles {
 
     let stage = CALayer()
     stage.bounds.size = anchor.size
-    stage.contentsScale = CGFloat(picture.width) / anchor.width
+    stage.contentsScale = CGFloat(picture.ignited.width) / anchor.width
     parent.insertSublayer(stage, at: 0)
     canvas = stage
 
-    renderer = DustRenderer(image: picture, size: anchor.size)
+    renderer = DustRenderer(picture: picture, size: anchor.size)
     if let renderer {
       stage.addSublayer(renderer.layer)
       if !returning {
-        stage.contents = picture
+        stage.contents = picture.ignited
       }
     } else {
       // A soft edge wipe still follows the same direction without Metal.
       let mask = CAGradientLayer()
       mask.frame = stage.bounds
       mask.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)]
-      stage.contents = picture
+      stage.contents = returning ? picture.settled : picture.ignited
       stage.mask = mask
     }
 
@@ -184,7 +190,7 @@ extension WaveformParticles {
         return
       }
 
-      renderer.draw(at: timeline.position)
+      renderer.draw(at: timeline.position, cooling: timeline.cooling)
       if renderer.presented {
         canvas.contents = nil
       }
@@ -202,6 +208,8 @@ extension WaveformParticles {
     hold.fromValue = 0
     hold.toValue = 0
     hold.duration = timeline.duration
+    // The layer may be shown a frame before the animation begins.
+    hold.fillMode = .both
 
     for layer in concealed {
       layer.add(hold, forKey: Self.concealment)
@@ -266,18 +274,24 @@ struct DustTimeline {
   let duration: TimeInterval
   var returning: Bool
   private(set) var position: TimeInterval
+  /// How far a grain at rest shows the player's own color instead of the light. Particles
+  /// leave in the light and cool down on their way back.
+  private(set) var cooling: Double
   private var previous: TimeInterval?
 
   init(duration: TimeInterval = 0.61, returning: Bool = false) {
     self.duration = duration
     self.returning = returning
     position = returning ? duration : 0
+    cooling = returning ? 1 : 0
   }
 
   mutating func advance(to timestamp: TimeInterval) -> Bool {
     // First keyboard focus can delay the first visible frame. Start on that frame.
     let step = max(0, timestamp - (previous ?? timestamp))
     previous = timestamp
+    // A change of mind halfway must not switch the colors at once.
+    cooling = min(1, max(0, cooling + (returning ? step : -step) / 0.12))
 
     if returning {
       position = max(0, position - step * 1.4)

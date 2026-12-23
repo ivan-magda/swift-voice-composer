@@ -19,7 +19,6 @@ enum ComposerAction {
   case capture(CaptureEvent)
   case player(PlayerEvent)
   case editor(EditorEvent)
-  case select(MessageFormat)
   case submit(MessageFormat, handler: SubmissionHandler)
   case discard
   case detach

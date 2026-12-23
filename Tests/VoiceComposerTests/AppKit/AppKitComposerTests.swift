@@ -151,8 +151,10 @@
     }
 
     @Test(arguments: [
-      SubmissionMode.textAndAudio(.directActions),
-      .textAndAudio(.formatPicker(defaultFormat: .audio)), .audioOnly,
+      SubmissionMode.textAndAudio(primary: .text),
+      .textAndAudio(primary: .audio),
+      .textOnly,
+      .audioOnly,
     ])
     func secondPauseClickCannotReachSubmit(mode: SubmissionMode) throws {
       // given
@@ -169,8 +171,10 @@
       fixture.content.layoutSubtreeIfNeeded()
 
       // then
-      #expect(fixture.content.hitTest(click) !== fixture.surface.buttons.submit)
-      #expect(fixture.surface.buttons.submit.frame.intersects(action.frame) == false)
+      for button in [fixture.surface.buttons.submitText, fixture.surface.buttons.submitAudio] {
+        #expect(fixture.content.hitTest(click) !== button)
+        #expect(button.isHidden || !button.frame.intersects(action.frame))
+      }
     }
 
     @Test
@@ -199,7 +203,6 @@
     func textAcceptanceKeepsTheOriginalColumnAndHidesAccessories() throws {
       // given
       let fixture = try ComposerWindow()
-      fixture.bar.configuration.submissionMode = .textAndAudio(.directActions)
       let button = NSButton()
       fixture.bar.leadingView = button
       try fixture.review()

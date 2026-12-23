@@ -13,18 +13,15 @@ final class DemoDocument: ObservableObject {
   enum Controls: String, CaseIterable {
     case textFirst = "Text first"
     case audioFirst = "Audio first"
-    case direct = "Direct actions"
     case textOnly = "Text only"
     case audioOnly = "Audio only"
 
     var mode: SubmissionMode {
       switch self {
       case .textFirst:
-        .textAndAudio(.formatPicker(defaultFormat: .text))
+        .textAndAudio(primary: .text)
       case .audioFirst:
-        .textAndAudio(.formatPicker(defaultFormat: .audio))
-      case .direct:
-        .textAndAudio(.directActions)
+        .textAndAudio(primary: .audio)
       case .textOnly:
         .textOnly
       case .audioOnly:
@@ -61,6 +58,7 @@ final class DemoDocument: ObservableObject {
   @Published var controls = Controls.textFirst
   @Published var theme = Theme.intelligence
   @Published var native = false
+  @Published var showsTitles = false
 
   #if DEBUG
     @Published private(set) var usesSample: Bool
@@ -82,9 +80,9 @@ final class DemoDocument: ObservableObject {
         theme = Theme.allCases.first { "\($0)" == arguments[index + 1] } ?? theme
       }
 
-      if arguments.contains("-direct") {
-        controls = .direct
-      } else if arguments.contains("-audio-first") {
+      showsTitles = arguments.contains("-titles")
+
+      if arguments.contains("-audio-first") {
         controls = .audioFirst
       } else if arguments.contains("-text-only") {
         controls = .textOnly
@@ -100,6 +98,7 @@ final class DemoDocument: ObservableObject {
     var configuration = VoiceComposerConfiguration()
     configuration.locale = locale ?? .current
     configuration.submissionMode = controls.mode
+    configuration.submitButtonStyle = showsTitles ? .titleAndIcon : .iconOnly
     configuration.theme = theme.value
     configuration.submitAction = kind == .notes ? .save : .send
     return configuration

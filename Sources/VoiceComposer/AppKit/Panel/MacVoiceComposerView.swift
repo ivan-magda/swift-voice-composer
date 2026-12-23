@@ -19,14 +19,16 @@
       }
     }
 
-    /// Shown before the ordinary field, as wide as its content while the field stays usable.
+    /// Shown inside the card before the ordinary text, as wide as its content while the text
+    /// stays usable. Use a control without a background, up to 28 points tall.
     /// Size it with constraints or an intrinsic size. After its content changes size, set
     /// `needsLayout` on this view.
     public var leadingView: NSView? {
       didSet { replace(oldValue, with: leadingView) }
     }
 
-    /// Shown between the ordinary field and the main action, sized like `leadingView`.
+    /// Shown inside the card between the ordinary text and the main action, sized like
+    /// `leadingView`.
     public var trailingView: NSView? {
       didSet { replace(oldValue, with: trailingView) }
     }

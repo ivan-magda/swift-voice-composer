@@ -1,5 +1,6 @@
 "placeholder" = "Сообщение";
 "notePlaceholder" = "Заметка";
+"voicePlaceholder" = "Голосовое сообщение";
 "start" = "Начать запись";
 "pause" = "Пауза";
 "resume" = "Дозаписать";

@@ -1,5 +1,6 @@
 "placeholder" = "Message";
 "notePlaceholder" = "Note";
+"voicePlaceholder" = "Voice message";
 "start" = "Start recording";
 "pause" = "Pause recording";
 "resume" = "Add to recording";

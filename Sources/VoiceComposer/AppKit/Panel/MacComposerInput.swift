@@ -53,12 +53,13 @@
       }
     }
 
-    @objc func seek() {
-      owner?.act(.player(.seek(position: track.doubleValue)))
+    @objc func startRecording() {
+      takeFocus()
+      owner?.act(.capture(.start))
     }
 
-    @objc func selectFormat() {
-      owner?.act(.select(picker.selectedSegment == 1 ? .audio : .text))
+    @objc func seek() {
+      owner?.act(.player(.seek(position: track.doubleValue)))
     }
   }
 #endif

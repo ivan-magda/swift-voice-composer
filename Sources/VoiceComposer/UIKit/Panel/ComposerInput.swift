@@ -42,9 +42,9 @@
       owner?.act(.editor(edit))
     }
 
-    @objc func pickedFormat() {
-      UISelectionFeedbackGenerator().selectionChanged()
-      owner?.act(.select(picker.selectedSegmentIndex == 1 ? .audio : .text))
+    @objc func startRecording() {
+      owner?.act(.capture(.start))
+      takeFocus()
     }
 
     func openEditor(at offset: Int) {
@@ -63,14 +63,15 @@
         owner.act(.discard)
       case .play:
         owner.act(.player(.togglePlayback))
-      case .submit:
-        submission.source = actions.submit
-        owner.confirm(state.primaryFormat)
       case .submitText:
         submission.source = actions.submitText
         owner.confirm(.text)
+      case .submitAudio:
+        submission.source = actions.submitAudio
+        owner.confirm(.audio)
       case .restore:
         owner.act(.editor(.returnToRecording))
+        takeFocus()
       case .undoEnhancement:
         owner.act(.editor(.undoEnhancement))
       case .enhance:
@@ -87,7 +88,7 @@
       case .recording:
         owner.act(.capture(.pause))
       case .idle, .reviewing:
-        owner.act(.capture(.start))
+        startRecording()
       default:
         return
       }

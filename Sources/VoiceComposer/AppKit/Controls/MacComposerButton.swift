@@ -5,7 +5,26 @@
   final class ComposerButton: NSButton {
     static let playbackFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
 
+    enum Style: Equatable {
+      /// Stands on its own above the card.
+      case standalone
+      /// Carries the accent of the theme.
+      case prominent(NSColor)
+      /// The plain system red. Tinted glass turns it harsher than on the iPhone.
+      case recording
+      /// Stands on the card and shows its edge only under the pointer.
+      case quiet
+      case outlined
+    }
+
+    private struct Look: Equatable {
+      let label: String
+      let title: String
+      let style: Style
+    }
+
     var onPress: (() -> Void)?
+    private var look: Look?
     private var pointer: NSTrackingArea?
     private var hovering = false
 
@@ -73,11 +92,13 @@
 
     override func mouseEntered(with event: NSEvent) {
       hovering = true
+      updateFill()
       respond(pressed: false)
     }
 
     override func mouseExited(with event: NSEvent) {
       hovering = false
+      updateFill()
       respond(pressed: false)
     }
 
@@ -91,25 +112,78 @@
       _ symbol: String?,
       label: String,
       title: String = "",
-      tint: NSColor? = nil
+      style: Style = .standalone,
+      shortcut: String? = nil
     ) {
-      guard toolTip != label || self.title != title || bezelColor != tint else {
+      let next = Look(label: label, title: title, style: style)
+      guard look != next else {
         return
       }
 
-      if #available(macOS 26, *), !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+      look = next
+      applyBezel(style)
+      self.title = title
+      image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+      imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+      toolTip = [label, shortcut].compactMap { $0 }.joined(separator: "  ")
+      setAccessibilityLabel(label)
+    }
+
+    private func applyBezel(_ style: Style) {
+      isBordered = ![.quiet, .recording].contains(style)
+      contentTintColor = isBordered ? nil : .labelColor
+      updateFill()
+
+      var tint: NSColor?
+      if case .prominent(let color) = style {
+        tint = color
+      }
+
+      let glass = !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+      if style == .outlined {
+        bezelStyle = .accessoryBarAction
+      } else if #available(macOS 26, *), glass {
         bezelStyle = .glass
-        tintProminence = tint == nil ? .none : .primary
       } else {
         bezelStyle = .flexiblePush
       }
 
+      if #available(macOS 26, *) {
+        tintProminence = tint == nil ? .none : .primary
+      }
+
       bezelColor = tint
-      self.title = title
-      image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-      imagePosition = title.isEmpty ? .imageOnly : .imageLeading
-      toolTip = label
-      setAccessibilityLabel(label)
+    }
+
+    /// A quiet button on the card shows its extent under the pointer.
+    private func updateFill() {
+      var fill: NSColor?
+      if look?.style == .recording {
+        fill = .systemRed
+      } else if hovering && isEnabled && !isBordered {
+        fill = .labelColor.withAlphaComponent(0.08)
+      }
+
+      layer?.cornerRadius = bounds.height / 2
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        layer?.backgroundColor = fill?.cgColor
+      }
+    }
+
+    override func layout() {
+      super.layout()
+      updateFill()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+      super.viewDidChangeEffectiveAppearance()
+      updateFill()
+    }
+
+    /// The panel moves the focus for the shortcuts. A ring helps only those who use the keyboard.
+    override func becomeFirstResponder() -> Bool {
+      focusRingType = window?.currentEvent?.type == .keyDown ? .default : .none
+      return super.becomeFirstResponder()
     }
 
     override func keyDown(with event: NSEvent) {
@@ -127,21 +201,44 @@
     func displayPlayback(_ state: ComposerState, time: String) {
       let symbol = state.isPlaying ? "pause.fill" : "play.fill"
       let label: ComposerLabel = state.isPlaying ? .stop : .play
-      guard toolTip != label.title || title != time else {
+      guard toolTip != label.title || title != "\u{2009}" + time else {
         return
       }
 
       if toolTip != label.title {
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        image = Self.playbackSymbol(symbol)
         imagePosition = .imageLeading
-        bezelStyle = .accessoryBarAction
+        imageHugsTitle = true
+        isBordered = false
+        contentTintColor = .labelColor
         font = Self.playbackFont
         toolTip = label.title
         setAccessibilityLabel(label.title)
       }
 
-      title = time
+      // A narrow space keeps the symbol away from the digits.
+      title = "\u{2009}" + time
       setAccessibilityValue(time)
+    }
+
+    /// Play and pause differ in width. On a common canvas they don't move the digits.
+    static func playbackSymbol(_ name: String, color: NSColor = .black) -> NSImage? {
+      let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(.init(paletteColors: [color]))
+      guard let symbol else {
+        return nil
+      }
+
+      let canvas = NSImage(size: NSSize(width: 14, height: 16), flipped: false) { rect in
+        let origin = NSPoint(
+          x: rect.midX - symbol.size.width / 2,
+          y: rect.midY - symbol.size.height / 2
+        )
+        symbol.draw(in: NSRect(origin: origin, size: symbol.size))
+        return true
+      }
+      canvas.isTemplate = color == .black
+      return canvas
     }
 
     /// Looks the same for the length of a fade, but has no action and no identity.
@@ -149,6 +246,8 @@
       let copy = ComposerButton(identifier: "departing")
       copy.bezelStyle = bezelStyle
       copy.bezelColor = bezelColor
+      copy.isBordered = isBordered
+      copy.contentTintColor = contentTintColor
       if #available(macOS 26, *) {
         copy.tintProminence = tintProminence
       }
@@ -157,9 +256,12 @@
       copy.font = font
       copy.image = keepsSymbol ? image : nil
       copy.imagePosition = imagePosition
+      copy.imageHugsTitle = imageHugsTitle
       copy.isEnabled = isEnabled
       copy.setAccessibilityElement(false)
       copy.frame = frame
+      copy.look = look
+      copy.updateFill()
 
       for case let glyph as CaptureGlyph in subviews {
         copy.addSubview(glyph.still())
@@ -174,6 +276,7 @@
   extension ComposerButton {
     private func resetResponse() {
       hovering = false
+      updateFill()
       layer?.removeAnimation(forKey: "composerPress")
       layer?.transform = CATransform3DIdentity
     }
@@ -208,147 +311,6 @@
       }
 
       onPress?()
-    }
-  }
-
-  @MainActor
-  final class ComposerButtons {
-    private let glyph = CaptureGlyph()
-    let capture = ComposerButton(identifier: "capture")
-    let remove = ComposerButton(identifier: "remove")
-    let play = ComposerButton(identifier: "play")
-    let submit = ComposerButton(identifier: "submit")
-    let submitText = ComposerButton(identifier: "submitText")
-    let restore = ComposerButton(identifier: "restore")
-    let undoEnhancement = ComposerButton(identifier: "undoEnhancement")
-    let enhance = ComposerButton(identifier: "enhance")
-    let edit = ComposerButton(identifier: "review")
-
-    init() {
-      glyph.frame = capture.bounds
-      capture.addSubview(glyph)
-    }
-
-    /// Room for the whole duration, so the digits can change during playback.
-    func playWidth(for duration: TimeInterval) -> CGFloat {
-      let digits = Waveform.time(duration) as NSString
-      return ceil(digits.size(withAttributes: [.font: ComposerButton.playbackFont]).width) + 52
-    }
-
-    func layoutGlyph() {
-      glyph.frame = capture.bounds
-    }
-
-    var all: [ComposerButton] {
-      [capture, remove, play, submit, submitText, restore, undoEnhancement, enhance, edit]
-    }
-
-    func update(_ state: ComposerState, hasDelegate: Bool, offersEnhancement: Bool) {
-      updateCapture(state)
-      updateEditing(state, offersEnhancement: offersEnhancement)
-      updateSubmission(state, hasDelegate: hasDelegate)
-
-      remove.configure("trash", label: ComposerLabel.delete.title)
-      remove.isHidden = !state.showsTrack || (state.stage == .preparing && state.isDelayed)
-      remove.isEnabled = state.submission == nil
-
-      play.isEnabled = state.offersPlayback
-      play.isHidden = !state.showsPlayer
-    }
-  }
-
-  // MARK: - Available actions
-
-  extension ComposerButtons {
-    private func updateCapture(_ state: ComposerState) {
-      capture.isHidden = state.stage == .editing
-
-      let offer = state.captureOffer
-      let symbol: String?
-      var tint: NSColor? = state.configuration.theme.mainColor
-
-      switch offer {
-      case .cancel:
-        symbol = "xmark"
-      case .pause:
-        symbol = nil
-        tint = .systemRed
-      case .resume:
-        symbol = nil
-        tint = nil
-      default:
-        symbol = "mic.fill"
-      }
-
-      capture.isEnabled = state.canCapture
-      glyph.update(state)
-      capture.configure(
-        symbol,
-        label: offer.title,
-        title: state.mode == .audioOnly && state.stage == .idle ? offer.title : "",
-        tint: tint
-      )
-    }
-
-    private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
-      restore.isHidden = !state.canReturn
-      restore.configure("waveform", label: ComposerLabel.restore.title)
-
-      undoEnhancement.isHidden = !state.canUndoEnhancement
-      undoEnhancement.configure(
-        "arrow.uturn.backward",
-        label: ComposerLabel.undoEnhancement.title
-      )
-
-      let busy = state.phase == .enhancing
-      enhance.isHidden = !busy && !offersEnhancement
-      enhance.configure(
-        busy ? "xmark" : "sparkles",
-        label: busy ? ComposerLabel.cancelEnhancement.title : ComposerLabel.enhance.title,
-        title: busy ? ComposerLabel.enhancing.title : ComposerLabel.enhance.title
-      )
-
-      let incomplete = state.voice?.recognition == .incomplete
-      let label: ComposerLabel = incomplete ? .check : .edit
-
-      edit.isHidden = !state.canEdit
-      edit.configure("pencil", label: label.title, title: incomplete ? label.title : "")
-    }
-
-    private func updateSubmission(_ state: ComposerState, hasDelegate: Bool) {
-      let direct = state.showsPlayer && state.usesDirectActions
-      let symbol = state.configuration.submitAction == .send ? "arrow.up" : "checkmark"
-
-      submit.isHidden = !state.showsPlayer && state.stage != .editing
-      submit.isEnabled = hasDelegate && state.canSubmit(state.primaryFormat)
-      submit.configure(
-        symbol,
-        label: state.actionTitle(for: state.primaryFormat),
-        title: submitTitle(for: state),
-        tint: state.configuration.theme.mainColor
-      )
-
-      submitText.isHidden = !direct
-      submitText.isEnabled = hasDelegate && state.canSubmit(.text)
-      submitText.configure(
-        symbol,
-        label: state.actionTitle(for: .text),
-        title: ComposerLabel.text.title,
-        tint: state.configuration.theme.mainColor
-      )
-    }
-
-    private func submitTitle(for state: ComposerState) -> String {
-      guard state.usesDirectActions else {
-        return ""
-      }
-
-      if state.showsPlayer {
-        return ComposerLabel.audio.title
-      }
-
-      let editsRecording = state.stage == .editing && state.voice != nil
-      return editsRecording ? ComposerLabel.text.title : ""
     }
   }
 #endif

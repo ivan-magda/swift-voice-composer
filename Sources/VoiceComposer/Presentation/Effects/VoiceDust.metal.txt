@@ -7,12 +7,14 @@ struct DustFrame {
     float2 canvas;
     uint2 grid;
     float clock;
+    float cooling;
 };
 
 struct Grain {
     float4 position [[position]];
     float2 uv;
     half visibility;
+    half settled;
 };
 
 // An independent deterministic path for each cell. Reversing time retraces it exactly.
@@ -51,10 +53,18 @@ vertex Grain voiceDustVertex(
     result.position = float4(location * float2(2, -2) + float2(-1, 1), 0, 1);
     result.uv = uv;
     result.visibility = half(smoothstep(0.0f, 0.12f, life - age));
+    // On the way back the light goes out before the cells close up into a solid shape.
+    result.settled = half(frame.cooling * (1.0f - smoothstep(0.02f, 0.2f, age)));
     return result;
 }
 
-fragment half4 voiceDustFragment(Grain grain [[stage_in]], texture2d<half> player [[texture(0)]]) {
+fragment half4 voiceDustFragment(
+    Grain grain [[stage_in]],
+    texture2d<half> ignited [[texture(0)]],
+    texture2d<half> settled [[texture(1)]]
+) {
     constexpr sampler bilinear(filter::linear, address::clamp_to_edge);
-    return player.sample(bilinear, grain.uv) * grain.visibility;
+    half4 light = ignited.sample(bilinear, grain.uv);
+    half4 rest = settled.sample(bilinear, grain.uv);
+    return mix(light, rest, grain.settled) * grain.visibility;
 }

@@ -5,8 +5,8 @@
     case capture
     case remove
     case play
-    case submit
     case submitText
+    case submitAudio
     case restore
     case enhance
     case undoEnhancement
@@ -23,13 +23,15 @@
     let capture = CaptureButton(type: .system)
     let remove = PanelButton(type: .system)
     let play = PanelButton(type: .system)
-    let submit = PanelButton(type: .system)
     let submitText = PanelButton(type: .system)
+    let submitAudio = PanelButton(type: .system)
     let restore = PanelButton(type: .system)
     let undoEnhancement = PanelButton(type: .system)
     let enhance = PanelButton(type: .system)
     let review = PanelButton(type: .system)
     private var appearance: Appearance?
+    /// Whether the panel has room for short titles beside the words.
+    var showsTitles = false
 
     func install(in surface: UIView, action: @escaping (PanelRole) -> Void) {
       for role in PanelRole.allCases {
@@ -70,13 +72,13 @@
   // MARK: - Roles
 
   extension PanelButtons {
-    private func control(for role: PanelRole) -> UIButton {
+    private func control(for role: PanelRole) -> PanelButton {
       switch role {
       case .capture: capture
       case .remove: remove
       case .play: play
-      case .submit: submit
       case .submitText: submitText
+      case .submitAudio: submitAudio
       case .restore: restore
       case .enhance: enhance
       case .undoEnhancement: undoEnhancement
@@ -96,7 +98,7 @@
 
       appearance = current
       for role in PanelRole.allCases {
-        control(for: role).accessibilityLabel = nil
+        control(for: role).look = nil
       }
     }
 
@@ -120,11 +122,17 @@
       capture.apply(
         symbol,
         label: offer.title,
-        title: state.mode == .audioOnly && state.stage == .idle ? offer.title : nil,
-        primary: offer != .resume,
-        recording: offer == .pause
+        style: captureStyle(for: offer)
       )
       capture.updateGlyph(state)
+    }
+
+    private func captureStyle(for offer: ComposerLabel) -> PanelButton.Style {
+      switch offer {
+      case .pause: .recording
+      case .resume: .quiet
+      default: .prominent
+      }
     }
 
     private func updatePlayer(_ state: ComposerState) {
@@ -136,7 +144,7 @@
       play.isEnabled = state.offersPlayback
 
       let label: ComposerLabel = state.isPlaying ? .stop : .play
-      play.apply(state.isPlaying ? "pause.fill" : "play.fill", label: label.title, plain: true)
+      play.apply(state.isPlaying ? "pause.fill" : "play.fill", label: label.title, style: .player)
     }
 
     private func updateSubmission(
@@ -144,33 +152,24 @@
       canReceive: Bool,
       pending: PanelButton?
     ) {
-      submit.isPending = pending === submit
-      submitText.isPending = pending === submitText
+      let choices = [(submitText, MessageFormat.text), (submitAudio, .audio)]
+      for (button, format) in choices {
+        let control = state.submitControl(for: format)
+        button.isPending = pending === button
+        button.isHidden = control == nil || !(state.showsPlayer || state.stage == .editing)
 
-      let direct = state.showsPlayer && state.usesDirectActions
-      let format = state.primaryFormat
-      let symbol = state.configuration.submitAction == .save ? "checkmark" : "arrow.up"
+        guard let control else {
+          continue
+        }
 
-      let single = state.showsPlayer && !state.showsPicker && !direct
-      let singleTitle = single ? state.actionTitle(for: format) : nil
-
-      submit.isHidden = !state.showsPlayer && state.stage != .editing
-      submit.isEnabled = submit.isPending || (canReceive && state.canSubmit(format))
-      submit.apply(
-        symbol,
-        label: state.actionTitle(for: format),
-        title: direct ? ComposerLabel.audio.title : singleTitle,
-        primary: true
-      )
-
-      submitText.isHidden = !direct
-      submitText.isEnabled = submitText.isPending || (canReceive && state.canSubmit(.text))
-      submitText.apply(
-        symbol,
-        label: state.actionTitle(for: .text),
-        title: ComposerLabel.text.title,
-        primary: true
-      )
+        button.isEnabled = button.isPending || (canReceive && control.isEnabled)
+        button.apply(
+          control.symbol,
+          label: control.label,
+          title: showsTitles ? control.title : nil,
+          style: control.isPrimary ? .prominent : .bare
+        )
+      }
     }
 
     private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
@@ -213,15 +212,6 @@
     }
   }
 
-  extension UIImage {
-    /// On the tinted player the system's disabled gray disappears, and a translucent sheet
-    /// darkens every symbol that it may color itself.
-    fileprivate func onPlayer(enabled: Bool) -> UIImage {
-      let color = UIColor.white.withAlphaComponent(enabled ? 1 : 0.5)
-      return withTintColor(color, renderingMode: .alwaysOriginal)
-    }
-  }
-
   extension UIButton.Configuration {
     fileprivate mutating func setSymbol(_ name: String, besideTitle: Bool, plain: Bool) {
       let font = UIFont.preferredFont(forTextStyle: besideTitle ? .footnote : .body)
@@ -248,61 +238,63 @@
     }
   }
 
-  extension UIButton {
+  extension PanelButton {
     fileprivate func apply(
       _ symbol: String,
       label: String,
       title: String? = nil,
-      primary: Bool = false,
-      recording: Bool = false,
-      plain: Bool = false
+      style: Style = .quiet
     ) {
-      guard accessibilityLabel != label || configuration?.title != title else {
+      let next = Look(label: label, title: title, style: style)
+      guard look != next else {
         return
       }
 
-      var style = Self.composerStyle(primary: primary, plain: plain)
-      style.cornerStyle = .capsule
-      style.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6)
-      style.setSymbol(symbol, besideTitle: title != nil, plain: plain)
+      let turnsIntoAnother = look.map { $0.style != style && ($0.style == .bare || style == .bare) }
+      look = next
+
+      let plain = style == .player
+      var configuration = Self.configuration(for: style)
+      configuration.cornerStyle = .capsule
+      configuration.contentInsets = NSDirectionalEdgeInsets(
+        top: 4,
+        leading: 6,
+        bottom: 4,
+        trailing: 6
+      )
+      configuration.setSymbol(symbol, besideTitle: title != nil, plain: plain)
       if let title {
-        style.setTitle(title)
+        configuration.setTitle(title)
       }
 
-      if !primary && !plain {
+      switch style {
+      case .quiet:
         // One accent leads to the result. Everything else stays quiet.
-        style.baseForegroundColor = .label
+        configuration.baseForegroundColor = .label
         if symbol == "sparkles" {
-          style.imageColorTransformer = UIConfigurationColorTransformer { _ in .tintColor }
+          configuration.imageColorTransformer = UIConfigurationColorTransformer { _ in .tintColor }
         }
+      case .player, .bare:
+        configuration.baseForegroundColor = .label
+      case .recording:
+        configuration.baseBackgroundColor = .systemRed
+      case .prominent:
+        break
       }
 
-      if plain {
-        style.image = style.image?.onPlayer(enabled: isEnabled)
-        configurationUpdateHandler = { button in
-          let image = button.configuration?.image
-          button.configuration?.image = image?.onPlayer(enabled: button.isEnabled)
-        }
-      }
-
-      if recording {
-        style.baseBackgroundColor = .systemRed
-      }
-
-      exchange(for: style)
+      exchange(for: configuration, dissolves: turnsIntoAnother == true)
       accessibilityLabel = label
     }
 
-    private func exchange(for style: UIButton.Configuration) {
+    private func exchange(for style: UIButton.Configuration, dissolves: Bool) {
       let animated = isPresentedInPanel && !isHidden && !UIAccessibility.isReduceMotionEnabled
       let previousImage = configuration?.image
       let changesTitle = configuration?.title != style.title
 
-      if animated, changesTitle, style.title != nil, configuration?.title != nil,
-        let button = self as? PanelButton
-      {
+      let retitled = changesTitle && style.title != nil && configuration?.title != nil
+      if animated && (retitled || dissolves) {
         // The width changes at once as well, so the previous capsule fades over the new one.
-        button.dissolve(button.departingCopy())
+        dissolve(departingCopy())
       }
 
       UIView.performWithoutAnimation {
@@ -327,11 +319,12 @@
       }
     }
 
-    private static func composerStyle(primary: Bool, plain: Bool) -> UIButton.Configuration {
-      if plain {
+    private static func configuration(for style: Style) -> UIButton.Configuration {
+      guard style != .player, style != .bare else {
         return .plain()
       }
 
+      let primary = style != .quiet
       if #available(iOS 26, macCatalyst 26, *), !UIAccessibility.isReduceTransparencyEnabled {
         return primary ? .prominentGlass() : .glass()
       }

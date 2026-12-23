@@ -26,17 +26,50 @@
       #expect(surface.track.frame.minX >= surface.time.frame.maxX)
     }
 
-    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
-    func playerControlsStayLightOnTheTint(appearance: NSAppearance.Name) throws {
+    @Test(arguments: [SubmitButtonStyle.iconOnly, .titleAndIcon], [326.0, 536])
+    func buttonsStandApartInsideTheCard(style: SubmitButtonStyle, width: CGFloat) throws {
       // given
       let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      fixture.window.setContentSize(NSSize(width: width + 24, height: 500))
+      fixture.bar.configuration.submitButtonStyle = style
 
       // when
-      fixture.window.appearance = NSAppearance(named: appearance)
       try fixture.review()
+      fixture.content.layoutSubtreeIfNeeded()
 
       // then
-      #expect(fixture.surface.buttons.play.effectiveAppearance.name == .darkAqua)
+      let buttons = surface.buttons
+      let row = [buttons.remove, buttons.submitAudio, buttons.capture, buttons.submitText]
+      let frames = [row[0].frame, surface.playback.frame] + row.dropFirst().map(\.frame)
+      for (left, right) in zip(frames, frames.dropFirst()) {
+        #expect(left.maxX < right.minX)
+      }
+
+      for frame in frames {
+        #expect(surface.bubble.frame.contains(frame))
+      }
+    }
+
+    @Test
+    func theFirstEditOfASpokenDraftKeepsTheCardInPlace() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      try fixture.review()
+      surface.buttons.edit.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+      let card = surface.bubble.frame
+      let column = surface.field.frame.width
+
+      // when
+      surface.field.insertText("!", replacementRange: surface.field.selectedRange())
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      #expect(!fixture.session.state.canReturn)
+      #expect(surface.bubble.frame == card)
+      #expect(surface.field.frame.width == column)
     }
 
     @Test
@@ -58,7 +91,7 @@
 
       // then
       #expect(stack.frame.width == 120)
-      #expect(stack.frame.minX > fixture.surface.bubble.frame.maxX)
+      #expect(fixture.surface.bubble.frame.contains(stack.frame))
       #expect(stack.frame.maxX < fixture.surface.buttons.capture.frame.minX)
     }
   }

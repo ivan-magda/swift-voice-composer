@@ -7,20 +7,16 @@
     let buttons = ComposerButtons()
     let glow = VoiceGlowView(frame: .zero)
     private let motion = ComposerMotion()
-    private let waves = RecordingWaves()
+    private let ripples = RecordingWaves()
+    /// The ripples of the button spread over the card, below its other buttons.
+    let waves = PanelBackground(frame: .zero)
     let field = TranscriptField(usingTextLayoutManager: true)
     private(set) lazy var scroll = TranscriptViewport(field: field)
     let bubble = PanelCard()
-    let playback = PanelCard()
+    let playback = PanelGroup()
     let track = RecordingTrack()
     let time = NSTextField(labelWithString: "")
     let status = NSTextField(wrappingLabelWithString: "")
-    let picker = NSSegmentedControl(
-      labels: [ComposerLabel.text.title, ComposerLabel.audio.title],
-      trackingMode: .selectOne,
-      target: nil,
-      action: nil
-    )
 
     /// True while the panel itself changes the field, so no edit is reported back.
     private(set) var applying = false
@@ -28,6 +24,8 @@
     var presented = false
     /// A control of the panel had focus when it was disabled or hidden.
     var returnsFocus = false
+    /// Without text the whole field starts a recording, not only its microphone.
+    private let startClick = NSClickGestureRecognizer()
     private var backdropTop: CGFloat = 0
 
     var launchedButton: ComposerButton? { motion.submission.launched }
@@ -37,9 +35,8 @@
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
-      configurePlayer()
-      configurePicker()
       configureText()
+      configurePlayer()
       configureStatus()
       configureButtons()
       addSubview(motion.departures)
@@ -55,7 +52,7 @@
       super.viewDidMoveToWindow()
       if window == nil {
         motion.stop()
-        waves.stop()
+        ripples.stop()
         track.cancelParticles()
       }
     }
@@ -99,13 +96,12 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
-
       field.theme = next.configuration.theme
 
       glow.update(next)
-      waves.update(
+      ripples.update(
         around: buttons.capture,
-        in: self,
+        in: waves,
         level: next.voice?.loudness ?? 0,
         active: next.stage == .recording
       )
@@ -167,6 +163,9 @@
       }
 
       bubble.layer?.masksToBounds = false
+      startClick.target = self
+      startClick.action = #selector(startRecording)
+      bubble.addGestureRecognizer(startClick)
       bubble.addSubview(glow)
       bubble.addSubview(scroll)
       addSubview(bubble)
@@ -182,6 +181,8 @@
     }
 
     private func configurePlayer() {
+      playback.wantsLayer = true
+      addSubview(waves)
       addSubview(playback)
       track.target = self
       track.action = #selector(seek)
@@ -192,24 +193,14 @@
       playback.addSubview(time)
     }
 
-    private func configurePicker() {
-      picker.target = self
-      picker.action = #selector(selectFormat)
-      picker.segmentStyle = .rounded
-      picker.controlSize = .large
-      picker.setAccessibilityIdentifier("voiceComposer.format")
-      addSubview(picker)
-    }
-
     private func configureButtons() {
       for button in buttons.all where button !== buttons.play {
         addSubview(button)
       }
 
-      // The player is tinted in both appearances, so its controls stay white like the waveform.
-      buttons.play.appearance = NSAppearance(named: .darkAqua)
       playback.addSubview(buttons.play)
       buttons.capture.onPress = { [weak self] in
+        self?.takeFocus()
         self?.capture()
       }
 
@@ -221,18 +212,14 @@
         self?.owner?.act(.player(.togglePlayback))
       }
 
-      buttons.submit.onPress = { [weak self] in
-        guard let self else {
-          return
-        }
-
-        motion.submission.source = buttons.submit
-        owner?.confirm(state.primaryFormat)
-      }
-
       buttons.submitText.onPress = { [weak self] in
         self?.motion.submission.source = self?.buttons.submitText
         self?.owner?.confirm(.text)
+      }
+
+      buttons.submitAudio.onPress = { [weak self] in
+        self?.motion.submission.source = self?.buttons.submitAudio
+        self?.owner?.confirm(.audio)
       }
 
       buttons.undoEnhancement.onPress = { [weak self] in
@@ -262,7 +249,7 @@
   extension ComposerSurface {
     private func updateBackdrop() {
       let controls = subviews.filter { view in
-        !view.isHidden && view !== motion.drop && view !== motion.departures
+        !view.isHidden && ![motion.drop, motion.departures, waves].contains(view)
       }
       let top = controls.map(\.frame.minY).min() ?? bounds.maxY
 
@@ -314,16 +301,7 @@
       playback.isHidden = !visible
       track.isHidden = !visible
 
-      playback.playerColor = state.configuration.theme.mainColor
-      playback.isPlayer = state.showsPlayer
       updatePlayer()
-      if !state.showsPicker || state.phase != .reviewing {
-        picker.yieldFocus()
-      }
-
-      picker.isHidden = !state.showsPicker
-      picker.isEnabled = state.phase == .reviewing
-      picker.selectedSegment = state.selection == .audio ? 1 : 0
 
       buttons.update(
         state,
@@ -350,7 +328,9 @@
       }
 
       field.isTranscript = recording
-      bubble.isHidden = state.mode == .audioOnly
+      scroll.isHidden = !state.showsCard
+      startClick.isEnabled = state.mode == .audioOnly && state.canStart
+      field.setAccessibilityElement(state.mode != .audioOnly)
 
       field.placeholder = state.prompt.title
       let provisional = state.voice?.recognition.isPending == true

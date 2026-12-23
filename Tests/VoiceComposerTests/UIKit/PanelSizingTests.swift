@@ -26,7 +26,6 @@
       let digits = surface.track.clock.frame.offsetBy(dx: surface.track.frame.minX, dy: 0)
       let symbol = surface.actions.play.frame.midX + 7
       #expect(symbol < digits.minX)
-      #expect(digits.maxX < surface.track.playBubble.frame.maxX + surface.track.frame.minX)
     }
 
     @available(iOS 17, *)
@@ -50,9 +49,48 @@
       // then
       let track = surface.track
       let bars = try #require(track.waveform.path).boundingBoxOfPath
-      #expect(track.playBubble.isHidden)
-      #expect(bars.minX >= 43)
-      #expect(bars.maxX <= track.clock.frame.minX)
+      let action = surface.actions.submitAudio.frame.offsetBy(dx: -track.frame.minX, dy: 0)
+      #expect(bars.minX >= track.clock.frame.maxX)
+      #expect(bars.maxX <= action.minX)
+    }
+
+    @Test(arguments: [(320.0, false), (402, true)])
+    func titlesGiveWayToTheWaveform(width: CGFloat, fits: Bool) throws {
+      // given
+      let surface = makeSurface(width: width)
+      var state = ComposerState()
+      state.configuration.submitButtonStyle = .titleAndIcon
+      _ = try state.review()
+
+      // when
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      let buttons = [surface.actions.submitText, surface.actions.submitAudio]
+      #expect(buttons.allSatisfy { ($0.configuration?.title != nil) == fits })
+    }
+
+    /// Losing the titles in the middle of a take would wrap the words again.
+    @Test func titlesDoNotDependOnTheElapsedTime() throws {
+      // given
+      let surface = makeSurface(width: 375)
+      var state = ComposerState()
+      state.configuration.submitButtonStyle = .titleAndIcon
+      state.configuration.maximumRecordingDuration = 900
+      _ = try state.record()
+
+      // when
+      let columns = [599.0, 601].map { duration in
+        state.voice?.duration = duration
+        surface.display(state)
+        surface.setNeedsLayout()
+        surface.layoutIfNeeded()
+        return surface.field.textContainer.size.width
+      }
+
+      // then
+      #expect(columns[0] == columns[1])
     }
 
     @Test func aWideAccessoryKeepsItsContentWidth() {
