@@ -58,6 +58,15 @@
       return copy
     }
 
+    /// Drops what still fades inside the button when it turns into another control at once.
+    func finishExchange() {
+      veil?.removeFromSuperview()
+      imageView?.layer.removeAnimation(forKey: "composerSymbol")
+      // Core Animation files every transition under this key.
+      imageView?.layer.removeAnimation(forKey: kCATransition)
+      titleLabel?.layer.removeAnimation(forKey: "composerTitle")
+    }
+
     /// The new look applies at once under a fading copy of the previous one.
     func dissolve(_ past: UIView) {
       veil?.removeFromSuperview()

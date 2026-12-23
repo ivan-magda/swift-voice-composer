@@ -128,6 +128,11 @@
         }
       }
 
+      // The departing copies already show what these buttons were.
+      for case let button as PanelButton in replaced {
+        button.finishExchange()
+      }
+
       arrive(on: surface, from: previous)
       depart(from: surface, previous: previous)
     }
