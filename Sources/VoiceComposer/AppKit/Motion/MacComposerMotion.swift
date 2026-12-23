@@ -61,9 +61,8 @@
           arriving.append((buttons.capture, 0.18))
         }
 
-        arriving.append((buttons.submit, 0.16))
+        arriving.append((buttons.submitAudio, 0.16))
         arriving.append((buttons.submitText, 0.18))
-        arriving.append((view.picker, 0.15))
         if previous.showsRecorder {
           arriving.append((buttons.play, 0.07))
         }
@@ -77,7 +76,7 @@
       if previous.showsPlayer && state.canReturn {
         arriving.append((buttons.restore, 0.17))
         arriving.append((view.status, 0.13))
-        arriving.append((buttons.submit, 0.19))
+        arriving.append((buttons.submitText, 0.19))
       }
 
       if previous.submission == nil && state.submission != nil {

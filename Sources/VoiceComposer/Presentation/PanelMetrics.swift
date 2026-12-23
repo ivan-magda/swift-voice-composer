@@ -16,6 +16,9 @@ enum PanelMetrics {
     static let gap: CGFloat = 8
     static let cornerRadius: CGFloat = control / 2
     static let bottomInset: CGFloat = 8
+    /// Around a button that stands inside the card or the player.
+    static let actionInset: CGFloat = 4
+    static let minimumSpokenColumn: CGFloat = 160
     static let minimumFieldWidth: CGFloat = 120
   #endif
 

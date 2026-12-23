@@ -15,12 +15,6 @@
     let track = RecordingTrack()
     let time = NSTextField(labelWithString: "")
     let status = NSTextField(wrappingLabelWithString: "")
-    let picker = NSSegmentedControl(
-      labels: [ComposerLabel.text.title, ComposerLabel.audio.title],
-      trackingMode: .selectOne,
-      target: nil,
-      action: nil
-    )
 
     /// True while the panel itself changes the field, so no edit is reported back.
     private(set) var applying = false
@@ -28,6 +22,8 @@
     var presented = false
     /// A control of the panel had focus when it was disabled or hidden.
     var returnsFocus = false
+    /// Without text the whole field starts a recording, not only its microphone.
+    private let startClick = NSClickGestureRecognizer()
     private var backdropTop: CGFloat = 0
 
     var launchedButton: ComposerButton? { motion.submission.launched }
@@ -38,7 +34,6 @@
       super.init(frame: frame)
       wantsLayer = true
       configurePlayer()
-      configurePicker()
       configureText()
       configureStatus()
       configureButtons()
@@ -167,6 +162,9 @@
       }
 
       bubble.layer?.masksToBounds = false
+      startClick.target = self
+      startClick.action = #selector(startRecording)
+      bubble.addGestureRecognizer(startClick)
       bubble.addSubview(glow)
       bubble.addSubview(scroll)
       addSubview(bubble)
@@ -192,15 +190,6 @@
       playback.addSubview(time)
     }
 
-    private func configurePicker() {
-      picker.target = self
-      picker.action = #selector(selectFormat)
-      picker.segmentStyle = .rounded
-      picker.controlSize = .large
-      picker.setAccessibilityIdentifier("voiceComposer.format")
-      addSubview(picker)
-    }
-
     private func configureButtons() {
       for button in buttons.all where button !== buttons.play {
         addSubview(button)
@@ -221,18 +210,14 @@
         self?.owner?.act(.player(.togglePlayback))
       }
 
-      buttons.submit.onPress = { [weak self] in
-        guard let self else {
-          return
-        }
-
-        motion.submission.source = buttons.submit
-        owner?.confirm(state.primaryFormat)
-      }
-
       buttons.submitText.onPress = { [weak self] in
         self?.motion.submission.source = self?.buttons.submitText
         self?.owner?.confirm(.text)
+      }
+
+      buttons.submitAudio.onPress = { [weak self] in
+        self?.motion.submission.source = self?.buttons.submitAudio
+        self?.owner?.confirm(.audio)
       }
 
       buttons.undoEnhancement.onPress = { [weak self] in
@@ -317,13 +302,6 @@
       playback.playerColor = state.configuration.theme.mainColor
       playback.isPlayer = state.showsPlayer
       updatePlayer()
-      if !state.showsPicker || state.phase != .reviewing {
-        picker.yieldFocus()
-      }
-
-      picker.isHidden = !state.showsPicker
-      picker.isEnabled = state.phase == .reviewing
-      picker.selectedSegment = state.selection == .audio ? 1 : 0
 
       buttons.update(
         state,
@@ -350,7 +328,9 @@
       }
 
       field.isTranscript = recording
-      bubble.isHidden = state.mode == .audioOnly
+      bubble.isHidden = !state.showsCard
+      startClick.isEnabled = state.mode == .audioOnly && state.canStart
+      field.setAccessibilityElement(state.mode != .audioOnly)
 
       field.placeholder = state.prompt.title
       let provisional = state.voice?.recognition.isPending == true

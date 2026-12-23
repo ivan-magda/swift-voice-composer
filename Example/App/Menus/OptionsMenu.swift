@@ -49,6 +49,8 @@ struct OptionsMenu: View {
       }
       .pickerStyle(.menu)
 
+      Toggle("Button titles", isOn: $document.showsTitles)
+
       if live {
         Menu("Speech language") {
           Picker("Speech language", selection: $document.locale) {

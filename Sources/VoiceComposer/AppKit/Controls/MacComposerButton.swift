@@ -217,12 +217,13 @@
     let capture = ComposerButton(identifier: "capture")
     let remove = ComposerButton(identifier: "remove")
     let play = ComposerButton(identifier: "play")
-    let submit = ComposerButton(identifier: "submit")
     let submitText = ComposerButton(identifier: "submitText")
+    let submitAudio = ComposerButton(identifier: "submitAudio")
     let restore = ComposerButton(identifier: "restore")
     let undoEnhancement = ComposerButton(identifier: "undoEnhancement")
     let enhance = ComposerButton(identifier: "enhance")
     let edit = ComposerButton(identifier: "review")
+    private(set) var showsTitles = false
 
     init() {
       glyph.frame = capture.bounds
@@ -240,7 +241,7 @@
     }
 
     var all: [ComposerButton] {
-      [capture, remove, play, submit, submitText, restore, undoEnhancement, enhance, edit]
+      [capture, remove, play, submitText, submitAudio, restore, undoEnhancement, enhance, edit]
     }
 
     func update(_ state: ComposerState, hasDelegate: Bool, offersEnhancement: Bool) {
@@ -285,7 +286,6 @@
       capture.configure(
         symbol,
         label: offer.title,
-        title: state.mode == .audioOnly && state.stage == .idle ? offer.title : "",
         tint: tint
       )
     }
@@ -316,39 +316,24 @@
     }
 
     private func updateSubmission(_ state: ComposerState, hasDelegate: Bool) {
-      let direct = state.showsPlayer && state.usesDirectActions
-      let symbol = state.configuration.submitAction == .send ? "arrow.up" : "checkmark"
+      showsTitles = state.configuration.submitButtonStyle == .titleAndIcon
 
-      submit.isHidden = !state.showsPlayer && state.stage != .editing
-      submit.isEnabled = hasDelegate && state.canSubmit(state.primaryFormat)
-      submit.configure(
-        symbol,
-        label: state.actionTitle(for: state.primaryFormat),
-        title: submitTitle(for: state),
-        tint: state.configuration.theme.mainColor
-      )
+      for (button, format) in [(submitText, MessageFormat.text), (submitAudio, .audio)] {
+        let control = state.submitControl(for: format)
+        button.isHidden = control == nil || !(state.showsPlayer || state.stage == .editing)
 
-      submitText.isHidden = !direct
-      submitText.isEnabled = hasDelegate && state.canSubmit(.text)
-      submitText.configure(
-        symbol,
-        label: state.actionTitle(for: .text),
-        title: ComposerLabel.text.title,
-        tint: state.configuration.theme.mainColor
-      )
-    }
+        guard let control else {
+          continue
+        }
 
-    private func submitTitle(for state: ComposerState) -> String {
-      guard state.usesDirectActions else {
-        return ""
+        button.isEnabled = hasDelegate && control.isEnabled
+        button.configure(
+          control.symbol,
+          label: control.label,
+          title: showsTitles ? control.title : "",
+          tint: state.configuration.theme.mainColor
+        )
       }
-
-      if state.showsPlayer {
-        return ComposerLabel.audio.title
-      }
-
-      let editsRecording = state.stage == .editing && state.voice != nil
-      return editsRecording ? ComposerLabel.text.title : ""
     }
   }
 #endif

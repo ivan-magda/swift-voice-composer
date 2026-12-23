@@ -16,6 +16,8 @@ final class WaveformParticles {
   private let clock = ComposerDisplayLink()
   private var picture: CGImage?
   private var canvas: CALayer?
+  /// The assembled picture stays under the player until its own colors are back.
+  private var embers: CALayer?
   private var renderer: DustRenderer?
   private var concealed: [CALayer] = []
   private var timeline = DustTimeline()
@@ -44,6 +46,8 @@ final class WaveformParticles {
 
   func cancel() {
     finish()
+    embers?.removeFromSuperlayer()
+    embers = nil
     picture = nil
   }
 
@@ -89,6 +93,10 @@ final class WaveformParticles {
       }
 
       if timeline.advance(to: timestamp) {
+        if timeline.returning {
+          coolDown()
+        }
+
         finish()
       } else {
         draw(in: surface)
@@ -214,6 +222,39 @@ extension WaveformParticles {
     }
 
     concealed.removeAll()
+  }
+
+  /// The particles assemble the player in the light of the theme. It fades to the pale one.
+  private func coolDown() {
+    guard let canvas, let picture, let parent = canvas.superlayer else {
+      return
+    }
+
+    let still = CALayer()
+    still.bounds = canvas.bounds
+    still.position = canvas.position
+    still.setAffineTransform(canvas.affineTransform())
+    still.contentsScale = canvas.contentsScale
+    still.contents = picture
+    parent.insertSublayer(still, at: 0)
+    embers?.removeFromSuperlayer()
+    embers = still
+
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = 0
+    fade.toValue = 1
+    fade.duration = 0.26
+
+    CATransaction.begin()
+    CATransaction.setCompletionBlock { [weak still] in
+      still?.removeFromSuperlayer()
+    }
+
+    for layer in concealed {
+      layer.add(fade, forKey: "voiceComposer.cooling")
+    }
+
+    CATransaction.commit()
   }
 
   private func finish() {

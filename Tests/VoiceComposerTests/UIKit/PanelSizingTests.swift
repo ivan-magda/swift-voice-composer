@@ -26,7 +26,6 @@
       let digits = surface.track.clock.frame.offsetBy(dx: surface.track.frame.minX, dy: 0)
       let symbol = surface.actions.play.frame.midX + 7
       #expect(symbol < digits.minX)
-      #expect(digits.maxX < surface.track.playBubble.frame.maxX + surface.track.frame.minX)
     }
 
     @available(iOS 17, *)
@@ -50,9 +49,9 @@
       // then
       let track = surface.track
       let bars = try #require(track.waveform.path).boundingBoxOfPath
-      #expect(track.playBubble.isHidden)
-      #expect(bars.minX >= 43)
-      #expect(bars.maxX <= track.clock.frame.minX)
+      let action = surface.actions.submitAudio.frame.offsetBy(dx: -track.frame.minX, dy: 0)
+      #expect(bars.minX >= track.clock.frame.maxX)
+      #expect(bars.maxX <= action.minX)
     }
 
     @Test func aWideAccessoryKeepsItsContentWidth() {

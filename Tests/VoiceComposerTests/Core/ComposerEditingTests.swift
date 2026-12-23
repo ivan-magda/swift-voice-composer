@@ -70,7 +70,6 @@ struct ComposerEditingTests {
     // given
     var state = ComposerState()
     _ = try state.review()
-    state.send(.action(.select(.audio)))
     state.send(.action(.editor(.openEditor(offset: 3))))
 
     // when
@@ -80,7 +79,7 @@ struct ComposerEditingTests {
     #expect(state.canReturn)
     #expect(!state.canSubmit(.text))
     state.send(.action(.editor(.returnToRecording)))
-    #expect(state.selection == .audio)
+    #expect(state.canSubmit(.audio))
     state.send(.action(.editor(.openEditor(offset: 3))))
     state.input("At eight.")
     state.input("At seven.")

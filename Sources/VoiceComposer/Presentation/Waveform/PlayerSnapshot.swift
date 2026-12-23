@@ -25,6 +25,7 @@
     var dustParent: CALayer? { bubble.layer }
     var playerLayers: [CALayer] { [track.layer, actions.play.layer] }
 
+    /// The play button is a sibling, but its glyph belongs to the same capsule.
     func snapshotPlayer() -> CGImage? {
       let format = UIGraphicsImageRendererFormat()
       format.scale = traitCollection.displayScale
@@ -32,13 +33,7 @@
       let renderer = UIGraphicsImageRenderer(bounds: track.bounds, format: format)
 
       return renderer.image { context in
-        track.layer.render(in: context.cgContext)
-
-        // The play button is a sibling, but its glyph belongs to the same capsule.
-        let button = actions.play
-        let origin = button.convert(button.bounds, to: track).origin
-        context.cgContext.translateBy(x: origin.x, y: origin.y)
-        button.layer.render(in: context.cgContext)
+        track.drawIgnited(in: context.cgContext, symbol: actions.play.configuration?.image)
       }.cgImage
     }
   }

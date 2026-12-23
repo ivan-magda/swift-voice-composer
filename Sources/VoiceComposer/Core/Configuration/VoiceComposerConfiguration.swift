@@ -6,25 +6,21 @@ public enum MessageFormat: Sendable, Equatable {
   case audio
 }
 
-/// How the user picks a representation after pausing.
-public enum SubmissionStyle: Sendable, Equatable {
-  case formatPicker(defaultFormat: MessageFormat)
-  case directActions
-}
-
 /// The outputs the receiving application accepts.
 public enum SubmissionMode: Sendable, Equatable {
   case textOnly
   case audioOnly
-  case textAndAudio(SubmissionStyle)
 
-  var initialSelection: MessageFormat? {
-    guard case .textAndAudio(.formatPicker(let format)) = self else {
-      return nil
-    }
+  /// The user sends either one. The primary format gets the prominent button.
+  case textAndAudio(primary: MessageFormat = .text)
+}
 
-    return format
-  }
+/// What the buttons that confirm a result show. VoiceOver always reads the full action.
+public enum SubmitButtonStyle: Sendable, Equatable {
+  case iconOnly
+
+  /// Adds a short title where it fits.
+  case titleAndIcon
 }
 
 /// Describes what the app will do with the result.
@@ -71,7 +67,8 @@ public struct AudioSessionGrant: Sendable {
 
 /// Options for a composer. The default offers both formats with text selected.
 public struct VoiceComposerConfiguration: Sendable {
-  public var submissionMode: SubmissionMode = .textAndAudio(.formatPicker(defaultFormat: .text))
+  public var submissionMode: SubmissionMode = .textAndAudio(primary: .text)
+  public var submitButtonStyle: SubmitButtonStyle = .iconOnly
   public var submitAction: SubmitAction = .send
   public var textEnhancement: TextEnhancement = .automatic
   /// The language of dictation. The panel doesn't detect it, and people often speak a language

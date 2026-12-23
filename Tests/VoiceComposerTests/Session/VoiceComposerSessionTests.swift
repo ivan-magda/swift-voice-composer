@@ -36,7 +36,6 @@ struct VoiceComposerSessionTests {
     session.attach(panel, configuration: .init())
     session.send(.action(.capture(.start)))
     session.pause()
-    session.send(.action(.select(.audio)))
     let (deliveries, receiver) = AsyncStream.makeStream(of: VoiceComposerOutput.self)
     let (responses, release) = AsyncStream.makeStream(of: Bool.self)
     let handler: SubmissionHandler = { output in
@@ -70,7 +69,6 @@ struct VoiceComposerSessionTests {
     // then
     #expect(media.lease == nil)
     #expect(panel.errors.isEmpty)
-    #expect(session.state.selection == .audio)
     #expect(session.state.canSubmit(.audio))
     session.send(.action(.submit(.audio, handler: handler)))
     _ = await iterator.next()
@@ -89,7 +87,6 @@ struct VoiceComposerSessionTests {
     session.attach(panel, configuration: .init())
     session.send(.action(.capture(.start)))
     session.pause()
-    session.send(.action(.select(.audio)))
 
     // when
     session.send(.action(.submit(.audio) { _ in Issue.record("Unexpected submission") }))

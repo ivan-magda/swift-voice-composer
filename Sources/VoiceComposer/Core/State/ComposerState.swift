@@ -101,7 +101,6 @@ struct EditorState {
 struct ComposerState {
   var configuration = VoiceComposerConfiguration()
   var draftMode: SubmissionMode?
-  var selection: MessageFormat?
   var stage = VoiceComposerPhase.idle
   var voice: VoiceDraft?
   var pendingStart: UUID?
@@ -209,7 +208,7 @@ struct ComposerState {
       return format == .text && allowsText && !editor.isComposing && !editor.text.isBlank
     }
 
-    guard phase == .reviewing, let voice, selection == nil || selection == format else {
+    guard phase == .reviewing, let voice else {
       return false
     }
 

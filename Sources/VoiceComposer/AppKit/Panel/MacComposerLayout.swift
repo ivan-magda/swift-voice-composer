@@ -1,81 +1,12 @@
 #if os(macOS)
   import AppKit
 
-  final class PanelCard: NSView {
-    override var isFlipped: Bool { true }
-
-    var playerColor = NSColor.controlAccentColor {
-      didSet {
-        if oldValue != playerColor {
-          updateColors()
-        }
-      }
-    }
-
-    var isPlayer = false {
-      didSet {
-        guard oldValue != isPlayer else {
-          return
-        }
-
-        let previous = layer?.presentation()?.backgroundColor ?? layer?.backgroundColor
-        updateColors()
-        fadeColor(from: previous)
-      }
-    }
-
-    override init(frame: NSRect) {
-      super.init(frame: frame)
-      wantsLayer = true
-      layer?.cornerCurve = .continuous
-      layer?.cornerRadius = PanelMetrics.cornerRadius
-      layer?.shadowOpacity = 0.075
-      layer?.shadowOffset = CGSize(width: 0, height: -1)
-      layer?.shadowRadius = 5
-      updateColors()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-      fatalError("Use init(frame:)")
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-      super.viewDidChangeEffectiveAppearance()
-      updateColors()
-    }
-  }
-
-  // MARK: - Colors
-
-  extension PanelCard {
-    private func updateColors() {
-      effectiveAppearance.performAsCurrentDrawingAppearance {
-        let background: NSColor = isPlayer ? playerColor : .textBackgroundColor
-        layer?.backgroundColor = background.cgColor
-        layer?.borderColor = NSColor.separatorColor.cgColor
-        layer?.borderWidth =
-          NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.5 : 0.75
-      }
-    }
-
-    private func fadeColor(from previous: CGColor?) {
-      guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-        return
-      }
-
-      let fade = CABasicAnimation(keyPath: "backgroundColor")
-      fade.fromValue = previous
-      fade.toValue = layer?.backgroundColor
-      fade.duration = 0.27
-      layer?.add(fade, forKey: "playerTint")
-    }
-  }
-
   private typealias Metrics = PanelMetrics
 
   extension ComposerSurface {
-    private static let directActionWidth: CGFloat = 86
+    private var submitWidth: CGFloat {
+      buttons.showsTitles ? 86 : Metrics.action
+    }
 
     func arrange(duration: TimeInterval, timelineStart: NSRect? = nil) {
       let width = max(1, min(Metrics.maximumWidth, bounds.width - 2 * Metrics.sideInset))
@@ -116,7 +47,7 @@
       // The rightmost control stays at the same point through pause and resume.
       // A second click there cannot hit a newly available submission button.
       let gap = Metrics.gap
-      let actionWidth = state.usesDirectActions ? Self.directActionWidth : Metrics.action
+      let actionWidth = submitWidth
       let capture = NSRect(
         x: row.maxX - Metrics.action,
         y: row.minY,
@@ -132,34 +63,28 @@
 
       buttons.capture.frame = capture
       buttons.layoutGlyph()
-      buttons.submit.frame = send
+      buttons.submitAudio.frame = send
 
-      picker.frame = NSRect(
-        x: row.minX,
-        y: row.midY - 15,
-        width: max(1, send.minX - row.minX - gap),
-        height: 30
-      )
-
-      let trackRow = row.offsetBy(dx: 0, dy: state.showsPicker ? -Metrics.row : 0)
       let start = state.mode == .audioOnly ? row.minX + Metrics.row : row.minX
-      let end = (state.showsPlayer ? send : capture).minX - gap
-      let width = state.showsPicker ? row.width : max(1, end - start)
-      let playerFrame = NSRect(x: start, y: trackRow.minY, width: width, height: row.height)
-      layoutPlayer(in: playerFrame, duration: duration, start: timelineStart)
-      placeTrash(in: trackRow, beside: capture)
+      let end = (buttons.submitAudio.isHidden ? capture : send).minX - gap
+      layoutPlayer(
+        in: NSRect(x: start, y: row.minY, width: max(1, end - start), height: row.height),
+        duration: duration,
+        start: timelineStart
+      )
+      placeTrash(in: row, beside: capture)
 
-      owner?.resize(to: state.showsPicker ? Metrics.bar + Metrics.row : Metrics.bar)
+      owner?.resize(to: Metrics.bar)
 
       guard !bubble.isHidden else {
-        return trackRow.minY
+        return row.minY
       }
 
-      let column = state.usesDirectActions ? send.minX : capture.minX
+      // The words keep their column before their action appears beside them.
       let line = NSRect(
         x: row.minX,
-        y: trackRow.minY - Metrics.row,
-        width: max(1, column - row.minX - gap),
+        y: row.minY - Metrics.row,
+        width: max(1, send.minX - row.minX - gap),
         height: row.height
       )
       buttons.submitText.frame = send.offsetBy(dx: 0, dy: line.minY - row.minY)
@@ -205,13 +130,12 @@
         width: Metrics.action,
         height: row.height
       )
-      buttons.capture.frame = state.mode == .audioOnly ? row : action
+      buttons.capture.frame = action
 
       // Preserve the column width while the same words move into or out of the player.
-      let keepsColumn = state.voice != nil && state.usesDirectActions
-      let column =
-        Metrics.action + (keepsColumn ? Self.directActionWidth + Metrics.gap : 0)
-      buttons.submit.frame = NSRect(
+      let keepsColumn = state.voice != nil
+      let column = Metrics.action + (keepsColumn ? submitWidth + Metrics.gap : 0)
+      buttons.submitText.frame = NSRect(
         x: row.maxX - column,
         y: row.minY,
         width: column,
@@ -287,46 +211,6 @@
         travel.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.2, 0.15, 1)
         view.layer?.add(travel, forKey: "followCard")
       }
-    }
-
-    private func layoutUtilities(above top: CGFloat, in row: NSRect) {
-      let edge = layoutTools(above: top - 6, in: row)
-      layoutStatus(above: edge, in: row)
-    }
-
-    /// Returns the edge where the status may start.
-    private func layoutTools(above bottom: CGFloat, in row: NSRect) -> CGFloat {
-      let tools = [buttons.enhance, buttons.restore, buttons.undoEnhancement, buttons.edit]
-        .filter { !$0.isHidden }
-      let widths = tools.map { tool in
-        min(row.width, max(36, tool.intrinsicContentSize.width + 4))
-      }
-
-      var cursor = bottom
-      for line in Metrics.rows(of: widths, in: row.width, gap: 4).reversed() {
-        var leading = row.minX
-        cursor -= 34
-
-        for index in line {
-          tools[index].frame = NSRect(x: leading, y: cursor, width: widths[index], height: 34)
-          leading += widths[index] + 4
-        }
-
-        cursor -= 4
-      }
-
-      return cursor
-    }
-
-    private func layoutStatus(above bottom: CGFloat, in row: NSRect) {
-      guard !status.isHidden else {
-        return
-      }
-
-      status.preferredMaxLayoutWidth = max(1, row.width - 8)
-      let height = ceil(status.intrinsicContentSize.height) + 2
-      let width = min(row.width, ceil(status.intrinsicContentSize.width) + 8)
-      status.frame = NSRect(x: row.minX, y: bottom - height, width: width, height: height)
     }
   }
 

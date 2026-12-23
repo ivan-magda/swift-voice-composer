@@ -88,7 +88,7 @@
     private func buttons(of surface: ComposerSurface) -> [ComposerButton] {
       let buttons = surface.buttons
       return [
-        buttons.capture, buttons.remove, buttons.submit, buttons.submitText, buttons.enhance,
+        buttons.capture, buttons.remove, buttons.submitText, buttons.submitAudio, buttons.enhance,
         buttons.restore, buttons.undoEnhancement, buttons.edit,
       ]
     }
@@ -98,7 +98,7 @@
       from previous: ComposerState
     ) -> [NSView] {
       let next = surface.state
-      var views: [NSView] = [surface.status, surface.picker]
+      var views: [NSView] = [surface.status]
 
       // Particles carry the player into the editor.
       let crumbles = previous.showsPlayer && next.canReturn

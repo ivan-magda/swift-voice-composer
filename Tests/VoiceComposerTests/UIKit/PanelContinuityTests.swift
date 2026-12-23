@@ -181,26 +181,32 @@
       #expect(!surface.actions.play.isEnabled)
     }
 
-    @Test func theWideRecordButtonDoesNotTravelAcrossThePanel() throws {
+    @Test func aRecorderWithoutTextRestsAsAFieldBesideItsButton() throws {
       // given
       let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
       let surface = ComposerSurface(frame: window.bounds)
       window.addSubview(surface)
-      var state = ComposerState()
-      state.configuration.submissionMode = .audioOnly
+      var state = ComposerState(mode: .audioOnly)
       surface.display(state)
       surface.layoutIfNeeded()
-      let row = surface.actions.capture.frame
+      let button = surface.actions.capture.frame
+      #expect(!surface.bubble.isHidden)
 
       // when
       state.send(.action(.capture(.start)))
       surface.display(state)
+      surface.layoutIfNeeded()
+      #expect(!surface.bubble.isHidden)
+
+      let id = try #require(state.pendingStart)
+      state.send(.action(.capture(.started(attempt: id, recognition: .disabled))))
+      surface.display(state)
+      surface.layoutIfNeeded()
 
       // then
-      let button = surface.actions.capture
-      #expect(button.frame.width < row.width)
-      #expect(button.frame.maxX == row.maxX)
-      #expect(button.layer.animation(forKey: "position") == nil)
+      #expect(surface.bubble.isHidden)
+      #expect(!surface.track.isHidden)
+      #expect(surface.actions.capture.frame == button)
       withExtendedLifetime(window) {}
     }
   }

@@ -3,6 +3,24 @@
 
   /// Separate glyph motion from hit testing. The button's position never follows a press.
   class PanelButton: UIButton {
+    enum Style {
+      case prominent
+      case quiet
+      case recording
+      case player
+      /// Stands on the card or the player without a surface of its own.
+      case bare
+    }
+
+    struct Look: Equatable {
+      let label: String
+      let title: String?
+      let style: Style
+    }
+
+    /// What the configuration was built for. `nil` builds it again.
+    var look: Look?
+
     /// Interactive glass already lifts under the finger.
     private var respondsItself: Bool {
       if #available(iOS 26, macCatalyst 26, *) {
@@ -65,15 +83,6 @@
       // A button that has just been dimmed still looks bright.
       copy.isEnabled = veil == nil ? isEnabled : !isEnabled
       return copy
-    }
-
-    /// Drops what still fades inside the button when it turns into another control at once.
-    func finishExchange() {
-      veil?.removeFromSuperview()
-      imageView?.layer.removeAnimation(forKey: "composerSymbol")
-      // Core Animation files every transition under this key.
-      imageView?.layer.removeAnimation(forKey: kCATransition)
-      titleLabel?.layer.removeAnimation(forKey: "composerTitle")
     }
 
     /// The new look applies at once under a fading copy of the previous one.

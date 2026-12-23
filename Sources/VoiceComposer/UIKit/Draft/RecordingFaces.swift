@@ -18,13 +18,6 @@
     }
 
     func configureClocks() {
-      playBubble.isUserInteractionEnabled = false
-      playBubble.layer.cornerRadius = 15
-      playBubble.layer.cornerCurve = .continuous
-      playBubble.layer.borderWidth = 0.5
-      playBubble.layer.borderColor = UIColor.white.withAlphaComponent(0.45).cgColor
-      addSubview(playBubble)
-
       recordingLight.isUserInteractionEnabled = false
       recordingLight.backgroundColor = .systemRed
       recordingLight.layer.cornerRadius = 4.5
@@ -41,7 +34,7 @@
         addSubview(label)
       }
 
-      clock.textColor = .white
+      clock.textColor = .label
       elapsed.textColor = .label
     }
   }
@@ -52,17 +45,6 @@
     /// The capsule is one object with two faces. Neither clock travels across the other.
     func exchangeFaces() {
       let animated = isPresentedInPanel && !UIAccessibility.isReduceMotionEnabled
-      let background: UIColor = reviewing ? playerColor : .composerSurface
-      UIView.animate(
-        withDuration: animated ? 0.28 : 0.12,
-        delay: 0,
-        options: [.allowUserInteraction, .beginFromCurrentState]
-      ) {
-        self.backgroundColor = background
-      }
-
-      updateBorder()
-
       // The digits are gone before the narrowing capsule reaches them.
       turn(elapsed.layer, visible: !reviewing, animated: animated, leaving: 0.1)
       clock.isHidden = !reviewing
@@ -73,8 +55,6 @@
 
       guard animated else {
         if reviewing && isPresentedInPanel {
-          // The badge must not wait on screen for the color of its capsule.
-          playBubble.layer.add(.appearance(duration: 0.12), forKey: "appear")
           clock.layer.add(.appearance(duration: 0.12), forKey: "appear")
         }
 
@@ -82,7 +62,7 @@
       }
 
       guard reviewing else {
-        // Dark digits would be lost on the player's color while it is still leaving.
+        // The digits of the player are read out before those of the recording come in.
         for part in [elapsed, recordingLight] {
           part.layer.add(.appearance(after: 0.12), forKey: "appear")
         }
@@ -91,10 +71,8 @@
       }
 
       overview.add(.arrival(of: "transform.scale.y", from: 0.3, after: 0.04), forKey: "unfold")
-      for part in [clock, playBubble] {
-        part.layer.add(.arrival(of: "transform.scale", from: 0.7, after: 0.06), forKey: "grow")
-        part.layer.add(.appearance(after: 0.06), forKey: "appear")
-      }
+      clock.layer.add(.arrival(of: "transform.scale", from: 0.7, after: 0.06), forKey: "grow")
+      clock.layer.add(.appearance(after: 0.06), forKey: "appear")
     }
 
     func updateLight(active: Bool) {
@@ -121,7 +99,7 @@
 
     func updateBorder() {
       let outline: CGFloat = traitCollection.accessibilityContrast == .high ? 1.5 : 0.5
-      layer.borderWidth = reviewing ? 0 : outline
+      layer.borderWidth = outline
       layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
     }
 

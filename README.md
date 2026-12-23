@@ -18,7 +18,7 @@ MessagesList()
 Open [VoiceComposerDemo.xcodeproj](Example/VoiceComposerDemo.xcodeproj). Choose **VoiceComposerDemo** for iPhone or iPad, or **VoiceComposerDemoMac** for Mac. In Debug, the **Sample** input needs neither microphone access nor a downloaded model. Switch to **Use microphone** for live input.
 
 1. Tap the microphone once. The live text grows above the waveform. Tap **Pause** when you're done.
-2. Play, scrub or add another take. Audio can be ready before the last words arrive. The default picker starts on **Text**. Switching formats never submits.
+2. Play, scrub or add another take. Audio can be ready before the last words arrive. The arrow in the card sends the words, the one in the player sends the recording. The filled one is the primary format, text by default.
 3. Tap a word to edit, or request an enhancement. **Restore recording** brings back the original words and audio until your first committed edit. After that, only text remains, even if you undo the edit. **Undo enhancement** restores the text before the most recent suggestion without bringing back discarded audio.
 4. Confirm the result. A failed handoff keeps the draft available for a new attempt.
 
@@ -54,7 +54,7 @@ struct NotesScreen: View {
   private var settings: VoiceComposerConfiguration {
     var options = VoiceComposerConfiguration()
     options.submitAction = .save
-    options.submissionMode = .textAndAudio(.directActions)
+    options.submissionMode = .textAndAudio(primary: .text)
     return options
   }
 
@@ -115,12 +115,11 @@ Set `VoiceComposerConfiguration.submissionMode` before starting the draft.
 
 | Mode | After pausing |
 | --- | --- |
-| `.textAndAudio(.formatPicker(defaultFormat: .text))` | One confirmation button. Set the default to `.audio` to start new drafts on audio. |
-| `.textAndAudio(.directActions)` | Separate actions next to the transcript and recording. |
+| `.textAndAudio(primary: .text)` | Both results can be sent. The primary one gets the filled button. Pass `.audio` for voice-first apps. |
 | `.textOnly` | Dictate or type. Audio stays local to review. |
 | `.audioOnly` | Record and play without an editor, speech permission or enhancement. |
 
-Use `submitAction = .save` for notes. The default is `.send`. A draft retains its original style. Changing the configuration can't silently add an output to that draft.
+Use `submitAction = .save` for notes. The default is `.send`. Set `submitButtonStyle = .titleAndIcon` to add short titles where they fit. A draft keeps the formats it started with. Changing the configuration can't silently add an output to that draft.
 
 ### Theme
 

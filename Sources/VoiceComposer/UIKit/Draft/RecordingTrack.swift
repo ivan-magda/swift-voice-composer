@@ -5,7 +5,6 @@
     var onSeek: ((TimeInterval) -> Void)?
     let clock = UILabel()
     let elapsed = UILabel()
-    let playBubble = UIView()
     let recordingLight = UIView()
     let live = LiveWaveform()
     let overview = CALayer()
@@ -19,9 +18,20 @@
     private var preview: TimeInterval?
     private var levels: [Float] = []
     var reviewing = false
+    /// Room at the trailing edge for the button that stands on the finished recording.
+    var reservedWidth: CGFloat = 0 {
+      didSet {
+        if oldValue != reservedWidth {
+          plotDirty = true
+          setNeedsLayout()
+        }
+      }
+    }
+
     private var recording = false
     private var theme = VoiceComposerTheme.accent
     private let dust = WaveformParticles()
+    private static let playWidth: CGFloat = 42
 
     override init(frame: CGRect) {
       super.init(frame: frame)
@@ -108,10 +118,6 @@
 
     override func tintColorDidChange() {
       super.tintColorDidChange()
-      if reviewing {
-        backgroundColor = playerColor
-      }
-
       plotDirty = true
       setNeedsLayout()
     }
@@ -119,7 +125,8 @@
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
       super.traitCollectionDidChange(previous)
       let size = traitCollection.preferredContentSizeCategory
-      if previous?.preferredContentSizeCategory != size {
+      let recolored = previous.map(traitCollection.hasDifferentColorAppearance) ?? true
+      if previous?.preferredContentSizeCategory != size || recolored {
         // The bars leave room for the clock, which has just changed its size.
         plotDirty = true
         setNeedsLayout()
@@ -134,9 +141,7 @@
     }
 
     var playArea: CGRect {
-      // The symbol opens the badge and the digits follow it.
-      let center = useCentralClock ? bounds.midX - (clockWidth + 6) / 2 : 22
-      return CGRect(x: center - 22, y: bounds.midY - 22, width: 44, height: 44)
+      CGRect(x: 0, y: bounds.midY - 22, width: Self.playWidth, height: 44)
     }
 
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
@@ -176,42 +181,17 @@
   // MARK: - Drawing
 
   extension RecordingTrack {
-    private var useCentralClock: Bool {
-      bounds.width >= badgeWidth + 100
-        && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-    }
-
     /// The digits change during playback, but the badge keeps room for the whole duration.
     private var clockWidth: CGFloat {
       let digits = Waveform.time(duration) as NSString
       return ceil(digits.size(withAttributes: [.font: clock.font as Any]).width)
     }
 
-    private var badgeWidth: CGFloat {
-      clockWidth + 38
-    }
-
-    var playerColor: UIColor {
-      let accent = tintColor.resolvedColor(with: traitCollection)
-      var hue: CGFloat = 0
-      var saturation: CGFloat = 0
-      var brightness: CGFloat = 0
-      guard accent.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: nil) else {
-        return accent
-      }
-
-      // Black, white and gray stay neutral, dark enough for the white waveform.
-      let isNeutral = saturation <= 0.22
-      return UIColor(
-        hue: hue,
-        saturation: isNeutral ? saturation : max(0.72, saturation),
-        brightness: min(isNeutral ? 0.45 : 0.83, brightness),
-        alpha: 1
-      )
-    }
-
+    /// The timeline that a touch moves along. The bars fill it from edge to edge.
     private var content: CGRect {
-      CGRect(x: 14, y: 0, width: max(1, bounds.maxX - 28), height: bounds.height)
+      let start = Self.playWidth + clockWidth + 12
+      let end = bounds.maxX - max(16, reservedWidth + 4)
+      return CGRect(x: start, y: 0, width: max(1, end - start), height: bounds.height)
     }
 
     private func positionClocks() {
@@ -224,14 +204,7 @@
           elapsed.center = CGPoint(x: bounds.maxX - 14 - elapsed.bounds.midX, y: bounds.midY)
         }
 
-        let wide = useCentralClock
-        let middle = wide ? bounds.midX + 10 : content.maxX - 4 - clock.bounds.midX
-        clock.center = CGPoint(x: middle, y: bounds.midY)
-
-        playBubble.bounds.size = CGSize(width: badgeWidth, height: 30)
-        playBubble.center = CGPoint(x: bounds.midX, y: bounds.midY)
-        playBubble.isHidden = !wide || !reviewing
-        playBubble.backgroundColor = playerColor
+        clock.center = CGPoint(x: Self.playWidth + clock.bounds.midX, y: bounds.midY)
       }
     }
 
@@ -247,11 +220,11 @@
 
       waveform.frame = bounds
       waveform.path = path.cgPath
-      waveform.fillColor = UIColor.white.withAlphaComponent(0.5).cgColor
+      waveform.fillColor = resolved(.label.withAlphaComponent(0.3))
 
       elapsedWaveform.frame = bounds
       elapsedWaveform.path = path.cgPath
-      elapsedWaveform.fillColor = UIColor.white.cgColor
+      elapsedWaveform.fillColor = resolved(tintColor)
 
       CATransaction.commit()
 
@@ -270,25 +243,23 @@
     }
 
     private var bars: [CGRect] {
-      let start = useCentralClock ? content.minX + 2 : max(43, content.minX)
-      let end = useCentralClock ? content.maxX - 2 : max(start + 1, clock.frame.minX - 7)
-      let count = max(1, Int((end - start) / LiveWaveform.pitch))
-      let gap = (end - start - CGFloat(count) * LiveWaveform.pitch) / 2
+      let count = max(1, Int(content.width / LiveWaveform.pitch))
+      let gap = (content.width - CGFloat(count) * LiveWaveform.pitch) / 2
       let peaks = Waveform.peaks(of: levels, columns: count)
 
-      return peaks.enumerated().compactMap { index, peak in
+      return peaks.enumerated().map { index, peak in
         let height = Waveform.height(for: peak)
-        let bar = CGRect(
-          x: start + gap + CGFloat(index) * LiveWaveform.pitch,
+        return CGRect(
+          x: content.minX + gap + CGFloat(index) * LiveWaveform.pitch,
           y: bounds.midY - height / 2,
           width: LiveWaveform.barWidth,
           height: height
         )
-
-        // A bar cut by the badge reads as a drawing error.
-        let badge = playBubble.frame.insetBy(dx: -3, dy: -bounds.height)
-        return useCentralClock && bar.intersects(badge) ? nil : bar
       }
+    }
+
+    private func resolved(_ color: UIColor) -> CGColor {
+      color.resolvedColor(with: traitCollection).cgColor
     }
 
     private func updatePreview(_ touch: UITouch) {
@@ -310,6 +281,43 @@
       }
 
       setNeedsLayout()
+    }
+
+    /// The player in the light of the theme. A pale capsule would fall apart unseen.
+    func drawIgnited(in context: CGContext, symbol: UIImage?) {
+      let palette = theme.palette(for: self)
+      let colors = (0...6).map { palette.bar(at: CGFloat($0) / 6) } as CFArray
+      let radius = min(layer.cornerRadius, bounds.height / 2)
+
+      context.addPath(UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath)
+      context.clip()
+      if let light = CGGradient(colorsSpace: nil, colors: colors, locations: nil) {
+        context.drawLinearGradient(
+          light,
+          start: .zero,
+          end: CGPoint(x: bounds.maxX, y: 0),
+          options: []
+        )
+      }
+
+      UIColor.white.setFill()
+      for bar in bars {
+        UIBezierPath(roundedRect: bar, cornerRadius: bar.width / 2).fill()
+      }
+
+      let digits = clock.text.map { $0 as NSString }
+      digits?.draw(
+        at: clock.frame.origin,
+        withAttributes: [.font: clock.font as Any, .foregroundColor: UIColor.white]
+      )
+
+      if let symbol {
+        let origin = CGPoint(
+          x: playArea.midX - symbol.size.width / 2,
+          y: playArea.midY - symbol.size.height / 2
+        )
+        symbol.withTintColor(.white, renderingMode: .alwaysOriginal).draw(at: origin)
+      }
     }
 
     func scatter(in container: ComposerSurface) {

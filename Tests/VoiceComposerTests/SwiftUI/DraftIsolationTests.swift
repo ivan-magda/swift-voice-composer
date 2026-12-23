@@ -42,7 +42,6 @@ struct DraftIsolationTests {
     #expect(first.session.state.offersPlayback)
     #expect(first.session.state.voice?.transcript == "At seven by the station.")
 
-    restored.act(.select(.audio))
     restored.confirm(.audio)
     try #require(first.session.phase == .submitting)
 
@@ -108,7 +107,6 @@ struct DraftIsolationTests {
     if format == .audio {
       original.act(.capture(.start))
       first.session.pause()
-      original.act(.select(.audio))
     }
 
     // when

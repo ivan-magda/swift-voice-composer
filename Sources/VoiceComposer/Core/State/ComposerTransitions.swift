@@ -50,12 +50,6 @@ extension ComposerState {
       return handleEditor(input)
     case .player(let input):
       return handlePlayer(input)
-    case .select(let format):
-      if phase == .reviewing && selection != nil {
-        selection = format
-      }
-
-      return []
     case .submit(let format, let handler):
       return submit(format, handler: handler)
     }
@@ -159,7 +153,6 @@ extension ComposerState {
     let id = UUID()
     if draftMode == nil {
       draftMode = configuration.submissionMode
-      selection = mode.initialSelection
     }
 
     pendingStart = id

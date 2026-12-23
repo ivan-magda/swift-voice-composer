@@ -50,7 +50,6 @@ extension ComposerState {
 
     if voice != nil {
       voice = nil
-      self.selection = nil
       effects.append(.discardAudio)
     }
 

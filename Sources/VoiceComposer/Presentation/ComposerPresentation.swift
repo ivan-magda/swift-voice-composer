@@ -3,7 +3,7 @@ import Foundation
 extension ComposerState {
   /// The first take has nothing to show yet. The idle field stays until audio really arrives.
   var isOpening: Bool {
-    stage == .preparing && voice == nil && mode != .audioOnly
+    stage == .preparing && voice == nil
   }
 
   var showsRecorder: Bool {
@@ -13,6 +13,11 @@ extension ComposerState {
   /// The timeline survives the short preparation of another take.
   var showsTrack: Bool {
     showsRecorder && (stage != .preparing || voice != nil)
+  }
+
+  /// Without text there is only a field to start from. The timeline then takes its place.
+  var showsCard: Bool {
+    mode != .audioOnly || !showsRecorder
   }
 
   var showsPlayer: Bool {
@@ -45,22 +50,6 @@ extension ComposerState {
     canStart || canResume || stage == .preparing || stage == .recording
   }
 
-  var showsPicker: Bool {
-    showsPlayer && selection != nil
-  }
-
-  var usesDirectActions: Bool {
-    mode == .textAndAudio(.directActions)
-  }
-
-  var primaryFormat: MessageFormat {
-    if stage == .editing || mode == .textOnly {
-      return .text
-    }
-
-    return selection ?? .audio
-  }
-
   /// Every seek starts the player again. The pause symbol must not blink meanwhile.
   var isPlaying: Bool {
     playback != .stopped
@@ -75,15 +64,6 @@ extension ComposerState {
       || previous.canUndoEnhancement != canUndoEnhancement
   }
 
-  func actionTitle(for format: MessageFormat) -> String {
-    switch (configuration.submitAction, format) {
-    case (.send, .text): ComposerLabel.sendText.title
-    case (.send, .audio): ComposerLabel.sendAudio.title
-    case (.save, .text): ComposerLabel.saveText.title
-    case (.save, .audio): ComposerLabel.saveAudio.title
-    }
-  }
-
   var inputLabel: ComposerLabel {
     configuration.submitAction == .save ? .notePlaceholder : .placeholder
   }
@@ -92,6 +72,10 @@ extension ComposerState {
   var prompt: ComposerLabel {
     if isOpening {
       return .preparing
+    }
+
+    if mode == .audioOnly {
+      return .voicePlaceholder
     }
 
     return stage == .recording ? .listening : inputLabel

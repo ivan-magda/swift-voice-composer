@@ -16,10 +16,10 @@
       let receiver = Receiver()
       fixture.bar.delegate = receiver
       fixture.bar.text = "Hello"
-      fixture.window.makeFirstResponder(fixture.surface.buttons.submit)
+      fixture.window.makeFirstResponder(fixture.surface.buttons.submitText)
 
       // when
-      fixture.surface.buttons.submit.performClick(nil)
+      fixture.surface.buttons.submitText.performClick(nil)
       let attempt = try #require(fixture.session.state.submission)
       #expect(fixture.window.firstResponder !== document)
       fixture.session.send(.submitted(id: attempt, result: accepts ? .accepted : .rejected))
@@ -40,7 +40,7 @@
       try #require(fixture.window.firstResponder === buttons.play)
 
       // when
-      buttons.submit.performClick(nil)
+      buttons.submitText.performClick(nil)
       let attempt = try #require(fixture.session.state.submission)
       #expect(fixture.window.firstResponder !== document)
       fixture.session.send(.submitted(id: attempt, result: accepts ? .accepted : .rejected))

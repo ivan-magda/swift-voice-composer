@@ -3,6 +3,7 @@ import Foundation
 enum ComposerLabel: String {
   case placeholder
   case notePlaceholder
+  case voicePlaceholder
   case start
   case pause
   case resume
