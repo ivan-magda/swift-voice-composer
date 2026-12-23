@@ -52,7 +52,18 @@ jobs:
       DEVELOPER_DIR: ${{ matrix.xcode }}
     steps:
       - uses: actions/checkout@v7
+      - name: Allow motion, which some tests watch
+        if: endsWith(matrix.destination, 'macOS')
+        run: |
+          defaults read com.apple.universalaccess reduceMotion || true
+          defaults write com.apple.universalaccess reduceMotion -bool false
       - run: make test DESTINATION='${{ matrix.destination }}'
+      - name: Explain the failures
+        if: failure()
+        run: |
+          result=$(ls -dt ~/Library/Developer/Xcode/DerivedData/*/Logs/Test/*.xcresult | head -1)
+          xcrun xcresulttool get test-results summary --path "$result"
+          find ~/Library/Logs/DiagnosticReports -name '*.ips' -exec head -c 6000 {} +
 
   demo:
     name: Demo scenarios
