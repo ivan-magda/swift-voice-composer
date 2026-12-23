@@ -5,7 +5,7 @@ import VoiceComposer
   import AppKit
 
   struct NativeDocument: NSViewControllerRepresentable {
-    let document: DemoDocument
+    @ObservedObject var document: DemoDocument
 
     func makeNSViewController(context: Context) -> DocumentController {
       DocumentController(document: document)
@@ -21,7 +21,7 @@ import VoiceComposer
   import UIKit
 
   struct NativeDocument: UIViewControllerRepresentable {
-    let document: DemoDocument
+    @ObservedObject var document: DemoDocument
 
     func makeUIViewController(context: Context) -> DocumentController {
       DocumentController(document: document)
