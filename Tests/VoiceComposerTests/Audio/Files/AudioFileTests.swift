@@ -10,8 +10,8 @@ struct AudioFileTests {
   func exportJoinsResampledTakesWithoutSilenceOrLostTails() async throws {
     // given
     let workspace = try AudioWorkspace()
-    let first = try tone(440, rate: 44_100, in: workspace)
-    let second = try tone(880, rate: 48_000, in: workspace)
+    let first = try tone(frequency: 440, rate: 44_100, in: workspace)
+    let second = try tone(frequency: 880, rate: 48_000, in: workspace)
 
     // when
     let output = try await AudioExport.encode([first, second])
@@ -48,7 +48,7 @@ struct AudioFileTests {
   @MainActor
   func exportedFileSurvivesClosingTheDraftUntilTheReceiverReleasesIt() async throws {
     // given
-    let segment = try tone(440, rate: 24_000, in: AudioWorkspace())
+    let segment = try tone(frequency: 440, rate: 24_000, in: AudioWorkspace())
     let draft = DraftAudio(segments: [segment])
     var output: AudioExport? = try await draft.export()
     let url = try #require(output?.recording.fileURL)
@@ -102,9 +102,11 @@ struct AudioFileTests {
           _ = try writer.append(second)
         }
       }
+
       let reported = refusal.map { audioFileError($0, fallback: .recordingFailed) }
       #expect(reported == .insufficientStorage)
     }
+
     let segment = try #require(try writer.close())
 
     // then
@@ -117,7 +119,7 @@ struct AudioFileTests {
 // MARK: - Refused writes
 
 extension AudioFileTests {
-  private func withFileSizeLimit(_ bytes: rlim_t, _ body: () throws -> Void) throws {
+  private func withFileSizeLimit(_ bytes: rlim_t, perform body: () throws -> Void) throws {
     var previous = rlimit()
     try #require(getrlimit(RLIMIT_FSIZE, &previous) == 0)
     let handler = signal(SIGXFSZ, SIG_IGN)
@@ -129,6 +131,7 @@ extension AudioFileTests {
       setrlimit(RLIMIT_FSIZE, &previous)
       signal(SIGXFSZ, handler)
     }
+
     try body()
   }
 }
@@ -143,7 +146,7 @@ extension AudioFileTests {
   }
 
   private func tone(
-    _ frequency: Double,
+    frequency: Double,
     rate: Int,
     in workspace: AudioWorkspace
   ) throws -> AudioSegment {
@@ -158,6 +161,7 @@ extension AudioFileTests {
       let samples = (start..<min(start + 1024, rate)).map { frame in
         Float(0.5 * sin(Double(frame) * phase))
       }
+
       _ = try writer.append(samples)
     }
 

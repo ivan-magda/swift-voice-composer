@@ -4,10 +4,15 @@ enum ComposerEvent {
   case configure(VoiceComposerConfiguration)
   case externalText(String)
   case action(ComposerAction)
-  case recognized(UUID, RecognitionUpdate)
-  case transcriptVisible(UUID)
-  case audioReady(UUID, duration: TimeInterval, complete: Bool, error: VoiceComposerError?)
-  case submitted(UUID, SubmissionResult)
+  case recognized(attempt: UUID, update: RecognitionUpdate)
+  case transcriptVisible(attempt: UUID)
+  case audioReady(
+    attempt: UUID,
+    duration: TimeInterval,
+    complete: Bool,
+    error: VoiceComposerError?
+  )
+  case submitted(id: UUID, result: SubmissionResult)
 }
 
 enum ComposerAction {
@@ -15,7 +20,7 @@ enum ComposerAction {
   case player(PlayerEvent)
   case editor(EditorEvent)
   case select(MessageFormat)
-  case submit(MessageFormat, SubmissionHandler)
+  case submit(MessageFormat, handler: SubmissionHandler)
   case discard
   case detach
 }
@@ -23,21 +28,21 @@ enum ComposerAction {
 enum CaptureEvent {
   case start
   case cancelStart
-  case delayed(UUID)
-  case unavailable(UUID, VoiceComposerError)
-  case startFailed(UUID, VoiceComposerError?)
-  case started(UUID, recognition: RecognitionState)
-  case progress(UUID, duration: TimeInterval, level: Float)
+  case delayed(attempt: UUID)
+  case unavailable(attempt: UUID, error: VoiceComposerError)
+  case startFailed(attempt: UUID, error: VoiceComposerError?)
+  case started(attempt: UUID, recognition: RecognitionState)
+  case progress(attempt: UUID, duration: TimeInterval, level: Float)
   case pause
-  case stopped(UUID)
+  case stopped(attempt: UUID)
 }
 
 enum PlayerEvent {
   case togglePlayback
-  case seek(TimeInterval)
-  case playbackStarted(UUID)
-  case playbackProgress(UUID, TimeInterval)
-  case playbackEnded(UUID, PlaybackEnd)
+  case seek(position: TimeInterval)
+  case playbackStarted(id: UUID)
+  case playbackProgress(id: UUID, position: TimeInterval)
+  case playbackEnded(id: UUID, end: PlaybackEnd)
 }
 
 /// Why playback stopped without the user asking for it.
@@ -56,13 +61,13 @@ enum PlaybackEnd {
 }
 
 enum EditorEvent {
-  case openEditor(Int)
+  case openEditor(offset: Int)
   case edit(String, selection: NSRange, composing: Bool)
   case returnToRecording
   case enhance
-  case enhanced(UUID, String?)
+  case enhanced(id: UUID, text: String?)
   case cancelEnhancement
-  case revealed(UUID)
+  case revealed(id: UUID)
   case undoEnhancement
 }
 
@@ -81,15 +86,15 @@ enum SubmissionResult {
 }
 
 enum ComposerEffect {
-  case start(UUID)
+  case start(id: UUID)
   case cancelStart
   case pause
   case discardAudio
   case stopPlayback
-  case play(UUID, TimeInterval)
-  case enhance(UUID, String)
+  case play(id: UUID, position: TimeInterval)
+  case enhance(id: UUID, text: String)
   case cancelEnhancement
-  case submit(UUID, String?, SubmissionHandler)
+  case submit(id: UUID, text: String?, handler: SubmissionHandler)
   case notifyText(String)
   case report(VoiceComposerError)
 }

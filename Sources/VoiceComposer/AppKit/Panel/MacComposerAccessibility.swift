@@ -6,7 +6,7 @@
       (window?.firstResponder as? NSView)?.isDescendant(of: self) == true
     }
 
-    func updateFocus(_ previous: ComposerState) {
+    func updateFocus(from previous: ComposerState) {
       guard let window else {
         return
       }
@@ -42,7 +42,7 @@
       window?.makeFirstResponder(view)
     }
 
-    func announceStatus(_ previous: ComposerState) {
+    func announceStatus(from previous: ComposerState) {
       guard let window, NSWorkspace.shared.isVoiceOverEnabled else {
         return
       }
@@ -63,7 +63,8 @@
           element: window,
           notification: .announcementRequested,
           userInfo: [
-            .announcement: label.title, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+            .announcement: label.title,
+            .priority: NSAccessibilityPriorityLevel.medium.rawValue,
           ]
         )
       }

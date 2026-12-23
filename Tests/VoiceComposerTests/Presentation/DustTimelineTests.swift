@@ -4,7 +4,7 @@ import Testing
 
 struct DustTimelineTests {
   @Test(arguments: [60, 120])
-  func sweepDurationIsIndependentOfDisplayRate(_ rate: Int) {
+  func sweepDurationIsIndependentOfDisplayRate(rate: Int) {
     // given
     var timeline = DustTimeline()
     _ = timeline.advance(to: 0)

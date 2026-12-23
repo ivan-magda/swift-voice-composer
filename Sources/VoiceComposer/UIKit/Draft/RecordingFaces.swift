@@ -9,6 +9,7 @@
       elapsedWaveform.lineCap = .round
       playbackMask.backgroundColor = UIColor.black.cgColor
       elapsedWaveform.mask = playbackMask
+
       overview.addSublayer(waveform)
       overview.addSublayer(elapsedWaveform)
       overview.opacity = 0
@@ -39,6 +40,7 @@
         label.isAccessibilityElement = false
         addSubview(label)
       }
+
       clock.textColor = .white
       elapsed.textColor = .label
     }
@@ -58,20 +60,24 @@
       ) {
         self.backgroundColor = background
       }
+
       updateBorder()
 
       // The digits are gone before the narrowing capsule reaches them.
       turn(elapsed.layer, visible: !reviewing, animated: animated, leaving: 0.1)
       clock.isHidden = !reviewing
+
       plotDirty = true
       turn(live.layer, visible: !reviewing, animated: animated)
       turn(overview, visible: reviewing, animated: animated)
+
       guard animated else {
         if reviewing && isPresentedInPanel {
           // The badge must not wait on screen for the color of its capsule.
           playBubble.layer.add(.appearance(duration: 0.12), forKey: "appear")
           clock.layer.add(.appearance(duration: 0.12), forKey: "appear")
         }
+
         return
       }
 
@@ -80,6 +86,7 @@
         for part in [elapsed, recordingLight] {
           part.layer.add(.appearance(after: 0.12), forKey: "appear")
         }
+
         return
       }
 
@@ -130,14 +137,17 @@
       }
 
       let previous = face.presentation()?.opacity ?? face.opacity
+
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       if let view = face.delegate as? UIView {
         // A translucent sheet restores the opacity of a label from its alpha.
         view.alpha = CGFloat(target)
       }
+
       face.opacity = target
       CATransaction.commit()
+
       // A very short take ends before its digits have finished arriving.
       face.removeAnimation(forKey: "appear")
       guard animated else {

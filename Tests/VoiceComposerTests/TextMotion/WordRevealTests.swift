@@ -68,7 +68,7 @@ struct WordRevealTests {
     ("ฉันจะไป", "ฉันจะไปโรงเรียน"),
     ("Meet at 東京駅", "Meet at 東京駅の前"),
   ])
-  func appendingWithoutSpacesLeavesTheReadPhraseAlone(_ spoken: String, _ longer: String) throws {
+  func appendingWithoutSpacesLeavesTheReadPhraseAlone(spoken: String, longer: String) throws {
     // given
     var words = WordReveal()
     words.transcribe(spoken, replacing: "", provisional: true, at: 0)
@@ -113,7 +113,7 @@ struct WordRevealTests {
     ("#1", false),
     ("é", false),
   ])
-  func onlyEmojiKeepTheirOwnColors(_ word: String, _ colored: Bool) {
+  func onlyEmojiKeepTheirOwnColors(word: String, colored: Bool) {
     // when
     let keepsColors = word.hasColorGlyphs
 

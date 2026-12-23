@@ -8,7 +8,7 @@
   @MainActor
   struct MacPanelSizingTests {
     @Test(arguments: [2.0, 754, 36_000])
-    func longTakesKeepRoomForTheirDigits(_ duration: TimeInterval) throws {
+    func longTakesKeepRoomForTheirDigits(duration: TimeInterval) throws {
       // given
       let surface = try ComposerWindow().surface
       var state = ComposerState()
@@ -27,7 +27,7 @@
     }
 
     @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
-    func playerControlsStayLightOnTheTint(_ appearance: NSAppearance.Name) throws {
+    func playerControlsStayLightOnTheTint(appearance: NSAppearance.Name) throws {
       // given
       let fixture = try ComposerWindow()
 
@@ -48,6 +48,7 @@
         button.widthAnchor.constraint(equalToConstant: 60).isActive = true
         return button
       }
+
       let stack = NSStackView(views: buttons)
       stack.spacing = 0
 

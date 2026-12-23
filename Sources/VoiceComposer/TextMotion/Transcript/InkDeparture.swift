@@ -13,8 +13,8 @@ struct InkDeparture {
   private let viewport: CGRect
   private let time: TimeInterval
 
-  init?(_ field: TranscriptField, revealing plan: WordReveal, at time: TimeInterval) {
-    guard field.animatesInk, let geometry = TextGeometry(field) else {
+  init?(of field: TranscriptField, revealing plan: WordReveal, at time: TimeInterval) {
+    guard field.animatesInk, let geometry = TextGeometry(field: field) else {
       return nil
     }
 
@@ -25,7 +25,7 @@ struct InkDeparture {
       .filter { $0.birth > now }
       .compactMap { geometry.textRange($0.range) }
 
-    guard let bitmap = Self.capture(field, { geometry.bitmap() }) else {
+    guard let bitmap = Self.capture(field, draw: { geometry.bitmap() }) else {
       return nil
     }
 
@@ -36,8 +36,8 @@ struct InkDeparture {
 
   /// The invitation to speak, which the first word takes the place of.
   init?(placeholderOf field: TranscriptField, at time: TimeInterval) {
-    guard field.animatesInk, let font = field.font, let geometry = TextGeometry(field),
-      let bitmap = Self.capture(field, { geometry.bitmap(of: field.placeholder, font: font) })
+    guard field.animatesInk, let font = field.font, let geometry = TextGeometry(field: field),
+      let bitmap = Self.capture(field, draw: { geometry.bitmap(of: field.placeholder, font: font) })
     else {
       return nil
     }
@@ -64,7 +64,7 @@ extension InkDeparture {
   /// The panel can change outside a layout pass, where text would take a default appearance.
   private static func capture(
     _ field: TranscriptField,
-    _ draw: () -> InkBitmap?
+    draw: () -> InkBitmap?
   ) -> InkBitmap? {
     var bitmap: InkBitmap?
     #if os(macOS)

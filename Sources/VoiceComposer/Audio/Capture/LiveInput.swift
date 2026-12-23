@@ -11,13 +11,7 @@ struct InputSink {
 
   init(engine: AVAudioEngine) throws {
     let input = engine.inputNode
-    let hardware = input.inputFormat(forBus: 0)
-    let format = input.outputFormat(forBus: 0)
-    guard hardware.sampleRate > 0, hardware.channelCount > 0,
-      format.sampleRate > 0, format.channelCount > 0, format.commonFormat == .pcmFormatFloat32
-    else {
-      throw VoiceComposerError.audioInputUnavailable
-    }
+    let format = try input.captureFormat()
 
     rate = format.sampleRate
     ring = VCInputRing(channelCount: format.channelCount)
@@ -85,18 +79,20 @@ struct LiveInput: Sendable {
         state.timing = timing
         return error ?? state.reason
       }
+
       output.finish(throwing: reason)
     }
   }
 
   /// Freeze the capture boundary immediately. The stream stays open for pre-pause samples
   /// until the engine has stopped and the last callback has left the ring.
-  func pause(_ reason: VoiceComposerError?, at hostTime: UInt64? = nil) -> Bool {
+  func pause(reason: VoiceComposerError?, at hostTime: UInt64? = nil) -> Bool {
     state.withLock { state in
       if state.cutoff == nil {
         state.cutoff = hostTime ?? mach_absolute_time()
         state.reason = reason
       }
+
       return state.active
     }
   }
@@ -112,6 +108,7 @@ struct LiveInput: Sendable {
       if frames >= Double(packet.frames) {
         return Int(packet.frames)
       }
+
       if paused {
         return Int(frames.rounded(.down))
       }
@@ -136,6 +133,7 @@ private struct PacketReader {
   mutating func drain(_ ring: VCInputRing, input: LiveInput) async -> VoiceComposerError? {
     let capacity = UInt32(VCInputFrameCapacity)
     var samples = [Float](repeating: 0, count: Int(capacity))
+
     defer { ring.close() }
 
     do {
@@ -180,7 +178,9 @@ extension PacketReader {
     if packet.hasSampleTime, let nextSampleTime, abs(packet.sampleTime - nextSampleTime) > 0.5 {
       timing.discontinuities += 1
     }
+
     nextSampleTime = packet.hasSampleTime ? packet.sampleTime + Double(packet.frames) : nil
+
     timing.hostTime = packet.hostTime
     timing.frames = count
     timing.count += 1

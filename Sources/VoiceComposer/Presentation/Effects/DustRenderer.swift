@@ -21,6 +21,7 @@ final class DustRenderer {
   private let surface: Surface
   private var frame: Frame
   private(set) var presented = false
+
   var layer: CALayer { surface.layer }
 
   /// Compile once while recording, without making the transition wait on Metal.
@@ -46,6 +47,7 @@ final class DustRenderer {
     let layer = CAMetalLayer()
     let scale = CGFloat(image.width) / size.width
     let rect = frame.bounds
+
     layer.device = pipeline.queue.device
     layer.isOpaque = false
     layer.contentsScale = scale
@@ -54,6 +56,7 @@ final class DustRenderer {
       width: ceil(rect.width * scale),
       height: ceil(rect.height * scale)
     )
+
     surface = Surface(layer: layer, texture: texture)
   }
 
@@ -71,6 +74,7 @@ final class DustRenderer {
       request = frame
       return idle
     }
+
     guard submit else {
       return
     }
@@ -85,6 +89,7 @@ final class DustRenderer {
         defer { request = nil }
         return request
       }
+
       guard let drawable, let latest,
         let buffer = shader.encode(latest, texture: surface.texture, into: drawable)
       else {
@@ -102,6 +107,7 @@ final class DustRenderer {
           }
         }
       }
+
       buffer.present(drawable)
       buffer.commit()
     }
@@ -160,6 +166,7 @@ extension DustRenderer {
       let descriptor = MTLRenderPipelineDescriptor()
       descriptor.vertexFunction = library.makeFunction(name: "voiceDustVertex")
       descriptor.fragmentFunction = library.makeFunction(name: "voiceDustFragment")
+
       let target = descriptor.colorAttachments[0]
       target?.pixelFormat = .bgra8Unorm
       target?.isBlendingEnabled = true
@@ -167,6 +174,7 @@ extension DustRenderer {
       target?.sourceAlphaBlendFactor = .one
       target?.destinationRGBBlendFactor = .oneMinusSourceAlpha
       target?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+
       guard let program = try? await device.makeRenderPipelineState(descriptor: descriptor) else {
         return nil
       }
@@ -188,6 +196,7 @@ extension DustRenderer {
       pass.colorAttachments[0].loadAction = .clear
       pass.colorAttachments[0].storeAction = .store
       pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+
       guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else {
         return nil
       }
@@ -196,6 +205,7 @@ extension DustRenderer {
       encoder.setRenderPipelineState(program)
       encoder.setVertexBytes(&frame, length: MemoryLayout<Frame>.stride, index: 0)
       encoder.setFragmentTexture(texture, index: 0)
+
       encoder.drawPrimitives(
         type: .triangleStrip,
         vertexStart: 0,
@@ -229,7 +239,8 @@ extension DustRenderer {
           bytesPerRow: width * 4,
           space: colorSpace,
           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ), let pixels = context.data
+        ),
+        let pixels = context.data
       else {
         return nil
       }

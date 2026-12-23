@@ -25,11 +25,13 @@
 
       let shell = flight == .card ? makeCard() : makeGlass(accent: destination.tintColor)
       parent.insertSubview(shell, belowSubview: destination)
+
       origin = source
       target = destination
       shape = shell
       start = nil
       sample(flight, from: source, to: destination, elapsed: 0)
+
       clock.start(in: destination, framesPerSecond: 120) { [weak self] timestamp in
         self?.tick(flight, at: timestamp)
       }
@@ -38,12 +40,15 @@
     func stop() {
       clock.stop()
       target?.alpha = 1
+
       if let outline, target?.layer.mask === outline {
         target?.layer.mask = nil
       }
+
       outline = nil
       target = nil
       origin = nil
+
       shape?.removeFromSuperview()
       shape = nil
       start = nil
@@ -83,9 +88,11 @@
       shell.layer.borderWidth = 0.5
       shell.layer.borderColor = UIColor.separator.cgColor
       shell.layer.cornerCurve = .continuous
+
       shell.layer.shadowOpacity = Self.shadow
       shell.layer.shadowRadius = 7
       shell.layer.shadowOffset = CGSize(width: 0, height: 2)
+
       shell.isUserInteractionEnabled = false
       shell.accessibilityElementsHidden = true
       return shell
@@ -121,31 +128,45 @@
 
       let sample = flight.sample(after: elapsed, source: source.frame, target: destination.frame)
       let radius = min(PanelMetrics.cornerRadius, min(sample.rect.width, sample.rect.height) / 2)
+
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       UIView.performWithoutAnimation {
         shape.frame = sample.rect
         shape.layer.cornerRadius = radius
 
-        if flight == .card {
-          // The card brings a shadow of its own.
-          shape.layer.shadowOpacity = Self.shadow * Float(1 - sample.reveal)
-          shape.layer.shadowPath =
-            UIBezierPath(roundedRect: shape.bounds, cornerRadius: radius).cgPath
-          destination.alpha = sample.spread
-          uncover(destination, by: sample.rect, radius: radius, bloom: sample.reveal)
-          return
-        }
-
-        destination.alpha = sample.reveal
-        if let material = shape as? UIVisualEffectView {
-          // Shrink away behind the actual control without compositing a translucent effect.
-          material.isHidden = sample.reveal > 0.92
-        } else {
-          shape.alpha = 1 - sample.reveal
+        switch flight {
+        case .card:
+          openCard(destination, under: shape, sample: sample, radius: radius)
+        case .enhancement:
+          openControl(destination, under: shape, reveal: sample.reveal)
         }
       }
       CATransaction.commit()
+    }
+
+    private func openCard(
+      _ card: UIView,
+      under shell: UIView,
+      sample: DropFlight.Sample,
+      radius: CGFloat
+    ) {
+      // The card brings a shadow of its own.
+      shell.layer.shadowOpacity = Self.shadow * Float(1 - sample.reveal)
+      shell.layer.shadowPath = UIBezierPath(roundedRect: shell.bounds, cornerRadius: radius).cgPath
+      card.alpha = sample.spread
+      uncover(card, by: sample.rect, radius: radius, bloom: sample.reveal)
+    }
+
+    private func openControl(_ control: UIView, under shell: UIView, reveal: CGFloat) {
+      control.alpha = reveal
+
+      if let material = shell as? UIVisualEffectView {
+        // Shrink away behind the actual control without compositing a translucent effect.
+        material.isHidden = reveal > 0.92
+      } else {
+        shell.alpha = 1 - reveal
+      }
     }
 
     /// The glow lives outside the card. Let it bloom only once the edges have arrived.
@@ -159,6 +180,7 @@
       }
 
       let local = rect.offsetBy(dx: -card.frame.minX, dy: -card.frame.minY)
+
       mask.frame = card.bounds
       mask.path = CGPath(
         roundedRect: local,

@@ -21,13 +21,14 @@ struct TextGeometry {
   let light: GlowPalette
   let highContrast: Bool
 
-  init?(_ field: TranscriptField) {
+  init?(field: TranscriptField) {
     guard let manager = field.textLayoutManager else {
       return nil
     }
 
     self.manager = manager
     light = field.theme.palette(for: field)
+
     #if os(macOS)
       viewport = field.visibleRect
       origin = field.textContainerOrigin
@@ -69,6 +70,7 @@ struct TextGeometry {
   func bitmap() -> InkBitmap? {
     let visible = viewport.offsetBy(dx: -origin.x, dy: -origin.y)
     manager.ensureLayout(for: visible)
+
     return InkBitmap.render(viewport, scale: scale) { context in
       _ = manager.enumerateTextLayoutFragments(from: manager.documentRange.location) { fragment in
         let frame = fragment.layoutFragmentFrame
@@ -76,6 +78,7 @@ struct TextGeometry {
           let point = CGPoint(x: origin.x + frame.minX, y: origin.y + frame.minY)
           fragment.draw(at: point, in: context)
         }
+
         return frame.minY <= visible.maxY
       }
     }
@@ -84,6 +87,7 @@ struct TextGeometry {
   func bitmap(of placeholder: String, font: InkFont) -> InkBitmap? {
     let size = CGSize(width: viewport.width - 2 * origin.x, height: viewport.height)
     let place = CGRect(origin: origin, size: size)
+
     return InkBitmap.render(viewport, scale: scale) { context in
       #if os(macOS)
         NSGraphicsContext.saveGraphicsState()
@@ -126,6 +130,7 @@ struct TextGeometry {
             )
           }
         }
+
         return false
       }
     }
@@ -144,6 +149,7 @@ struct TextGeometry {
 
   func rectangles(for range: NSTextRange) -> [CGRect] {
     var rects: [CGRect] = []
+
     manager.enumerateTextSegments(in: range, type: .standard) { _, rect, _, _ in
       var frame = rect.offsetBy(dx: origin.x, dy: origin.y)
       // Descenders can reach just below the segment that TextKit reports.
@@ -151,8 +157,10 @@ struct TextGeometry {
       if frame.intersects(viewport), !rects.contains(frame) {
         rects.append(frame)
       }
+
       return rect.minY + origin.y <= viewport.maxY
     }
+
     return rects
   }
 
@@ -172,6 +180,7 @@ struct TextGeometry {
   func caret() -> CGRect? {
     let end = NSTextRange(location: manager.documentRange.endLocation)
     var caret: CGRect?
+
     manager.enumerateTextSegments(in: end, type: .selection) { _, rect, _, _ in
       caret = CGRect(
         x: origin.x + rect.minX + 1,
@@ -181,6 +190,7 @@ struct TextGeometry {
       )
       return false
     }
+
     return caret
   }
 }

@@ -22,10 +22,12 @@ struct GlowPipeline: Sendable {
 
     let source = try String(contentsOf: url, encoding: .utf8)
     let library = try device.makeLibrary(source: source, options: nil)
+
     let descriptor = MTLRenderPipelineDescriptor()
     descriptor.vertexFunction = library.makeFunction(name: "voiceGlowVertex")
     descriptor.fragmentFunction = library.makeFunction(name: "voiceGlowFragment")
     descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+
     self.pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
     self.queue = queue
   }
@@ -51,6 +53,7 @@ struct GlowPipeline: Sendable {
     var uniforms = frame
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentBytes(&uniforms, length: MemoryLayout<GlowFrame>.stride, index: 0)
+
     // Metal rejects an empty binding. The shader reads the length from the tones.
     let stops = ring.isEmpty ? [.zero] : ring
     encoder.setFragmentBytes(
@@ -58,6 +61,7 @@ struct GlowPipeline: Sendable {
       length: MemoryLayout<SIMD4<Float>>.stride * stops.count,
       index: 1
     )
+
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding()
 

@@ -13,6 +13,7 @@
 
     func update(in surface: ComposerSurface, from previous: ComposerState) {
       launched = nil
+
       let state = surface.state
       if state.submission != nil {
         // A panel can also return to the screen while the app is still deciding.
@@ -20,6 +21,7 @@
           cancel()
           begin(on: source, tint: state.configuration.theme.mainColor)
         }
+
         return
       }
 
@@ -60,11 +62,14 @@
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       rim.frame = source.bounds
+
+      // Two turns let the trail cross the start of the outline.
       let rect = rim.bounds.insetBy(dx: 2, dy: 2)
       let path = CGMutablePath()
       path.addRoundedRect(in: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2)
       path.addRoundedRect(in: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2)
       rim.path = path
+
       CATransaction.commit()
     }
   }
@@ -91,39 +96,51 @@
         return
       }
 
+      line.add(orbit(), forKey: "pending")
+      line.add(arrival(of: line), forKey: "arrival")
+    }
+
+    private func orbit() -> CAAnimation {
       let head = CABasicAnimation(keyPath: "strokeEnd")
       head.fromValue = 0.12
       head.toValue = 0.62
+
       let tail = CABasicAnimation(keyPath: "strokeStart")
       tail.fromValue = 0
       tail.toValue = 0.5
+
       let orbit = CAAnimationGroup()
       orbit.animations = [head, tail]
       orbit.duration = 1.25
       orbit.repeatCount = .infinity
-      line.add(orbit, forKey: "pending")
+      return orbit
+    }
 
+    private func arrival(of line: CALayer) -> CAAnimation {
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = 0
       fade.toValue = line.opacity
       fade.duration = 0.18
       fade.beginTime = line.convertTime(CACurrentMediaTime(), from: nil) + 0.12
       fade.fillMode = .backwards
-      line.add(fade, forKey: "arrival")
+      return fade
     }
 
-    private func finish(_ button: ComposerButton, action: SubmitAction, in surface: ComposerSurface)
-    {
+    private func finish(
+      _ button: ComposerButton,
+      action: SubmitAction,
+      in surface: ComposerSurface
+    ) {
       guard let parent = surface.layer, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       else {
         return
       }
 
-      let shape = CAShapeLayer()
       let center = button.convert(
         NSPoint(x: button.bounds.midX, y: button.bounds.midY),
         to: surface
       )
+      let shape = CAShapeLayer()
       shape.position = center
       shape.strokeColor = surface.state.configuration.theme.mainColor.cgColor
       shape.lineWidth = 2.5
@@ -133,12 +150,33 @@
       shape.path = symbol(for: action)
       shape.opacity = 0
 
+      CATransaction.begin()
+      CATransaction.setCompletionBlock {
+        shape.removeFromSuperlayer()
+      }
+      launched = button
+      parent.addSublayer(shape)
+      shape.add(
+        flight(for: action, from: center, height: button.bounds.height),
+        forKey: "accepted"
+      )
+      departure = shape
+      CATransaction.commit()
+    }
+
+    private func flight(
+      for action: SubmitAction,
+      from center: NSPoint,
+      height: CGFloat
+    ) -> CAAnimation {
       let rise = CABasicAnimation(keyPath: "position.y")
       rise.fromValue = center.y - 4
-      rise.toValue = center.y - button.bounds.height * (action == .send ? 1 : 0.4)
+      rise.toValue = center.y - height * (action == .send ? 1 : 0.4)
+
       let fade = CAKeyframeAnimation(keyPath: "opacity")
       fade.values = [0, 1, 0.9, 0]
       fade.keyTimes = [0, 0.2, 0.52, 1]
+
       let scale = CABasicAnimation(keyPath: "transform.scale")
       scale.fromValue = 0.72
       scale.toValue = 1.1
@@ -146,16 +184,7 @@
       let group = CAAnimationGroup()
       group.animations = [rise, fade, scale]
       group.duration = action == .send ? 0.24 : 0.33
-
-      CATransaction.begin()
-      CATransaction.setCompletionBlock {
-        shape.removeFromSuperlayer()
-      }
-      launched = button
-      parent.addSublayer(shape)
-      shape.add(group, forKey: "accepted")
-      departure = shape
-      CATransaction.commit()
+      return group
     }
 
     private func symbol(for action: SubmitAction) -> CGPath {
@@ -171,6 +200,7 @@
         path.addLine(to: CGPoint(x: -2, y: 4))
         path.addLine(to: CGPoint(x: 6, y: -5))
       }
+
       return path
     }
   }

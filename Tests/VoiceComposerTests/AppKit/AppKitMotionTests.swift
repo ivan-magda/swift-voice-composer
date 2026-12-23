@@ -102,6 +102,7 @@
           live.layout(in: content.bounds, colors: [], animated: animated)
         }
       }
+
       receive(1...3, animated: false)
       CATransaction.flush()
 
@@ -166,8 +167,8 @@
 
       // when
       fixture.session.pause()
-      fixture.session.send(.recognized(id, .final("Room at seven")))
-      fixture.session.send(.transcriptVisible(id))
+      fixture.session.send(.recognized(attempt: id, update: .final("Room at seven")))
+      fixture.session.send(.transcriptVisible(attempt: id))
       surface.buttons.edit.performClick(nil)
       fixture.content.layoutSubtreeIfNeeded()
       surface.buttons.restore.performClick(nil)
@@ -187,8 +188,8 @@
       try fixture.review()
       fixture.session.send(.action(.editor(.enhance)))
       let id = try #require(fixture.session.state.editor.request)
-      fixture.session.send(.action(.editor(.enhanced(id, "At 7."))))
-      fixture.session.send(.action(.editor(.revealed(id))))
+      fixture.session.send(.action(.editor(.enhanced(id: id, text: "At 7."))))
+      fixture.session.send(.action(.editor(.revealed(id: id))))
       fixture.content.layoutSubtreeIfNeeded()
       let buttons = fixture.surface.buttons
       try #require(!buttons.undoEnhancement.isHidden)

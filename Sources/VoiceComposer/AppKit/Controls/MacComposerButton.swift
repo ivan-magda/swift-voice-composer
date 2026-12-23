@@ -3,6 +3,8 @@
 
   /// A native control that remains reachable with Tab even when full keyboard access is off.
   final class ComposerButton: NSButton {
+    static let playbackFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+
     var onPress: (() -> Void)?
     private var pointer: NSTrackingArea?
     private var hovering = false
@@ -21,6 +23,7 @@
           yieldFocus()
         }
       }
+
       didSet {
         if !isEnabled && oldValue {
           resetResponse()
@@ -33,13 +36,11 @@
       resetResponse()
     }
 
-    static let playbackFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-
     override var acceptsFirstResponder: Bool {
       isEnabled && !isHiddenOrHasHiddenAncestor
     }
 
-    init(_ identifier: String) {
+    init(identifier: String) {
       super.init(frame: .zero)
       setAccessibilityIdentifier("voiceComposer." + identifier)
       imageScaling = .scaleProportionallyDown
@@ -116,6 +117,7 @@
         if !event.isARepeat {
           performClick(self)
         }
+
         return
       }
 
@@ -137,18 +139,20 @@
         toolTip = label.title
         setAccessibilityLabel(label.title)
       }
+
       title = time
       setAccessibilityValue(time)
     }
 
     /// Looks the same for the length of a fade, but has no action and no identity.
     func departingCopy(withSymbol keepsSymbol: Bool) -> NSView {
-      let copy = ComposerButton("departing")
+      let copy = ComposerButton(identifier: "departing")
       copy.bezelStyle = bezelStyle
       copy.bezelColor = bezelColor
       if #available(macOS 26, *) {
         copy.tintProminence = tintProminence
       }
+
       copy.title = title
       copy.font = font
       copy.image = keepsSymbol ? image : nil
@@ -156,9 +160,11 @@
       copy.isEnabled = isEnabled
       copy.setAccessibilityElement(false)
       copy.frame = frame
+
       for case let glyph as CaptureGlyph in subviews {
         copy.addSubview(glyph.still())
       }
+
       return copy
     }
   }
@@ -181,7 +187,9 @@
       let rest: CGFloat = hovering ? 1.036 : 1
       let target = pressed ? 0.91 : rest
       let values = rebound ? [from, target + 0.045, target] : [from, target]
+
       let transforms = values.map { layer.centeredScale($0) }
+
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       layer.transform = layer.centeredScale(target)
@@ -205,16 +213,16 @@
 
   @MainActor
   final class ComposerButtons {
-    let capture = ComposerButton("capture")
     private let glyph = CaptureGlyph()
-    let remove = ComposerButton("remove")
-    let play = ComposerButton("play")
-    let submit = ComposerButton("submit")
-    let submitText = ComposerButton("submitText")
-    let restore = ComposerButton("restore")
-    let undoEnhancement = ComposerButton("undoEnhancement")
-    let enhance = ComposerButton("enhance")
-    let edit = ComposerButton("review")
+    let capture = ComposerButton(identifier: "capture")
+    let remove = ComposerButton(identifier: "remove")
+    let play = ComposerButton(identifier: "play")
+    let submit = ComposerButton(identifier: "submit")
+    let submitText = ComposerButton(identifier: "submitText")
+    let restore = ComposerButton(identifier: "restore")
+    let undoEnhancement = ComposerButton(identifier: "undoEnhancement")
+    let enhance = ComposerButton(identifier: "enhance")
+    let edit = ComposerButton(identifier: "review")
 
     init() {
       glyph.frame = capture.bounds
@@ -243,6 +251,7 @@
       remove.configure("trash", label: ComposerLabel.delete.title)
       remove.isHidden = !state.showsTrack || (state.stage == .preparing && state.isDelayed)
       remove.isEnabled = state.submission == nil
+
       play.isEnabled = state.offersPlayback
       play.isHidden = !state.showsPlayer
     }
@@ -253,9 +262,11 @@
   extension ComposerButtons {
     private func updateCapture(_ state: ComposerState) {
       capture.isHidden = state.stage == .editing
+
       let offer = state.captureOffer
       let symbol: String?
       var tint: NSColor? = state.configuration.theme.mainColor
+
       switch offer {
       case .cancel:
         symbol = "xmark"
@@ -282,11 +293,13 @@
     private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
       restore.isHidden = !state.canReturn
       restore.configure("waveform", label: ComposerLabel.restore.title)
+
       undoEnhancement.isHidden = !state.canUndoEnhancement
       undoEnhancement.configure(
         "arrow.uturn.backward",
         label: ComposerLabel.undoEnhancement.title
       )
+
       let busy = state.phase == .enhancing
       enhance.isHidden = !busy && !offersEnhancement
       enhance.configure(
@@ -297,6 +310,7 @@
 
       let incomplete = state.voice?.recognition == .incomplete
       let label: ComposerLabel = incomplete ? .check : .edit
+
       edit.isHidden = !state.canEdit
       edit.configure("pencil", label: label.title, title: incomplete ? label.title : "")
     }
@@ -304,21 +318,13 @@
     private func updateSubmission(_ state: ComposerState, hasDelegate: Bool) {
       let direct = state.showsPlayer && state.usesDirectActions
       let symbol = state.configuration.submitAction == .send ? "arrow.up" : "checkmark"
-      let title: String
-      if direct {
-        title = ComposerLabel.audio.title
-      } else if state.stage == .editing && state.voice != nil && state.usesDirectActions {
-        title = ComposerLabel.text.title
-      } else {
-        title = ""
-      }
 
       submit.isHidden = !state.showsPlayer && state.stage != .editing
       submit.isEnabled = hasDelegate && state.canSubmit(state.primaryFormat)
       submit.configure(
         symbol,
-        label: state.actionTitle(state.primaryFormat),
-        title: title,
+        label: state.actionTitle(for: state.primaryFormat),
+        title: submitTitle(for: state),
         tint: state.configuration.theme.mainColor
       )
 
@@ -326,10 +332,23 @@
       submitText.isEnabled = hasDelegate && state.canSubmit(.text)
       submitText.configure(
         symbol,
-        label: state.actionTitle(.text),
+        label: state.actionTitle(for: .text),
         title: ComposerLabel.text.title,
         tint: state.configuration.theme.mainColor
       )
+    }
+
+    private func submitTitle(for state: ComposerState) -> String {
+      guard state.usesDirectActions else {
+        return ""
+      }
+
+      if state.showsPlayer {
+        return ComposerLabel.audio.title
+      }
+
+      let editsRecording = state.stage == .editing && state.voice != nil
+      return editsRecording ? ComposerLabel.text.title : ""
     }
   }
 #endif

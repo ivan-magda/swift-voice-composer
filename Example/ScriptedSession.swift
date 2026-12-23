@@ -143,9 +143,9 @@
       discard()
     }
 
-    func start(_ id: UUID, configuration: VoiceComposerConfiguration) {
+    func start(id: UUID, configuration: VoiceComposerConfiguration) {
       guard segments.count < Phrase.script.count else {
-        emit?(.action(.capture(.startFailed(id, .recordingLimitReached))))
+        emit?(.action(.capture(.startFailed(attempt: id, error: .recordingLimitReached))))
         return
       }
 
@@ -158,7 +158,9 @@
           try Task.checkCancellation()
           self?.active = Take(id: id, phrase: phrase, samples: samples, transcribes: transcribes)
           self?.emit?(
-            .action(.capture(.started(id, recognition: transcribes ? .listening : .disabled)))
+            .action(
+              .capture(.started(attempt: id, recognition: transcribes ? .listening : .disabled))
+            )
           )
 
           let start = ContinuousClock.now
@@ -170,7 +172,7 @@
           self?.pause()
         } catch {
           if !Task.isCancelled {
-            self?.emit?(.action(.capture(.startFailed(id, .recordingFailed))))
+            self?.emit?(.action(.capture(.startFailed(attempt: id, error: .recordingFailed))))
           }
         }
       }
@@ -183,7 +185,7 @@
       }
 
       active = nil
-      emit?(.action(.capture(.stopped(take.id))))
+      emit?(.action(.capture(.stopped(attempt: take.id))))
       let workspace = segments.first?.file.workspace
 
       capture = Task { [weak self] in
@@ -200,7 +202,7 @@
             return
           }
 
-          self?.emit?(.recognized(take.id, .final(take.phrase.text)))
+          self?.emit?(.recognized(attempt: take.id, update: .final(take.phrase.text)))
         }
       }
     }
@@ -243,7 +245,7 @@
       }
 
       let progress = CaptureEvent.progress(
-        take.id,
+        attempt: take.id,
         duration: duration + take.duration,
         level: take.level
       )
@@ -251,14 +253,16 @@
 
       if take.transcribes, let index = take.phrase.wordTicks.firstIndex(of: tick) {
         let words = take.phrase.text.split(separator: " ").prefix(index + 1)
-        emit?(.recognized(take.id, .partial(words.joined(separator: " "))))
+        emit?(.recognized(attempt: take.id, update: .partial(words.joined(separator: " "))))
       }
     }
 
     private func finishAudio(_ take: Take, segment: AudioSegment?) {
       let id = take.id
       guard let segment else {
-        emit?(.audioReady(id, duration: duration, complete: false, error: .recordingFailed))
+        emit?(
+          .audioReady(attempt: id, duration: duration, complete: false, error: .recordingFailed)
+        )
         return
       }
 
@@ -267,7 +271,7 @@
       let end = segments.count == Phrase.script.count || take.tick == Phrase.tickLimit
       emit?(
         .audioReady(
-          id,
+          attempt: id,
           duration: duration,
           complete: true,
           error: end ? .recordingLimitReached : nil
@@ -279,7 +283,7 @@
   // MARK: - Real playback and export
 
   extension ScriptedMedia {
-    func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement) {
+    func play(id: UUID, from position: TimeInterval, management: AudioSessionManagement) {
       playback = Task { [weak self, audio, emit] in
         guard !Task.isCancelled else {
           return
@@ -289,12 +293,12 @@
           try await audio.play(
             from: position,
             management: management,
-            onProgress: { emit?(.action(.player(.playbackProgress(id, $0)))) },
-            onEnd: { emit?(.action(.player(.playbackEnded(id, $0)))) }
+            onProgress: { emit?(.action(.player(.playbackProgress(id: id, position: $0)))) },
+            onEnd: { emit?(.action(.player(.playbackEnded(id: id, end: $0)))) }
           )
-          self?.emit?(.action(.player(.playbackStarted(id))))
+          self?.emit?(.action(.player(.playbackStarted(id: id))))
         } catch {
-          self?.emit?(.action(.player(.playbackEnded(id, PlaybackEnd(error)))))
+          self?.emit?(.action(.player(.playbackEnded(id: id, end: PlaybackEnd(error)))))
         }
       }
     }

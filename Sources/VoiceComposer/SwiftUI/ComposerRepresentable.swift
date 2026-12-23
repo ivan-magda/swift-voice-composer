@@ -99,6 +99,7 @@ extension ComposerRepresentable {
       if composer[keyPath: slot] != nil {
         composer[keyPath: slot] = nil
       }
+
       return
     }
 

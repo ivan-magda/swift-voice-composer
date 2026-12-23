@@ -119,6 +119,7 @@ extension LegacySpeech {
         output.finish()
       }
     }
+
     defer {
       task.cancel()
     }
@@ -128,6 +129,7 @@ extension LegacySpeech {
       group.addTask {
         try await self.feed(samples)
       }
+
       group.addTask {
         try await self.collect(results, progress: progress)
       }

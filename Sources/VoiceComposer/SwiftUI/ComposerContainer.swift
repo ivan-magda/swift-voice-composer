@@ -13,6 +13,7 @@ final class ComposerContainer: ComposerContainerView {
   private(set) var composer: VoiceComposerView?
   private var measuredHeight: CGFloat?
   private var inset: Binding<CGFloat>?
+
   #if !os(macOS)
     private var lastPlace: (bottom: CGFloat, height: CGFloat)?
   #endif
@@ -23,6 +24,7 @@ final class ComposerContainer: ComposerContainerView {
 
     composer.translatesAutoresizingMaskIntoConstraints = false
     addSubview(composer)
+
     #if os(macOS)
       let bottom = bottomAnchor
     #else

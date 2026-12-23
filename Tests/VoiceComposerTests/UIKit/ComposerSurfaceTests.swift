@@ -14,9 +14,9 @@
       session.send(.action(.capture(.start)))
       let id = try #require(session.state.voice?.attempt)
       session.pause()
-      session.send(.recognized(id, .final("At seven.")))
-      session.send(.transcriptVisible(id))
-      session.send(.action(.editor(.openEditor(3))))
+      session.send(.recognized(attempt: id, update: .final("At seven.")))
+      session.send(.transcriptVisible(attempt: id))
+      session.send(.action(.editor(.openEditor(offset: 3))))
       defer { withExtendedLifetime(fixture) {} }
 
       // when
@@ -34,7 +34,7 @@
       SubmissionStyle.directActions,
       .formatPicker(defaultFormat: .audio),
     ])
-    func pauseLocationDoesNotBecomeConfirmation(_ style: SubmissionStyle) throws {
+    func pauseLocationDoesNotBecomeConfirmation(style: SubmissionStyle) throws {
       // given
       let fixture = try PanelFixture()
       let panel = fixture.panel
@@ -61,7 +61,7 @@
       let track = fixture.surface.track
       fixture.session.send(.action(.capture(.start)))
       let first = try #require(fixture.session.state.voice?.attempt)
-      fixture.session.send(.action(.capture(.progress(first, duration: 0.5, level: 0.6))))
+      fixture.session.send(.action(.capture(.progress(attempt: first, duration: 0.5, level: 0.6))))
       let recording = [track.elapsed, track.recordingLight].map(\.layer.opacity)
 
       // when
@@ -70,7 +70,7 @@
       fixture.session.discard()
       fixture.session.send(.action(.capture(.start)))
       let second = try #require(fixture.session.state.voice?.attempt)
-      fixture.session.send(.action(.capture(.progress(second, duration: 0.1, level: 0.6))))
+      fixture.session.send(.action(.capture(.progress(attempt: second, duration: 0.1, level: 0.6))))
       let resumed = [track.elapsed, track.recordingLight].map(\.layer.opacity)
 
       // then
@@ -131,7 +131,7 @@
       let surface = fixture.surface
       var state = ComposerState(mode: .textAndAudio(.directActions))
       _ = try state.review()
-      state.send(.action(.editor(.openEditor(0))))
+      state.send(.action(.editor(.openEditor(offset: 0))))
       surface.display(state)
       surface.layoutIfNeeded()
       let originalWidth = surface.field.bounds.width
@@ -189,7 +189,7 @@
       session.pause()
 
       // when
-      session.send(.recognized(id, .final("At seven.")))
+      session.send(.recognized(attempt: id, update: .final("At seven.")))
       let hiddenWordsWereSendable = session.state.canSubmit(.text)
 
       // then
@@ -197,6 +197,7 @@
       while !session.state.canSubmit(.text) {
         try await Task.sleep(for: .milliseconds(10))
       }
+
       #expect(session.state.canEdit)
       withExtendedLifetime(fixture) {}
     }
@@ -211,8 +212,8 @@
       session.send(.action(.capture(.start)))
       let id = try #require(session.state.voice?.attempt)
       session.pause()
-      session.send(.recognized(id, .final("At seven.")))
-      session.send(.transcriptVisible(id))
+      session.send(.recognized(attempt: id, update: .final("At seven.")))
+      session.send(.transcriptVisible(attempt: id))
       surface.drop.stop()
 
       // when
@@ -229,7 +230,7 @@
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: [true, false])
-    func theSymbolTakesOffOnlyAfterAcceptance(_ accepts: Bool) async throws {
+    func theSymbolTakesOffOnlyAfterAcceptance(accepts: Bool) async throws {
       // given
       let fixture = try PanelFixture()
       let session = fixture.session
@@ -251,6 +252,7 @@
           }
         )
       )
+
       #expect(feedback.rim?.superlayer === surface.actions.submit.layer)
       #expect(feedback.flight == nil)
 
@@ -272,7 +274,7 @@
     }
 
     @Test(arguments: [true, false])
-    func sendingKeepsTheKeyboardForTheNextMessage(_ accepts: Bool) throws {
+    func sendingKeepsTheKeyboardForTheNextMessage(accepts: Bool) throws {
       // given
       let fixture = try PanelFixture()
       let session = fixture.session
@@ -288,7 +290,7 @@
       #expect(field.isUserInteractionEnabled)
       field.insertText(" again")
       #expect(session.state.editor.text == "Hello")
-      session.send(.submitted(attempt, accepts ? .accepted : .rejected))
+      session.send(.submitted(id: attempt, result: accepts ? .accepted : .rejected))
 
       // then
       #expect(field.isFirstResponder)
@@ -319,20 +321,21 @@
       var state = ComposerState()
       let id = try state.record()
       let words = String(repeating: "By the station ", count: 35)
-      state.send(.recognized(id, .partial(words)))
+      state.send(.recognized(attempt: id, update: .partial(words)))
       surface.display(state)
       surface.layoutIfNeeded()
       let width = surface.field.bounds.width
 
       // when
-      state.stop(id)
+      state.stop(attempt: id)
       surface.display(state)
       surface.layoutIfNeeded()
       #expect(surface.field.bounds.width == width)
-      state.readyAudio(id)
-      state.send(.recognized(id, .final(words)))
-      state.send(.transcriptVisible(id))
-      state.send(.action(.editor(.openEditor(3))))
+
+      state.readyAudio(attempt: id)
+      state.send(.recognized(attempt: id, update: .final(words)))
+      state.send(.transcriptVisible(attempt: id))
+      state.send(.action(.editor(.openEditor(offset: 3))))
       surface.display(state)
       surface.layoutIfNeeded()
 

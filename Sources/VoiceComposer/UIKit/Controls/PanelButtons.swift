@@ -20,7 +20,6 @@
       let isOpaque: Bool
     }
 
-    private var appearance: Appearance?
     let capture = CaptureButton(type: .system)
     let remove = PanelButton(type: .system)
     let play = PanelButton(type: .system)
@@ -30,6 +29,7 @@
     let undoEnhancement = PanelButton(type: .system)
     let enhance = PanelButton(type: .system)
     let review = PanelButton(type: .system)
+    private var appearance: Appearance?
 
     func install(in surface: UIView, action: @escaping (PanelRole) -> Void) {
       for role in PanelRole.allCases {
@@ -40,10 +40,12 @@
           width: PanelMetrics.action,
           height: PanelMetrics.control
         )
+
         button.contentHorizontalAlignment = .center
         button.contentVerticalAlignment = .center
         button.titleLabel?.adjustsFontSizeToFitWidth = true
         button.titleLabel?.minimumScaleFactor = 0.8
+
         button.accessibilityIdentifier = "voiceComposer." + role.rawValue
         button.addAction(UIAction { _ in action(role) }, for: .primaryActionTriggered)
         surface.addSubview(button)
@@ -100,8 +102,10 @@
 
     private func updateCapture(_ state: ComposerState) {
       capture.isHidden = state.stage == .editing
+
       let offer = state.captureOffer
       let symbol: String
+
       switch offer {
       case .cancel:
         symbol = "xmark"
@@ -127,6 +131,7 @@
       remove.isHidden = !state.showsTrack
       remove.isEnabled = state.submission == nil && !(state.stage == .preparing && state.isDelayed)
       remove.apply("trash", label: ComposerLabel.delete.title)
+
       play.isHidden = !state.showsPlaySymbol
       play.isEnabled = state.offersPlayback
 
@@ -141,26 +146,28 @@
     ) {
       submit.isPending = pending === submit
       submitText.isPending = pending === submitText
+
       let direct = state.showsPlayer && state.usesDirectActions
       let format = state.primaryFormat
       let symbol = state.configuration.submitAction == .save ? "checkmark" : "arrow.up"
 
       let single = state.showsPlayer && !state.showsPicker && !direct
-      let singleTitle = single ? state.actionTitle(format) : nil
+      let singleTitle = single ? state.actionTitle(for: format) : nil
+
       submit.isHidden = !state.showsPlayer && state.stage != .editing
-      submit.isEnabled = submit.isPending || canReceive && state.canSubmit(format)
+      submit.isEnabled = submit.isPending || (canReceive && state.canSubmit(format))
       submit.apply(
         symbol,
-        label: state.actionTitle(format),
+        label: state.actionTitle(for: format),
         title: direct ? ComposerLabel.audio.title : singleTitle,
         primary: true
       )
 
       submitText.isHidden = !direct
-      submitText.isEnabled = submitText.isPending || canReceive && state.canSubmit(.text)
+      submitText.isEnabled = submitText.isPending || (canReceive && state.canSubmit(.text))
       submitText.apply(
         symbol,
-        label: state.actionTitle(.text),
+        label: state.actionTitle(for: .text),
         title: ComposerLabel.text.title,
         primary: true
       )
@@ -169,12 +176,14 @@
     private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
       restore.isHidden = !state.canReturn
       restore.apply("waveform", label: ComposerLabel.restore.title)
+
       undoEnhancement.isHidden = !state.canUndoEnhancement
       undoEnhancement.apply("arrow.uturn.backward", label: ComposerLabel.undoEnhancement.title)
 
       let improving = state.phase == .enhancing
       let label: ComposerLabel = improving ? .cancelEnhancement : .enhance
       let title: ComposerLabel = improving ? .enhancing : .enhance
+
       enhance.isHidden = !improving && !offersEnhancement
       enhance.apply(
         improving ? "xmark" : "sparkles",
@@ -213,6 +222,32 @@
     }
   }
 
+  extension UIButton.Configuration {
+    fileprivate mutating func setSymbol(_ name: String, besideTitle: Bool, plain: Bool) {
+      let font = UIFont.preferredFont(forTextStyle: besideTitle ? .footnote : .body)
+      let bareSize: CGFloat = plain ? 14 : 22
+      image = name.isEmpty ? nil : UIImage(systemName: name)
+      preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
+        pointSize: min(besideTitle ? 17 : bareSize, font.pointSize),
+        weight: .semibold
+      )
+    }
+
+    @MainActor
+    fileprivate mutating func setTitle(_ text: String) {
+      title = text
+      titleLineBreakMode = .byTruncatingTail
+      imagePadding = 4
+
+      let titleFont = PanelButtons.titleFont
+      titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { value in
+        var result = value
+        result.font = titleFont
+        return result
+      }
+    }
+  }
+
   extension UIButton {
     fileprivate func apply(
       _ symbol: String,
@@ -228,25 +263,10 @@
 
       var style = Self.composerStyle(primary: primary, plain: plain)
       style.cornerStyle = .capsule
-      style.image = symbol.isEmpty ? nil : UIImage(systemName: symbol)
-      let font = UIFont.preferredFont(forTextStyle: title == nil ? .body : .footnote)
-      let bareSize: CGFloat = plain ? 14 : 22
-      let symbolSize = min(title == nil ? bareSize : 17, font.pointSize)
-      style.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
-        pointSize: symbolSize,
-        weight: .semibold
-      )
       style.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6)
+      style.setSymbol(symbol, besideTitle: title != nil, plain: plain)
       if let title {
-        style.title = title
-        style.titleLineBreakMode = .byTruncatingTail
-        style.imagePadding = 4
-        let titleFont = PanelButtons.titleFont
-        style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { value in
-          var result = value
-          result.font = titleFont
-          return result
-        }
+        style.setTitle(title)
       }
 
       if !primary && !plain {
@@ -277,12 +297,14 @@
       let animated = isPresentedInPanel && !isHidden && !UIAccessibility.isReduceMotionEnabled
       let previousImage = configuration?.image
       let changesTitle = configuration?.title != style.title
+
       if animated, changesTitle, style.title != nil, configuration?.title != nil,
         let button = self as? PanelButton
       {
         // The width changes at once as well, so the previous capsule fades over the new one.
         button.dissolve(button.departingCopy())
       }
+
       UIView.performWithoutAnimation {
         // UIKit would send the old title across the panel while the button itself moves.
         configuration = style
@@ -299,6 +321,7 @@
         exchange.duration = 0.18
         imageView?.layer.add(exchange, forKey: "composerSymbol")
       }
+
       if animated && changesTitle {
         titleLabel?.layer.add(.appearance(duration: 0.18), forKey: "composerTitle")
       }

@@ -84,6 +84,7 @@ extension AudioCapture {
       } else if saved == 0 && failure == nil {
         failure = .recordingFailed
       }
+
       return CaptureResult(segment: segment, error: failure)
     } catch {
       return CaptureResult(segment: nil, error: audioFileError(error, fallback: .recordingFailed))

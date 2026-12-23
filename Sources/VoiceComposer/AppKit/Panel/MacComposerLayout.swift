@@ -3,6 +3,7 @@
 
   final class PanelCard: NSView {
     override var isFlipped: Bool { true }
+
     var playerColor = NSColor.controlAccentColor {
       didSet {
         if oldValue != playerColor {
@@ -10,6 +11,7 @@
         }
       }
     }
+
     var isPlayer = false {
       didSet {
         guard oldValue != isPlayer else {
@@ -18,13 +20,7 @@
 
         let previous = layer?.presentation()?.backgroundColor ?? layer?.backgroundColor
         updateColors()
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-          let fade = CABasicAnimation(keyPath: "backgroundColor")
-          fade.fromValue = previous
-          fade.toValue = layer?.backgroundColor
-          fade.duration = 0.27
-          layer?.add(fade, forKey: "playerTint")
-        }
+        fadeColor(from: previous)
       }
     }
 
@@ -62,6 +58,18 @@
           NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.5 : 0.75
       }
     }
+
+    private func fadeColor(from previous: CGColor?) {
+      guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        return
+      }
+
+      let fade = CABasicAnimation(keyPath: "backgroundColor")
+      fade.fromValue = previous
+      fade.toValue = layer?.backgroundColor
+      fade.duration = 0.27
+      layer?.add(fade, forKey: "playerTint")
+    }
   }
 
   private typealias Metrics = PanelMetrics
@@ -81,9 +89,9 @@
       let lastTop = bubble.layer?.presentation()?.frame.minY ?? bubble.frame.minY
       let top: CGFloat
       if state.showsRecorder {
-        top = layoutVoice(row, duration: duration, start: timelineStart)
+        top = layoutVoice(in: row, duration: duration, start: timelineStart)
       } else {
-        top = layoutEditor(row, duration: duration)
+        top = layoutEditor(in: row, duration: duration)
       }
 
       layoutUtilities(above: top, in: row)
@@ -98,7 +106,7 @@
 
   extension ComposerSurface {
     private func layoutVoice(
-      _ row: NSRect,
+      in row: NSRect,
       duration: TimeInterval,
       start timelineStart: NSRect?
     ) -> CGFloat {
@@ -121,9 +129,11 @@
         width: actionWidth,
         height: row.height
       )
+
       buttons.capture.frame = capture
       buttons.layoutGlyph()
       buttons.submit.frame = send
+
       picker.frame = NSRect(
         x: row.minX,
         y: row.midY - 15,
@@ -136,8 +146,9 @@
       let end = (state.showsPlayer ? send : capture).minX - gap
       let width = state.showsPicker ? row.width : max(1, end - start)
       let playerFrame = NSRect(x: start, y: trackRow.minY, width: width, height: row.height)
-      layoutPlayer(playerFrame, duration: duration, start: timelineStart)
+      layoutPlayer(in: playerFrame, duration: duration, start: timelineStart)
       placeTrash(in: trackRow, beside: capture)
+
       owner?.resize(to: state.showsPicker ? Metrics.bar + Metrics.row : Metrics.bar)
 
       guard !bubble.isHidden else {
@@ -165,24 +176,29 @@
       buttons.remove.frame = state.mode == .audioOnly ? button : above
     }
 
-    private func layoutPlayer(_ frame: NSRect, duration: TimeInterval, start: NSRect?) {
+    private func layoutPlayer(in frame: NSRect, duration: TimeInterval, start: NSRect?) {
       playback.place(frame, duration: duration, from: start)
+
       let playing = state.showsPlayer
-      let badge = min(frame.width, max(78, buttons.playWidth(for: state.voice?.duration ?? 0)))
+      let digitsWidth = buttons.playWidth(for: state.voice?.duration ?? 0)
+      let badge = min(frame.width, max(78, digitsWidth))
       let button = NSRect(x: (frame.width - badge) / 2, y: 4, width: badge, height: 28)
       buttons.play.frame = button
       track.badgeWidth = badge
+
       let digits = max(79, ceil(time.intrinsicContentSize.width))
       time.frame = NSRect(x: 6, y: 9, width: digits, height: 18)
+
       let start = playing ? 2 : time.frame.maxX + 5
       let slider = NSRect(x: start, y: 6, width: max(1, frame.width - start - 2), height: 24)
       track.frame = slider
     }
 
-    private func layoutEditor(_ row: NSRect, duration: TimeInterval) -> CGFloat {
+    private func layoutEditor(in row: NSRect, duration: TimeInterval) -> CGFloat {
       let hidden = state.mode == .audioOnly || state.voice != nil
       let leading = placeAccessory(owner?.leadingView, in: row, hidden: hidden, leading: true)
       let trailing = placeAccessory(owner?.trailingView, in: row, hidden: hidden, leading: false)
+
       let action = NSRect(
         x: row.maxX - Metrics.action,
         y: row.minY,
@@ -201,6 +217,7 @@
         width: column,
         height: row.height
       )
+
       let width = max(1, row.width - column - Metrics.gap - leading - trailing)
       let line = NSRect(
         x: row.minX + leading,
@@ -208,6 +225,7 @@
         width: width,
         height: row.height
       )
+
       let top = placeBubble(in: line, duration: duration)
       owner?.resize(to: row.maxY - top + 2 * Metrics.bottomInset)
       return top
@@ -225,7 +243,7 @@
       }
 
       let count = [owner?.leadingView, owner?.trailingView].compactMap { $0 }.count
-      let width = Metrics.accessoryWidth(view.fittingSize.width, in: row.width, count: count)
+      let width = Metrics.accessoryWidth(for: view.fittingSize.width, in: row.width, count: count)
       let origin = leading ? row.minX : row.maxX - Metrics.action - Metrics.gap - width
       view.frame = NSRect(x: origin, y: row.minY, width: width, height: row.height)
       return width + Metrics.accessoryGap
@@ -242,10 +260,13 @@
         Metrics.control,
         min(max(previous, measure), 120, floor(bounds.height * 0.4))
       )
+
       let rect = NSRect(x: line.minX, y: line.maxY - height, width: line.width, height: height)
       bubble.place(rect, duration: duration)
+
       glow.frame = bubble.bounds.insetBy(dx: -VoiceGlowView.margin, dy: -VoiceGlowView.margin)
       glow.radius = bubble.layer?.cornerRadius ?? Metrics.cornerRadius
+
       scroll.place(NSRect(origin: .zero, size: rect.size), duration: duration)
       field.minSize = NSSize(width: 0, height: rect.height)
       field.setFrameSize(NSSize(width: rect.width, height: max(height, measure)))
@@ -269,30 +290,43 @@
     }
 
     private func layoutUtilities(above top: CGFloat, in row: NSRect) {
-      var cursor = top - 6
+      let edge = layoutTools(above: top - 6, in: row)
+      layoutStatus(above: edge, in: row)
+    }
+
+    /// Returns the edge where the status may start.
+    private func layoutTools(above bottom: CGFloat, in row: NSRect) -> CGFloat {
       let tools = [buttons.enhance, buttons.restore, buttons.undoEnhancement, buttons.edit]
         .filter { !$0.isHidden }
-      if !tools.isEmpty {
-        let widths = tools.map { tool in
-          min(row.width, max(36, tool.intrinsicContentSize.width + 4))
-        }
-        for line in Metrics.rows(widths, in: row.width, gap: 4).reversed() {
-          var leading = row.minX
-          cursor -= 34
-          for index in line {
-            tools[index].frame = NSRect(x: leading, y: cursor, width: widths[index], height: 34)
-            leading += widths[index] + 4
-          }
-          cursor -= 4
-        }
+      let widths = tools.map { tool in
+        min(row.width, max(36, tool.intrinsicContentSize.width + 4))
       }
 
-      if !status.isHidden {
-        status.preferredMaxLayoutWidth = max(1, row.width - 8)
-        let height = ceil(status.intrinsicContentSize.height) + 2
-        let width = min(row.width, ceil(status.intrinsicContentSize.width) + 8)
-        status.frame = NSRect(x: row.minX, y: cursor - height, width: width, height: height)
+      var cursor = bottom
+      for line in Metrics.rows(of: widths, in: row.width, gap: 4).reversed() {
+        var leading = row.minX
+        cursor -= 34
+
+        for index in line {
+          tools[index].frame = NSRect(x: leading, y: cursor, width: widths[index], height: 34)
+          leading += widths[index] + 4
+        }
+
+        cursor -= 4
       }
+
+      return cursor
+    }
+
+    private func layoutStatus(above bottom: CGFloat, in row: NSRect) {
+      guard !status.isHidden else {
+        return
+      }
+
+      status.preferredMaxLayoutWidth = max(1, row.width - 8)
+      let height = ceil(status.intrinsicContentSize.height) + 2
+      let width = min(row.width, ceil(status.intrinsicContentSize.width) + 8)
+      status.frame = NSRect(x: row.minX, y: bottom - height, width: width, height: height)
     }
   }
 
@@ -303,6 +337,7 @@
       if let start {
         frame = start
       }
+
       guard frame != target else {
         return
       }
@@ -312,6 +347,7 @@
       let current = start == nil ? layer?.presentation() ?? layer : layer
       let origin = current?.position
       let extent = current?.bounds.size
+
       frame = target
       guard positioned, let layer, let origin, let extent else {
         return
@@ -328,9 +364,11 @@
       let move = CABasicAnimation(keyPath: "position")
       move.fromValue = origin
       move.toValue = layer.position
+
       let resize = CABasicAnimation(keyPath: "bounds.size")
       resize.fromValue = extent
       resize.toValue = layer.bounds.size
+
       let group = CAAnimationGroup()
       group.animations = [move, resize]
       group.duration = duration > 0 ? duration : 0.15

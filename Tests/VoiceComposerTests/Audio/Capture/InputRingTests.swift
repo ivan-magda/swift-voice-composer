@@ -51,15 +51,15 @@ struct InputRingTests {
     try live.start(ring, rate: 48_000, output: output)
 
     let start = mach_absolute_time()
-    let first = try mono(480, value: 0.25)
-    let second = try mono(480, value: 0.5)
-    let third = try mono(480, value: 0.75)
+    let first = try mono(frames: 480, value: 0.25)
+    let second = try mono(frames: 480, value: 0.5)
+    let third = try mono(frames: 480, value: 0.75)
     let middle = start + AVAudioTime.hostTime(forSeconds: 0.01)
     let cutoff = start + AVAudioTime.hostTime(forSeconds: 0.015_005)
     enqueue(first, into: ring, start: start)
 
     // when
-    #expect(live.pause(nil, at: cutoff))
+    #expect(live.pause(reason: nil, at: cutoff))
     enqueue(second, into: ring, start: middle, frame: 480)
     enqueue(third, into: ring, start: start + AVAudioTime.hostTime(forSeconds: 0.02), frame: 960)
     ring.close()
@@ -83,8 +83,8 @@ struct InputRingTests {
   func overflowNeverOverwritesUnreadData() throws {
     // given
     let ring = VCInputRing(channelCount: 1)
-    let full = try mono(Int(VCInputFrameCapacity), value: 0.25)
-    let extra = try mono(1, value: 0.75)
+    let full = try mono(frames: Int(VCInputFrameCapacity), value: 0.25)
+    let extra = try mono(frames: 1, value: 0.75)
     var samples = [Float](repeating: 0, count: Int(VCInputFrameCapacity))
 
     // when
@@ -104,7 +104,7 @@ struct InputRingTests {
   func missingHostTimestampStopsIntake() throws {
     // given
     let ring = VCInputRing(channelCount: 1)
-    let buffer = try mono(480, value: 0.25)
+    let buffer = try mono(frames: 480, value: 0.25)
     var missingTime = AudioTimeStamp()
     var samples = [Float](repeating: 0, count: 480)
 
@@ -123,14 +123,14 @@ struct InputRingTests {
     let ring = VCInputRing(channelCount: 1)
     let live = LiveInput()
     let (stream, output) = AsyncThrowingStream<[Float], Error>.makeStream()
-    let buffer = try mono(480, value: 0.25)
+    let buffer = try mono(frames: 480, value: 0.25)
     let start = mach_absolute_time()
     try live.start(ring, rate: 48_000, output: output)
 
     // when
     enqueue(buffer, into: ring, start: start)
     enqueue(buffer, into: ring, start: start + AVAudioTime.hostTime(forSeconds: 0.02), frame: 960)
-    _ = live.pause(nil, at: start + AVAudioTime.hostTime(forSeconds: 0.04))
+    _ = live.pause(reason: nil, at: start + AVAudioTime.hostTime(forSeconds: 0.04))
     ring.close()
 
     // then
@@ -139,10 +139,12 @@ struct InputRingTests {
       for try await chunk in stream {
         delivered += chunk.count
       }
+
       Issue.record("A discontinuous recording was marked complete")
     } catch let error as VoiceComposerError {
       #expect(error == .recordingFailed)
     }
+
     #expect(delivered == 960)
     #expect(live.timing?.discontinuities == 1)
   }
@@ -154,13 +156,13 @@ struct InputRingTests {
     weak var weakOwner: VCInputRing?
     weakOwner = owner
     let receiver = try #require(owner?.receiver)
-    let buffer = try mono(480, value: 0.5)
+    let buffer = try mono(frames: 480, value: 0.5)
     var samples = [Float](repeating: 0, count: 480)
 
     // when
     owner?.close()
     owner = nil
-    var time = stamp(100)
+    var time = stamp(start: 100)
     let status = receiver(&time, 480, buffer.audioBufferList)
 
     // then
@@ -195,7 +197,7 @@ struct InputRingTests {
 // MARK: - Input packets
 
 extension InputRingTests {
-  private func mono(_ frames: Int, value: Float) throws -> AVAudioPCMBuffer {
+  private func mono(frames: Int, value: Float) throws -> AVAudioPCMBuffer {
     let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
     let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: UInt32(frames)))
     buffer.frameLength = UInt32(frames)
@@ -205,7 +207,7 @@ extension InputRingTests {
     return buffer
   }
 
-  private func stamp(_ start: UInt64, frame: Double = 0) -> AudioTimeStamp {
+  private func stamp(start: UInt64, frame: Double = 0) -> AudioTimeStamp {
     var time = AudioTimeStamp()
     time.mHostTime = start
     time.mSampleTime = frame
@@ -219,7 +221,7 @@ extension InputRingTests {
     start: UInt64,
     frame: Double = 0
   ) {
-    var time = stamp(start, frame: frame)
+    var time = stamp(start: start, frame: frame)
     let status = ring.receiver(&time, buffer.frameLength, buffer.audioBufferList)
     #expect(status == 0)
   }

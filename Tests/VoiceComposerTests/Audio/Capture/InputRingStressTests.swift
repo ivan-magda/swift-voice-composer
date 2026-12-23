@@ -34,6 +34,7 @@ struct InputRingStressTests {
       if first.status == .samples || second.status == .samples {
         #expect(samples.allSatisfy { $0 == 0.25 })
       }
+
       #expect(ring.read(into: &samples, capacity: capacity).status == .finished)
     }
   }
@@ -56,6 +57,7 @@ struct InputRingStressTests {
         await Task.yield()
         continue
       }
+
       if packet.status == .finished {
         break
       }

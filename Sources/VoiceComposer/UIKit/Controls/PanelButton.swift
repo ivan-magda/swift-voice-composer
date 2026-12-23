@@ -8,6 +8,7 @@
       if #available(iOS 26, macCatalyst 26, *) {
         return !UIAccessibility.isReduceTransparencyEnabled
       }
+
       return false
     }
 
@@ -32,6 +33,14 @@
           let past = departingCopy()
           (past as? UIButton)?.isEnabled = oldValue
           dissolve(past)
+        }
+      }
+    }
+
+    override var isHighlighted: Bool {
+      didSet {
+        if oldValue != isHighlighted {
+          respondToPress()
         }
       }
     }
@@ -76,11 +85,14 @@
 
       past.isUserInteractionEnabled = false
       past.accessibilityElementsHidden = true
+
       UIView.performWithoutAnimation {
         addSubview(past)
         past.layoutIfNeeded()
       }
+
       veil = past
+
       UIView.animate(
         withDuration: 0.2,
         delay: 0,
@@ -91,26 +103,26 @@
         past.removeFromSuperview()
       }
     }
+  }
 
-    override var isHighlighted: Bool {
-      didSet {
-        guard oldValue != isHighlighted, !respondsItself,
-          !UIAccessibility.isReduceMotionEnabled
-        else {
-          return
-        }
+  // MARK: - Press response
 
-        let start = layer.presentation()?.transform.m11 ?? (isHighlighted ? 1 : 0.91)
-        let spring = CASpringAnimation(keyPath: "transform.scale")
-        spring.fromValue = start
-        spring.toValue = isHighlighted ? 0.91 : 1
-        spring.stiffness = isHighlighted ? 640 : 440
-        spring.damping = isHighlighted ? 46 : 22
-        spring.duration = min(0.38, spring.settlingDuration)
-        spring.fillMode = .forwards
-        spring.isRemovedOnCompletion = !isHighlighted
-        layer.add(spring, forKey: "press")
+  extension PanelButton {
+    private func respondToPress() {
+      guard !respondsItself, !UIAccessibility.isReduceMotionEnabled else {
+        return
       }
+
+      let start = layer.presentation()?.transform.m11 ?? (isHighlighted ? 1 : 0.91)
+      let spring = CASpringAnimation(keyPath: "transform.scale")
+      spring.fromValue = start
+      spring.toValue = isHighlighted ? 0.91 : 1
+      spring.stiffness = isHighlighted ? 640 : 440
+      spring.damping = isHighlighted ? 46 : 22
+      spring.duration = min(0.38, spring.settlingDuration)
+      spring.fillMode = .forwards
+      spring.isRemovedOnCompletion = !isHighlighted
+      layer.add(spring, forKey: "press")
     }
   }
 
@@ -146,10 +158,12 @@
       let microphone = state.captureOffer == .resume
       let morph = microphone || state.captureOffer == .pause
       glyph.isHidden = !morph
+
       guard morph else {
         if state.stage == .idle {
           lastStage = .idle
         }
+
         return
       }
 
@@ -160,6 +174,7 @@
       let changing = lastStage == .recording || lastStage == .reviewing || lastStage == .finishing
       glyph.tintColor = .label
       glyph.alpha = isEnabled ? 1 : 0.53
+
       glyph.showMicrophone(microphone, animated: changing && isPresentedInPanel)
       if state.stage != .preparing {
         lastStage = state.stage
@@ -193,10 +208,12 @@
       fade.toValue = 0
       fade.duration = 0.24
       fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+
       CATransaction.begin()
       CATransaction.setCompletionBlock { [weak heat] in
         heat?.removeFromSuperlayer()
       }
+
       heat.add(fade, forKey: "coolDown")
       CATransaction.commit()
     }

@@ -29,6 +29,7 @@ final class AudioWorkspace: Sendable {
         unlink(staging.path)
         close(lock)
       }
+
       rmdir(directory.path)
       throw error
     }
@@ -66,6 +67,7 @@ final class AudioWorkspace: Sendable {
       for file in files ?? [] where owns(file) {
         unlink(file.path)
       }
+
       release(directory, descriptor: lock)
     }
   }

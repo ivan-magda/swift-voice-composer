@@ -20,10 +20,9 @@ struct InkBitmap {
       return nil
     }
 
-    context.translateBy(x: 0, y: CGFloat(context.height))
-    context.scaleBy(x: scale, y: -scale)
-    context.translateBy(x: -bounds.minX, y: -bounds.minY)
+    useViewCoordinates(in: context, of: bounds, scale: scale)
     draw(context)
+
     guard let image = context.makeImage() else {
       return nil
     }
@@ -42,10 +41,9 @@ struct InkBitmap {
     }
 
     context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    context.translateBy(x: 0, y: CGFloat(context.height))
-    context.scaleBy(x: scale, y: -scale)
-    context.translateBy(x: -frame.minX, y: -frame.minY)
+    Self.useViewCoordinates(in: context, of: frame, scale: scale)
     rects.forEach(context.clear)
+
     guard let image = context.makeImage() else {
       return self
     }
@@ -73,6 +71,7 @@ extension InkBitmap {
     input.draw(image, in: CGRect(x: 0, y: 0, width: input.width, height: input.height))
     var source = Self.buffer(for: input)
     defer { withExtendedLifetime(input) {} }
+
     let shortest = min(input.width, input.height)
 
     return radii.compactMap { radius in
@@ -111,6 +110,13 @@ extension InkBitmap {
       space: CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     )
+  }
+
+  /// The same axes and origin as in the view that owns the text.
+  private static func useViewCoordinates(in context: CGContext, of frame: CGRect, scale: CGFloat) {
+    context.translateBy(x: 0, y: CGFloat(context.height))
+    context.scaleBy(x: scale, y: -scale)
+    context.translateBy(x: -frame.minX, y: -frame.minY)
   }
 
   private static func buffer(for context: CGContext) -> vImage_Buffer {

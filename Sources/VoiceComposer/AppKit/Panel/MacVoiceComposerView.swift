@@ -10,6 +10,7 @@
     }
 
     public let session: VoiceComposerSession
+
     public var configuration: VoiceComposerConfiguration {
       didSet {
         if session.observer === self {
@@ -101,7 +102,7 @@
             return
           }
 
-          session.send(.transcriptVisible(id))
+          session.send(.transcriptVisible(attempt: id))
         }
       }
     }
@@ -199,6 +200,7 @@
       if let view {
         surface.addSubview(view)
       }
+
       surface.needsLayout = true
     }
   }

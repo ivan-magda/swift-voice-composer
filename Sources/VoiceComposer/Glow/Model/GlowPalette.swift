@@ -26,8 +26,10 @@ struct GlowPalette {
 
   let main: CGColor
   let tones: GlowTones
+
   /// A closed ring. It is empty when every light is a shade of the main color.
   let ring: [SIMD4<Float>]
+
   private let dark: Bool
   private let highContrast: Bool
 
@@ -42,12 +44,12 @@ struct GlowPalette {
     guard !ring.isEmpty else {
       let tint = Shade(accent)
       tones = GlowTones(
-        base: tint.rgb(0, mode),
-        azure: tint.rgb(-0.025, contrast, saturation: 0.9, value: 1.1),
-        violet: tint.rgb(0.034),
-        ice: tint.rgb(-0.012, saturation: 0.5, value: 1.15),
-        lead: tint.rgb(-0.09, saturation: dark ? 0.7 : 0.8, value: 1.12),
-        wake: tint.rgb(0.105, saturation: dark ? 0.8 : 0.9, value: 1.08)
+        base: tint.rgb(shift: 0, flag: mode),
+        azure: tint.rgb(shift: -0.025, flag: contrast, saturation: 0.9, value: 1.1),
+        violet: tint.rgb(shift: 0.034),
+        ice: tint.rgb(shift: -0.012, saturation: 0.5, value: 1.15),
+        lead: tint.rgb(shift: -0.09, saturation: dark ? 0.7 : 0.8, value: 1.12),
+        wake: tint.rgb(shift: 0.105, saturation: dark ? 0.8 : 0.9, value: 1.08)
       )
       return
     }
@@ -74,6 +76,7 @@ extension GlowPalette {
     let place = (turn - floor(turn)) * CGFloat(ring.count)
     let index = min(ring.count - 1, Int(place))
     let next = ring[(index + 1) % ring.count]
+
     var color = ring[index] + (next - ring[index]) * Float(place - CGFloat(index))
     color.w = flag
     return color
@@ -93,6 +96,7 @@ extension GlowPalette {
 
       return dark ? 0.20 + 0.80 * strength : 0.74 * strength
     }
+
     return CGColor(
       red: channel(light.x),
       green: channel(light.y),
@@ -158,6 +162,7 @@ extension GlowPalette {
       #else
         color.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: nil)
       #endif
+
       let muted = saturation < 0.25 || brightness < 0.3
       self.hue = muted ? 0.595 : hue
       self.saturation = muted ? 0.78 : saturation
@@ -165,8 +170,8 @@ extension GlowPalette {
     }
 
     func rgb(
-      _ shift: CGFloat,
-      _ flag: Float = 0,
+      shift: CGFloat,
+      flag: Float = 0,
       saturation: CGFloat = 1,
       value: CGFloat = 1
     ) -> SIMD4<Float> {
@@ -177,6 +182,7 @@ extension GlowPalette {
         brightness: min(1, brightness * value),
         alpha: 1
       )
+
       var result = color.channels
       result.w = flag
       return result
@@ -197,6 +203,7 @@ extension VoiceComposerTheme {
         accent = mainColor.usingColorSpace(.sRGB) ?? .systemBlue
         colors = glow.map { NSColor($0).usingColorSpace(.sRGB) ?? accent }
       }
+
       return GlowPalette(
         accent: accent,
         glow: colors,

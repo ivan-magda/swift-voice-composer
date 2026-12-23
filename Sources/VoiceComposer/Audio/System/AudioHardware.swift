@@ -11,6 +11,7 @@ actor AudioHardware {
   private var sink: InputSink?
   private var closed = false
   private var playing: [AudioSegment] = []
+
   #if !os(macOS)
     private var activated = false
   #endif
@@ -21,6 +22,7 @@ actor AudioHardware {
     onChange: @escaping @Sendable () -> Void
   ) throws {
     try checkOpen()
+
     #if !os(macOS)
       if case .automatic = management {
         do {
@@ -73,9 +75,11 @@ actor AudioHardware {
     let node = AVAudioPlayerNode()
     player = node
     playing = segments
+
     engine.attach(node)
     try connect(node, format: format)
     try schedule(segments, on: node, from: start, onEnd: onEnd)
+
     try engine.start()
 
     #if compiler(>=6.4)
@@ -110,9 +114,11 @@ actor AudioHardware {
       sink.close(afterStopping: engine)
       self.sink = nil
     }
+
     if hasTap {
       engine.inputNode.removeTap(onBus: 0)
     }
+
     playing.removeAll()
 
     #if !os(macOS)

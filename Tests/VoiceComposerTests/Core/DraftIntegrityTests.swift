@@ -5,16 +5,16 @@ import Testing
 
 struct DraftIntegrityTests {
   @Test(arguments: ["", "   "])
-  func emptyAppendRequiresManualReview(_ suffix: String) throws {
+  func emptyAppendRequiresManualReview(suffix: String) throws {
     // given
     var state = ComposerState()
     _ = try state.review()
     let take = try state.record()
-    state.stop(take)
-    state.readyAudio(take)
+    state.stop(attempt: take)
+    state.readyAudio(attempt: take)
 
     // when
-    state.send(.recognized(take, .final(suffix)))
+    state.send(.recognized(attempt: take, update: .final(suffix)))
 
     // then
     #expect(state.voice?.transcript == "At seven.")
@@ -28,11 +28,11 @@ struct DraftIntegrityTests {
     // given
     var state = ComposerState()
     let take = try state.record()
-    state.stop(take)
-    state.readyAudio(take)
+    state.stop(attempt: take)
+    state.readyAudio(attempt: take)
 
     // when
-    let effects = state.transition(.recognized(take, .final("")))
+    let effects = state.transition(.recognized(attempt: take, update: .final("")))
 
     // then
     #expect(effects.isEmpty)
@@ -51,11 +51,11 @@ struct DraftIntegrityTests {
       return
     }
 
-    state.send(.action(.player(.playbackStarted(attempt))))
-    state.send(.action(.player(.playbackProgress(attempt, 1.2))))
+    state.send(.action(.player(.playbackStarted(id: attempt))))
+    state.send(.action(.player(.playbackProgress(id: attempt, position: 1.2))))
 
     // when
-    let effects = state.transition(.action(.player(.playbackEnded(attempt, .interrupted))))
+    let effects = state.transition(.action(.player(.playbackEnded(id: attempt, end: .interrupted))))
 
     // then
     #expect(effects.isEmpty)
@@ -65,7 +65,7 @@ struct DraftIntegrityTests {
   }
 
   @Test(arguments: [VoiceComposerError.playbackFailed, .audioAccessDenied])
-  func anotherAttemptToPlayDropsTheOldFailure(_ error: VoiceComposerError) throws {
+  func anotherAttemptToPlayDropsTheOldFailure(error: VoiceComposerError) throws {
     // given
     var state = ComposerState()
     _ = try state.review()
@@ -75,7 +75,7 @@ struct DraftIntegrityTests {
       return
     }
 
-    state.send(.action(.player(.playbackEnded(attempt, .failed(error)))))
+    state.send(.action(.player(.playbackEnded(id: attempt, end: .failed(error)))))
     try #require(state.status == error.label)
 
     // when
@@ -91,16 +91,16 @@ struct DraftIntegrityTests {
     _ = try state.review()
     state.configuration.submissionMode = .audioOnly
     let silent = try state.record()
-    state.stop(silent)
-    state.readyAudio(silent)
+    state.stop(attempt: silent)
+    state.readyAudio(attempt: silent)
     state.configuration.submissionMode = .textAndAudio(.directActions)
     let last = try state.record()
-    state.stop(last)
-    state.readyAudio(last)
+    state.stop(attempt: last)
+    state.readyAudio(attempt: last)
 
     // when
-    state.send(.recognized(last, .final("Bye.")))
-    state.send(.transcriptVisible(last))
+    state.send(.recognized(attempt: last, update: .final("Bye.")))
+    state.send(.transcriptVisible(attempt: last))
 
     // then
     #expect(state.voice?.transcript == "At seven. Bye.")
@@ -112,17 +112,17 @@ struct DraftIntegrityTests {
     // given
     var state = ComposerState()
     let take = try state.record()
-    state.stop(take)
+    state.stop(attempt: take)
 
     // when
-    state.send(.audioReady(take, duration: 2, complete: false, error: .recordingFailed))
-    state.send(.recognized(take, .final("Meet at")))
+    state.send(.audioReady(attempt: take, duration: 2, complete: false, error: .recordingFailed))
+    state.send(.recognized(attempt: take, update: .final("Meet at")))
 
     // then
     #expect(state.voice?.recognition == .incomplete)
     #expect(state.confirm(.text).isEmpty)
     #expect(state.offersPlayback)
-    state.send(.action(.editor(.openEditor(0))))
+    state.send(.action(.editor(.openEditor(offset: 0))))
     #expect(state.canReturn)
   }
 
@@ -130,21 +130,21 @@ struct DraftIntegrityTests {
     // given
     var state = ComposerState()
     let take = try state.record()
-    state.send(.recognized(take, .partial("Meet at")))
-    state.stop(take)
-    state.readyAudio(take)
+    state.send(.recognized(attempt: take, update: .partial("Meet at")))
+    state.stop(attempt: take)
+    state.readyAudio(attempt: take)
 
     // when
-    state.send(.recognized(take, .final("Meet at seven.")))
+    state.send(.recognized(attempt: take, update: .final("Meet at seven.")))
 
     // then
     #expect(!state.canEdit)
     #expect(!state.canEnhance)
     #expect(state.confirm(.text).isEmpty)
     #expect(state.offersPlayback)
-    state.send(.transcriptVisible(UUID()))
+    state.send(.transcriptVisible(attempt: UUID()))
     #expect(!state.canSubmit(.text))
-    state.send(.transcriptVisible(take))
+    state.send(.transcriptVisible(attempt: take))
     #expect(state.confirm(.text).submittedTexts == ["Meet at seven."])
   }
 
@@ -152,13 +152,13 @@ struct DraftIntegrityTests {
     // given
     var state = ComposerState()
     _ = try state.review()
-    state.send(.action(.editor(.openEditor(0))))
+    state.send(.action(.editor(.openEditor(offset: 0))))
     let caret = NSRange(location: 3, length: 0)
     state.send(.action(.editor(.edit("At eight", selection: caret, composing: false))))
     state.send(.action(.editor(.enhance)))
     let id = try #require(state.editor.request)
-    state.send(.action(.editor(.enhanced(id, "At 8."))))
-    state.send(.action(.editor(.revealed(id))))
+    state.send(.action(.editor(.enhanced(id: id, text: "At 8."))))
+    state.send(.action(.editor(.revealed(id: id))))
 
     // when
     #expect(state.canUndoEnhancement)
@@ -175,10 +175,10 @@ struct DraftIntegrityTests {
     // given
     var state = ComposerState(mode: .audioOnly)
     let id = try state.record()
-    state.stop(id)
+    state.stop(attempt: id)
 
     // when
-    state.send(.audioReady(id, duration: 1, complete: false, error: .recordingFailed))
+    state.send(.audioReady(attempt: id, duration: 1, complete: false, error: .recordingFailed))
 
     // then
     #expect(state.offersPlayback)

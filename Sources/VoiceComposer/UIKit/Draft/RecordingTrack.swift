@@ -29,8 +29,10 @@
       layer.cornerRadius = PanelMetrics.cornerRadius
       layer.cornerCurve = .continuous
       clipsToBounds = true
+
       configureWaveforms()
       configureClocks()
+
       accessibilityIdentifier = "voiceComposer.track"
       isAccessibilityElement = true
     }
@@ -56,6 +58,7 @@
       let starts = state.stage == .recording && !recording
       let changesMode = reviewing != state.showsPlayer || starts
       let samples = state.voice?.levels ?? []
+
       recording = state.stage == .recording
       reviewing = state.showsPlayer
       plotDirty = plotDirty || changesMode || samples.count != levels.count
@@ -81,6 +84,7 @@
 
     override func layoutSubviews() {
       super.layoutSubviews()
+
       recordingLight.frame = CGRect(x: 15, y: bounds.midY - 4.5, width: 9, height: 9)
       positionClocks()
       updateBorder()
@@ -89,6 +93,7 @@
         let start = recordingLight.frame.maxX + 9
         let end = elapsed.frame.minX - 9
         let palette = theme.palette(for: self)
+
         live.layout(
           in: CGRect(x: start, y: 0, width: max(0, end - start), height: bounds.height),
           colors: (0...6).map { palette.bar(at: CGFloat($0) / 6) },
@@ -97,6 +102,7 @@
       } else if plotDirty || lastPlotSize != bounds.size {
         redrawOverview()
       }
+
       updateMask()
     }
 
@@ -105,6 +111,7 @@
       if reviewing {
         backgroundColor = playerColor
       }
+
       plotDirty = true
       setNeedsLayout()
     }
@@ -220,6 +227,7 @@
         let wide = useCentralClock
         let middle = wide ? bounds.midX + 10 : content.maxX - 4 - clock.bounds.midX
         clock.center = CGPoint(x: middle, y: bounds.midY)
+
         playBubble.bounds.size = CGSize(width: badgeWidth, height: 30)
         playBubble.center = CGPoint(x: bounds.midX, y: bounds.midY)
         playBubble.isHidden = !wide || !reviewing
@@ -236,13 +244,17 @@
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       overview.frame = bounds
+
       waveform.frame = bounds
       waveform.path = path.cgPath
       waveform.fillColor = UIColor.white.withAlphaComponent(0.5).cgColor
+
       elapsedWaveform.frame = bounds
       elapsedWaveform.path = path.cgPath
       elapsedWaveform.fillColor = UIColor.white.cgColor
+
       CATransaction.commit()
+
       lastPlotSize = bounds.size
       plotDirty = false
     }
@@ -250,6 +262,7 @@
     private func updateMask() {
       let progress = duration > 0 ? (preview ?? position) / duration : 0
       let width = progress > 0 ? content.minX + content.width * progress : 0
+
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       playbackMask.frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
@@ -261,15 +274,17 @@
       let end = useCentralClock ? content.maxX - 2 : max(start + 1, clock.frame.minX - 7)
       let count = max(1, Int((end - start) / LiveWaveform.pitch))
       let gap = (end - start - CGFloat(count) * LiveWaveform.pitch) / 2
-      let peaks = Waveform.peaks(levels, columns: count)
+      let peaks = Waveform.peaks(of: levels, columns: count)
+
       return peaks.enumerated().compactMap { index, peak in
-        let height = Waveform.height(peak)
+        let height = Waveform.height(for: peak)
         let bar = CGRect(
           x: start + gap + CGFloat(index) * LiveWaveform.pitch,
           y: bounds.midY - height / 2,
           width: LiveWaveform.barWidth,
           height: height
         )
+
         // A bar cut by the badge reads as a drawing error.
         let badge = playBubble.frame.insetBy(dx: -3, dy: -bounds.height)
         return useCentralClock && bar.intersects(badge) ? nil : bar
@@ -289,9 +304,11 @@
         clock.text = digits
         accessibilityValue = digits
       }
+
       if recording {
         elapsed.text = Waveform.elapsed(duration)
       }
+
       setNeedsLayout()
     }
 

@@ -13,10 +13,10 @@ extension ComposerState {
       return []
     case .externalText(let text):
       return receiveExternalText(text)
-    case .submitted(let attempt, let result):
-      return finishSubmission(attempt, result)
+    case .submitted(let id, let result):
+      return finishSubmission(id: id, result: result)
     case .recognized(let attempt, let update):
-      return recognize(attempt, update)
+      return recognize(attempt: attempt, update: update)
     case .transcriptVisible(let attempt):
       if voice?.attempt == attempt {
         voice?.awaitingPresentation = false
@@ -24,7 +24,7 @@ extension ComposerState {
 
       return []
     case .audioReady(let attempt, let duration, let complete, let error):
-      return finishAudio(attempt, duration: duration, complete: complete, error: error)
+      return finishAudio(attempt: attempt, duration: duration, complete: complete, error: error)
     case .action(let action):
       guard submission == nil else {
         return []
@@ -57,7 +57,7 @@ extension ComposerState {
 
       return []
     case .submit(let format, let handler):
-      return submit(format, handler)
+      return submit(format, handler: handler)
     }
   }
 
@@ -78,13 +78,13 @@ extension ComposerState {
 
       return cancelStart() + report(error)
     case .started(let attempt, let recognition):
-      return startSegment(attempt, recognition)
+      return startSegment(attempt: attempt, recognition: recognition)
     case .progress(let attempt, let duration, let level):
-      extendTake(attempt, to: duration, level: level)
+      extendTake(attempt: attempt, to: duration, level: level)
     case .pause:
       return pause()
     case .stopped(let attempt):
-      stopSegment(attempt)
+      stopSegment(attempt: attempt)
     }
 
     return []
@@ -95,7 +95,7 @@ extension ComposerState {
     case .togglePlayback:
       return togglePlayback()
     case .seek(let time):
-      return seek(time)
+      return seek(to: time)
     case .playbackStarted(let id):
       if playback == .starting(id) {
         playback = .playing(id)
@@ -106,7 +106,7 @@ extension ComposerState {
       }
     case .playbackEnded(let id, let end):
       if playback == .playing(id) || playback == .starting(id) {
-        return endPlayback(end)
+        return endPlayback(with: end)
       }
     }
 
@@ -116,7 +116,7 @@ extension ComposerState {
   private mutating func handleEditor(_ event: EditorEvent) -> [ComposerEffect] {
     switch event {
     case .openEditor(let offset):
-      return openEditor(offset)
+      return openEditor(at: offset)
     case .edit(let text, let selection, let composing):
       return edit(text, selection: selection, composing: composing)
     case .returnToRecording:
@@ -133,7 +133,7 @@ extension ComposerState {
     case .enhance:
       return enhance()
     case .enhanced(let id, let result):
-      return applyEnhancement(id, result)
+      return applyEnhancement(id: id, result: result)
     case .cancelEnhancement:
       editor.request = nil
       editor.reveal = nil
@@ -165,7 +165,7 @@ extension ComposerState {
     pendingStart = id
     stage = .preparing
     notice = nil
-    return stopPlayback() + [.start(id)]
+    return stopPlayback() + [.start(id: id)]
   }
 
   private mutating func cancelStart() -> [ComposerEffect] {
@@ -183,8 +183,8 @@ extension ComposerState {
   }
 
   private mutating func startSegment(
-    _ attempt: UUID,
-    _ recognition: RecognitionState
+    attempt: UUID,
+    recognition: RecognitionState
   ) -> [ComposerEffect] {
     guard pendingStart == attempt else {
       return []
@@ -224,7 +224,7 @@ extension ComposerState {
     return [.pause]
   }
 
-  private mutating func stopSegment(_ attempt: UUID) {
+  private mutating func stopSegment(attempt: UUID) {
     guard voice?.attempt == attempt, stage == .recording || stage == .finishing else {
       return
     }
@@ -236,12 +236,13 @@ extension ComposerState {
   }
 
   private mutating func finishAudio(
-    _ attempt: UUID,
+    attempt: UUID,
     duration: TimeInterval,
     complete: Bool,
     error: VoiceComposerError?
   ) -> [ComposerEffect] {
-    guard voice?.attempt == attempt, voice?.audioSettled == false,
+    guard voice?.attempt == attempt,
+      voice?.audioSettled == false,
       stage == .reviewing || stage == .editing
     else {
       return []
@@ -266,8 +267,8 @@ extension ComposerState {
   }
 
   private mutating func recognize(
-    _ attempt: UUID,
-    _ update: RecognitionUpdate
+    attempt: UUID,
+    update: RecognitionUpdate
   ) -> [ComposerEffect] {
     guard voice?.attempt == attempt, voice?.recognition.isPending == true else {
       return []
@@ -287,13 +288,13 @@ extension ComposerState {
         voice?.fragment = text
       }
 
-      return markIncomplete(.recognitionFailed)
+      return markIncomplete(error: .recognitionFailed)
     case .timedOut:
       guard voice?.recognition == .finalizing else {
         return []
       }
 
-      return markIncomplete(.recognitionTimedOut)
+      return markIncomplete(error: .recognitionTimedOut)
     }
 
     return []
@@ -307,7 +308,7 @@ extension ComposerState {
     if text.isBlank {
       // A nonempty prefix from earlier takes says nothing about this take.
       // Silence is not a failure, so the panel only says that it heard no words.
-      return markIncomplete(nil)
+      return markIncomplete(error: nil)
     }
 
     voice?.fragment = text
@@ -317,7 +318,7 @@ extension ComposerState {
     return []
   }
 
-  private mutating func markIncomplete(_ error: VoiceComposerError?) -> [ComposerEffect] {
+  private mutating func markIncomplete(error: VoiceComposerError?) -> [ComposerEffect] {
     voice?.recognition = .incomplete
     voice?.missingWords = true
     return report(error)
@@ -329,7 +330,7 @@ extension ComposerState {
 extension ComposerState {
   private mutating func submit(
     _ format: MessageFormat,
-    _ handler: @escaping SubmissionHandler
+    handler: @escaping SubmissionHandler
   ) -> [ComposerEffect] {
     guard canSubmit(format) else {
       return []
@@ -339,14 +340,14 @@ extension ComposerState {
     let text = stage == .editing ? editor.text : voice?.transcript
     submission = id
     notice = nil
-    return stopPlayback() + [.submit(id, format == .text ? text : nil, handler)]
+    return stopPlayback() + [.submit(id: id, text: format == .text ? text : nil, handler: handler)]
   }
 
   private mutating func finishSubmission(
-    _ attempt: UUID,
-    _ result: SubmissionResult
+    id: UUID,
+    result: SubmissionResult
   ) -> [ComposerEffect] {
-    guard submission == attempt else {
+    guard submission == id else {
       return []
     }
 

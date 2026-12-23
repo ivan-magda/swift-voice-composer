@@ -70,6 +70,7 @@ struct ComposerCoordinatorTests {
     let coordinator = ComposerCoordinator { _ in
       recipients.append("First")
     }
+
     let view = VoiceComposerView(overlayContainer: ComposerContainer())
     let firstSubmit = coordinator.submissionHandler()
 
@@ -77,6 +78,7 @@ struct ComposerCoordinatorTests {
     coordinator.update(view, text: nil, onError: nil) { _ in
       recipients.append("Second")
     }
+
     let secondSubmit = coordinator.submissionHandler()
 
     try await firstSubmit(.text("Before"))
@@ -117,7 +119,7 @@ struct ComposerCoordinatorTests {
     ("Next draft", "Next draft"),
   ])
   func detachedAcceptanceClearsOnlyItsOwnBinding(
-    _ currentValue: String,
+    currentValue: String,
     expected: String
   ) async throws {
     // given
@@ -138,6 +140,7 @@ struct ComposerCoordinatorTests {
     if let observer = session.observer {
       session.detach(observer)
     }
+
     draft = currentValue
     try await submit(.text("Accepted"))
 

@@ -17,19 +17,19 @@ struct DraftIsolationTests {
   func switchingChatsStopsCaptureAndKeepsLaterWordsAndAudioWithTheirOwner() async throws {
     // given
     let first = Conversation()
-    let second = Conversation("Other draft")
-    let host = ConversationHost(first)
+    let second = Conversation(draft: "Other draft")
+    let host = ConversationHost(conversation: first)
     defer { withExtendedLifetime(host) {} }
 
     let original = try host.panel()
     original.act(.capture(.start))
     let attempt = try #require(first.session.state.voice?.attempt)
-    first.session.send(.recognized(attempt, .partial("At seven")))
+    first.session.send(.recognized(attempt: attempt, update: .partial("At seven")))
 
     // when
     let next = try host.show(second)
     await host.applyBinding(to: next)
-    first.session.send(.recognized(attempt, .final("At seven by the station.")))
+    first.session.send(.recognized(attempt: attempt, update: .final("At seven by the station.")))
     original.confirm(.audio)
 
     // then
@@ -62,9 +62,9 @@ struct DraftIsolationTests {
     visibleText: String
   ) async throws {
     // given
-    let first = Conversation("Same text")
-    let second = Conversation("Same text")
-    let host = ConversationHost(first)
+    let first = Conversation(draft: "Same text")
+    let second = Conversation(draft: "Same text")
+    let host = ConversationHost(conversation: first)
     defer { withExtendedLifetime(host) {} }
     let original = try host.panel()
     await host.applyBinding(to: original)
@@ -98,9 +98,9 @@ struct DraftIsolationTests {
     format: MessageFormat
   ) async throws {
     // given
-    let first = Conversation(ordinaryText)
-    let second = Conversation("Different chat")
-    let host = ConversationHost(first)
+    let first = Conversation(draft: ordinaryText)
+    let second = Conversation(draft: "Different chat")
+    let host = ConversationHost(conversation: first)
     defer { withExtendedLifetime(host) {} }
     let original = try host.panel()
     await host.applyBinding(to: original)
@@ -147,7 +147,7 @@ private final class Conversation: ObservableObject {
 
   private let attempts = AsyncStream.makeStream(of: VoiceComposerOutput.self)
 
-  init(_ draft: String = "") {
+  init(draft: String = "") {
     self.draft = draft
   }
 
@@ -186,7 +186,7 @@ private final class ConversationHost {
     private let host: UIHostingController<ConversationScreen>
   #endif
 
-  init(_ conversation: Conversation) {
+  init(conversation: Conversation) {
     let frame = CGRect(x: 0, y: 0, width: 390, height: 620)
     let screen = ConversationScreen(conversation: conversation)
 

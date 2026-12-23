@@ -30,16 +30,7 @@ enum DropFlight {
     let growth = min(1, max(0, time / swell))
 
     if growth < 1 {
-      let width = (card ? 12 : 6) + (card ? 14 : 18) * ease(growth)
-      let height = 6 + (card ? 14 : 18) * ease(growth)
-      return Sample(
-        rect: CGRect(
-          x: origin.x - width / 2,
-          y: origin.y - 10 * growth * growth - height / 2,
-          width: width,
-          height: height
-        )
-      )
+      return Sample(rect: swelling(at: origin, growth: growth))
     }
 
     let arc = card ? 0.19 : 0.16
@@ -50,16 +41,7 @@ enum DropFlight {
       y: target.midY - (card ? 10 : 5)
     )
     let center = position(from: launch, to: apex, progress: progress, duration: arc)
-    let stretch = 1 + 0.14 * sin(progress * .pi)
-    let side = (card ? 26 : 24) + (card ? 4 : 6) * progress
-    let width = side / stretch
-    let height = (card ? 20 + 10 * progress : side) * stretch
-    let drop = CGRect(
-      x: center.x - width / 2,
-      y: center.y - height / 2,
-      width: width,
-      height: height
-    )
+    let drop = flying(at: center, progress: progress)
 
     let elapsed = max(0, time - swell - arc)
     let total = duration - swell - arc
@@ -67,6 +49,38 @@ enum DropFlight {
     let spread = ease(min(1, elapsed / total / 0.3))
     let reveal = ease(max(0, min(1, (elapsed / total - 0.4) / 0.6)))
     return Sample(rect: rect, spread: spread, reveal: reveal)
+  }
+}
+
+// MARK: - Shape
+
+extension DropFlight {
+  /// The drop gathers on the edge of its source.
+  private func swelling(at origin: CGPoint, growth: CGFloat) -> CGRect {
+    let card = self == .card
+    let width = (card ? 12 : 6) + (card ? 14 : 18) * ease(growth)
+    let height = 6 + (card ? 14 : 18) * ease(growth)
+    return CGRect(
+      x: origin.x - width / 2,
+      y: origin.y - 10 * growth * growth - height / 2,
+      width: width,
+      height: height
+    )
+  }
+
+  /// In flight it stretches along the way and narrows across it.
+  private func flying(at center: CGPoint, progress: CGFloat) -> CGRect {
+    let card = self == .card
+    let stretch = 1 + 0.14 * sin(progress * .pi)
+    let side = (card ? 26 : 24) + (card ? 4 : 6) * progress
+    let width = side / stretch
+    let height = (card ? 20 + 10 * progress : side) * stretch
+    return CGRect(
+      x: center.x - width / 2,
+      y: center.y - height / 2,
+      width: width,
+      height: height
+    )
   }
 }
 
@@ -99,19 +113,20 @@ extension DropFlight {
     after time: TimeInterval,
     duration: TimeInterval
   ) -> CGRect {
-    func edge(_ from: CGFloat, _ end: CGFloat, response: CGFloat) -> CGFloat {
+    func edge(from start: CGFloat, to end: CGFloat, response: CGFloat) -> CGFloat {
       let rate = 2 * CGFloat.pi / response
-      func spring(_ seconds: CGFloat) -> CGFloat {
+      func spring(at seconds: CGFloat) -> CGFloat {
         1 - (1 + rate * seconds) * exp(-rate * seconds)
       }
-      return from + (end - from) * min(1, spring(time) / spring(duration))
+
+      return start + (end - start) * min(1, spring(at: time) / spring(at: duration))
     }
 
     let card = self == .card
-    let left = edge(initial.minX, target.minX, response: card ? 0.38 : 0.30)
-    let right = edge(initial.maxX, target.maxX, response: card ? 0.38 : 0.36)
-    let top = edge(initial.minY, target.minY, response: card ? 0.36 : 0.28)
-    let bottom = edge(initial.maxY, target.maxY, response: card ? 0.40 : 0.28)
+    let left = edge(from: initial.minX, to: target.minX, response: card ? 0.38 : 0.30)
+    let right = edge(from: initial.maxX, to: target.maxX, response: card ? 0.38 : 0.36)
+    let top = edge(from: initial.minY, to: target.minY, response: card ? 0.36 : 0.28)
+    let bottom = edge(from: initial.maxY, to: target.maxY, response: card ? 0.40 : 0.28)
     return CGRect(x: left, y: top, width: max(1, right - left), height: max(1, bottom - top))
   }
 }

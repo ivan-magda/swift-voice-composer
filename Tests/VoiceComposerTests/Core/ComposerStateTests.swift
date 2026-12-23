@@ -8,24 +8,27 @@ struct ComposerStateTests {
     // given
     var state = ComposerState()
     let segment = try state.record()
-    state.send(.recognized(segment, .partial("Meet at se")))
-    state.send(.recognized(segment, .partial("Meet at seven")))
+    state.send(.recognized(attempt: segment, update: .partial("Meet at se")))
+    state.send(.recognized(attempt: segment, update: .partial("Meet at seven")))
 
     // when
     #expect(state.confirm(.text).isEmpty)
-    state.stop(segment)
-    state.readyAudio(segment)
+    state.stop(attempt: segment)
+    state.readyAudio(attempt: segment)
     #expect(state.offersPlayback)
     #expect(!state.canResume)
     #expect(state.confirm(.text).isEmpty)
     #expect(state.confirm(.audio).isEmpty)
-    #expect(state.transition(.action(.editor(.openEditor(2)))).isEmpty)
+    #expect(state.transition(.action(.editor(.openEditor(offset: 2)))).isEmpty)
     #expect(state.transition(.action(.editor(.enhance))).isEmpty)
-    let effects = state.transition(.recognized(segment, .final("Meet at seven by the station.")))
+
+    let effects = state.transition(
+      .recognized(attempt: segment, update: .final("Meet at seven by the station."))
+    )
 
     // then
     #expect(effects.isEmpty)
-    state.send(.transcriptVisible(segment))
+    state.send(.transcriptVisible(attempt: segment))
     #expect(state.phase == .reviewing)
     #expect(state.canResume)
     #expect(state.confirm(.text).submittedTexts == ["Meet at seven by the station."])
@@ -35,11 +38,11 @@ struct ComposerStateTests {
     // given
     var state = ComposerState()
     let id = try state.record()
-    state.stop(id)
+    state.stop(attempt: id)
 
     // when
-    state.send(.recognized(id, .final("Full\nmessage")))
-    state.send(.transcriptVisible(id))
+    state.send(.recognized(attempt: id, update: .final("Full\nmessage")))
+    state.send(.transcriptVisible(attempt: id))
 
     // then
     #expect(!state.offersPlayback)
@@ -51,25 +54,25 @@ struct ComposerStateTests {
     // given
     var state = ComposerState(mode: .textAndAudio(.directActions))
     let segment = try state.record()
-    state.stop(segment)
-    state.readyAudio(segment)
+    state.stop(attempt: segment)
+    state.readyAudio(attempt: segment)
 
     // when
     #expect(state.confirm(.audio).count == 1)
     let attempt = try #require(state.submission)
-    state.send(.recognized(segment, .final("Available on retry")))
-    state.send(.transcriptVisible(segment))
+    state.send(.recognized(attempt: segment, update: .final("Available on retry")))
+    state.send(.transcriptVisible(attempt: segment))
     #expect(state.confirm(.text).isEmpty)
     state.send(.action(.discard))
     #expect(state.phase == .submitting)
-    state.send(.submitted(attempt, .rejected))
+    state.send(.submitted(id: attempt, result: .rejected))
 
     // then
     #expect(state.phase == .reviewing)
     #expect(state.offersPlayback)
     #expect(state.notice == .rejected)
     #expect(state.confirm(.text).submittedTexts == ["Available on retry"])
-    state.send(.submitted(attempt, .accepted))
+    state.send(.submitted(id: attempt, result: .accepted))
     #expect(state.phase == .submitting)
   }
 
@@ -77,25 +80,25 @@ struct ComposerStateTests {
     // given
     var state = ComposerState()
     let first = try state.record()
-    state.send(.recognized(first, .partial("Seven")))
-    state.stop(first)
-    state.readyAudio(first)
-    state.send(.recognized(first, .timedOut))
+    state.send(.recognized(attempt: first, update: .partial("Seven")))
+    state.stop(attempt: first)
+    state.readyAudio(attempt: first)
+    state.send(.recognized(attempt: first, update: .timedOut))
 
     // when
     let second = try state.record()
-    state.send(.recognized(first, .final("Wrong")))
-    state.send(.recognized(second, .partial("by")))
-    state.stop(second)
-    state.readyAudio(second)
-    state.send(.recognized(second, .final("by the station.")))
+    state.send(.recognized(attempt: first, update: .final("Wrong")))
+    state.send(.recognized(attempt: second, update: .partial("by")))
+    state.stop(attempt: second)
+    state.readyAudio(attempt: second)
+    state.send(.recognized(attempt: second, update: .final("by the station.")))
 
     // then
     #expect(state.voice?.transcript == "Seven by the station.")
     #expect(state.voice?.recognition == .incomplete)
     #expect(state.confirm(.text).isEmpty)
     #expect(!state.canEnhance)
-    state.send(.action(.editor(.openEditor(0))))
+    state.send(.action(.editor(.openEditor(offset: 0))))
     #expect(state.confirm(.text).submittedTexts == ["Seven by the station."])
   }
 
@@ -106,8 +109,8 @@ struct ComposerStateTests {
     state.send(.action(.player(.togglePlayback)))
 
     // when
-    state.send(.action(.player(.seek(0.5))))
-    state.send(.action(.player(.seek(1))))
+    state.send(.action(.player(.seek(position: 0.5))))
+    state.send(.action(.player(.seek(position: 1))))
 
     // then
     #expect(state.position == 1)
@@ -132,17 +135,17 @@ struct ComposerStateTests {
       return
     }
 
-    state.send(.action(.player(.playbackStarted(player))))
+    state.send(.action(.player(.playbackStarted(id: player))))
 
     // when
     let second = try state.record()
     #expect(state.playback == .stopped)
     #expect(state.confirm(.audio).isEmpty)
-    state.send(.action(.player(.playbackProgress(player, 1))))
-    state.send(.recognized(first, .partial("Stale")))
-    state.stop(second)
-    state.readyAudio(second)
-    state.send(.recognized(second, .final("By the station.")))
+    state.send(.action(.player(.playbackProgress(id: player, position: 1))))
+    state.send(.recognized(attempt: first, update: .partial("Stale")))
+    state.stop(attempt: second)
+    state.readyAudio(attempt: second)
+    state.send(.recognized(attempt: second, update: .final("By the station.")))
 
     // then
     #expect(state.position == 0)
@@ -161,7 +164,7 @@ struct ComposerStateTests {
 
     // when
     state.send(.action(.detach))
-    state.send(.action(.capture(.started(request, recognition: .preparing))))
+    state.send(.action(.capture(.started(attempt: request, recognition: .preparing))))
 
     // then
     #expect(state.phase == .reviewing)
@@ -176,7 +179,7 @@ struct ComposerStateTests {
 
     // when
     state.send(.action(.capture(.start)))
-    state.send(.action(.capture(.delayed(finished))))
+    state.send(.action(.capture(.delayed(attempt: finished))))
 
     // then
     #expect(state.captureOffer == .resume)
@@ -184,7 +187,7 @@ struct ComposerStateTests {
 
     // when
     let request = try #require(state.pendingStart)
-    state.send(.action(.capture(.delayed(request))))
+    state.send(.action(.capture(.delayed(attempt: request))))
 
     // then
     #expect(state.captureOffer == .cancel)
@@ -210,17 +213,17 @@ struct ComposerStateTests {
     // given
     var state = ComposerState(mode: .textAndAudio(.directActions))
     let id = try state.record()
-    state.stop(id)
+    state.stop(attempt: id)
 
     // when
-    state.send(.audioReady(id, duration: 1, complete: false, error: .insufficientStorage))
-    state.send(.recognized(id, .final("At seven.")))
+    state.send(.audioReady(attempt: id, duration: 1, complete: false, error: .insufficientStorage))
+    state.send(.recognized(attempt: id, update: .final("At seven.")))
 
     // then
     #expect(state.offersPlayback)
     #expect(state.confirm(.audio).isEmpty)
     #expect(!state.canSubmit(.text))
-    state.send(.action(.editor(.openEditor(0))))
+    state.send(.action(.editor(.openEditor(offset: 0))))
     #expect(state.canSubmit(.text))
   }
 }
@@ -245,25 +248,25 @@ extension ComposerState {
     send(.action(.capture(.start)))
     let id = try #require(pendingStart)
     let recognition: RecognitionState = allowsText ? .listening : .disabled
-    send(.action(.capture(.started(id, recognition: recognition))))
+    send(.action(.capture(.started(attempt: id, recognition: recognition))))
     return id
   }
 
-  mutating func stop(_ id: UUID) {
+  mutating func stop(attempt id: UUID) {
     send(.action(.capture(.pause)))
-    send(.action(.capture(.stopped(id))))
+    send(.action(.capture(.stopped(attempt: id))))
   }
 
-  mutating func readyAudio(_ id: UUID) {
-    send(.audioReady(id, duration: 2, complete: true, error: nil))
+  mutating func readyAudio(attempt id: UUID) {
+    send(.audioReady(attempt: id, duration: 2, complete: true, error: nil))
   }
 
   mutating func review() throws -> UUID {
     let id = try record()
-    stop(id)
-    readyAudio(id)
-    send(.recognized(id, .final("At seven.")))
-    send(.transcriptVisible(id))
+    stop(attempt: id)
+    readyAudio(attempt: id)
+    send(.recognized(attempt: id, update: .final("At seven.")))
+    send(.transcriptVisible(attempt: id))
     return id
   }
 }

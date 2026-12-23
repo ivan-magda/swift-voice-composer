@@ -6,7 +6,7 @@ import Testing
 struct LevelHistoryTests {
   /// Sparse readings must not leave silent gaps. Frequent ones must not make the strip race.
   @Test(arguments: [4, 10, 30, 125])
-  func scrollSpeedIsIndependentOfTheMeterRate(_ rate: Int) {
+  func scrollSpeedIsIndependentOfTheMeterRate(rate: Int) {
     // given
     var history = LevelHistory(step: 0.1)
 

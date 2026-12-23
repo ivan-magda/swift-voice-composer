@@ -78,10 +78,12 @@ extension AnalyzerSpeech {
   ) -> SpeechPipeline {
     SpeechPipeline { samples, progress in
       await makeRoom(for: module)
+
       if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
         try Task.checkCancellation()
         try await request.downloadAndInstall()
       }
+
       try Task.checkCancellation()
 
       guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module])
@@ -101,11 +103,13 @@ extension AnalyzerSpeech {
         // Finishing the analyzer closes publication. Already issued results can still be unread.
         async let finalized: Void = analyzer.finalizeAndFinishThroughEndOfInput()
         var transcript = SpeechTranscript()
+
         for try await result in module.results {
           try Task.checkCancellation()
           transcript.replace(result.range, with: String(text(result).characters))
           await progress.update(transcript.text)
         }
+
         try await finalized
       } onCancel: {
         Task {

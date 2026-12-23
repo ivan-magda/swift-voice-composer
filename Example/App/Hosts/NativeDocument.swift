@@ -76,6 +76,7 @@ final class DocumentController: PlatformController {
     content.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
     content.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(content)
+
     #if os(iOS)
       host.didMove(toParent: self)
     #endif

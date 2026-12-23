@@ -9,7 +9,7 @@
   @Suite(.serialized)
   struct KeyboardFocusTests {
     @Test(arguments: [true, false])
-    func submittingATypedDraftReturnsFocusToTheField(_ accepts: Bool) throws {
+    func submittingATypedDraftReturnsFocusToTheField(accepts: Bool) throws {
       // given
       let fixture = try ComposerWindow()
       let document = addDocument(to: fixture)
@@ -22,14 +22,14 @@
       fixture.surface.buttons.submit.performClick(nil)
       let attempt = try #require(fixture.session.state.submission)
       #expect(fixture.window.firstResponder !== document)
-      fixture.session.send(.submitted(attempt, accepts ? .accepted : .rejected))
+      fixture.session.send(.submitted(id: attempt, result: accepts ? .accepted : .rejected))
 
       // then
       #expect(fixture.window.firstResponder === fixture.surface.field)
     }
 
     @Test(arguments: [true, false])
-    func submittingARecordingReturnsFocusToItsControls(_ accepts: Bool) throws {
+    func submittingARecordingReturnsFocusToItsControls(accepts: Bool) throws {
       // given
       let fixture = try ComposerWindow()
       let document = addDocument(to: fixture)
@@ -43,7 +43,7 @@
       buttons.submit.performClick(nil)
       let attempt = try #require(fixture.session.state.submission)
       #expect(fixture.window.firstResponder !== document)
-      fixture.session.send(.submitted(attempt, accepts ? .accepted : .rejected))
+      fixture.session.send(.submitted(id: attempt, result: accepts ? .accepted : .rejected))
 
       // then
       #expect(fixture.window.firstResponder === (accepts ? buttons.capture : buttons.play))

@@ -47,9 +47,11 @@
       self.flight = flight
       self.source = source
       self.destination = destination
+
       start = CACurrentMediaTime()
       isHidden = false
       render(at: start)
+
       clock.start(in: self, framesPerSecond: 120) { [weak self] time in
         self?.render(at: time)
       }
@@ -84,6 +86,7 @@
 
       frame = sample.rect
       material.frame = bounds
+
       let corner = min(bounds.width, bounds.height, 2 * PanelMetrics.cornerRadius) / 2
       if #available(macOS 26, *), let glass = material as? NSGlassEffectView {
         glass.cornerRadius = corner
@@ -95,5 +98,4 @@
       destination.alphaValue = sample.reveal
     }
   }
-
 #endif

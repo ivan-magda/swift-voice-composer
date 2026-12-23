@@ -18,6 +18,7 @@
         width: area.width,
         height: Metrics.control
       )
+
       let top: CGFloat
       if state.showsRecorder {
         top = layoutVoice(in: row)
@@ -29,6 +30,7 @@
       if !isMeasuring {
         layoutBackdrop(above: top)
       }
+
       bubble.layer.borderWidth = UIAccessibility.isDarkerSystemColorsEnabled ? 1.5 : 0.5
       bubble.layer.borderColor = UIColor.separator.cgColor
       outlineShadow()
@@ -36,19 +38,19 @@
 
     /// UIKit animates the card but not its shadow's outline.
     private func outlineShadow() {
-      func outline(_ rect: CGRect) -> CGPath {
+      func outline(of rect: CGRect) -> CGPath {
         UIBezierPath(roundedRect: rect, cornerRadius: Metrics.cornerRadius).cgPath
       }
 
       let layer = bubble.layer
-      layer.shadowPath = outline(bubble.bounds)
+      layer.shadowPath = outline(of: bubble.bounds)
       guard let resize = layer.animation(forKey: "bounds.size"), let visible = layer.presentation()
       else {
         return
       }
 
       let travel = CABasicAnimation(keyPath: "shadowPath")
-      travel.fromValue = outline(visible.bounds)
+      travel.fromValue = outline(of: visible.bounds)
       travel.duration = resize.duration
       travel.timingFunction = resize.timingFunction
       layer.add(travel, forKey: "shadowPath")
@@ -63,12 +65,14 @@
       owner?.trailingView?.isHidden = true
 
       let direct = state.usesDirectActions
+
       let gap = Metrics.gap
       let actionWidth = direct ? directActionWidth : Metrics.action
       let separate = direct && separatesActions(in: row)
       let inline = direct && !separate
       let stacked = state.showsPlayer && !inline
       let trackY = stacked ? row.minY - Metrics.row : row.minY
+
       // Keep the pause location free of confirmation actions, even on an immediate stop.
       let capture = CGRect(
         x: row.maxX - Metrics.action,
@@ -88,14 +92,17 @@
         width: max(1, capture.minX - gap - row.minX),
         height: row.height
       )
+
       actions.capture.frame = capture
       actions.submit.frame = stacked && !state.showsPicker ? single : action
+
       picker.frame = CGRect(
         x: row.minX,
         y: row.midY - 16,
         width: max(1, action.minX - row.minX - gap),
         height: 32
       )
+
       let remove = CGRect(x: row.minX, y: trackY, width: 44, height: row.height)
       actions.remove.frame = remove
 
@@ -121,6 +128,7 @@
         // The digits take their final place in the capsule at once, and so does the glyph.
         actions.play.frame = track.playArea.offsetBy(dx: origin.x, dy: origin.y)
       }
+
       actions.play.frame = track.playArea.offsetBy(dx: frame.minX, dy: frame.minY)
     }
 
@@ -139,16 +147,20 @@
       let height = textHeight(width: width)
       let bottom = track - Metrics.gap - (separate && state.showsPlayer ? Metrics.row : 0)
       let rect = CGRect(x: row.minX, y: bottom - height, width: width, height: height)
+
       setBubble(rect)
-      actions.submitText.frame =
-        separate
-        ? single.offsetBy(dx: 0, dy: -2 * Metrics.row)
-        : CGRect(
+
+      if separate {
+        actions.submitText.frame = single.offsetBy(dx: 0, dy: -2 * Metrics.row)
+      } else {
+        actions.submitText.frame = CGRect(
           x: rect.maxX - action - 4,
           y: rect.maxY - row.height + 4,
           width: action,
           height: row.height - 8
         )
+      }
+
       return rect.minY
     }
 
@@ -157,12 +169,14 @@
       let leading = accessory(owner?.leadingView, show: showAccessories, in: row)
       let trailing = accessory(owner?.trailingView, show: showAccessories, in: row)
       let start = row.minX + leading
+
       owner?.leadingView?.frame = CGRect(
         x: row.minX,
         y: row.minY,
         width: max(0, leading - Metrics.accessoryGap),
         height: row.height
       )
+
       let action = row.maxX - Metrics.action
       owner?.trailingView?.frame = CGRect(
         x: action - trailing,
@@ -177,8 +191,10 @@
         state.voice != nil && !improved && state.usesDirectActions && !separatesActions(in: row)
       let width = max(60, action - Metrics.gap - trailing - start)
       setTextInset(keepsColumn ? directActionWidth + 12 - Metrics.action - Metrics.gap : nil)
+
       let height = textHeight(width: width)
       let rect = CGRect(x: start, y: row.maxY - height, width: width, height: height)
+
       actions.submit.frame = CGRect(
         x: action,
         y: row.minY,
@@ -186,6 +202,7 @@
         height: row.height
       )
       actions.capture.frame = state.mode == .audioOnly ? row : actions.submit.frame
+
       setBubble(rect)
       owner?.resize(to: height + 2 * Metrics.bottomInset)
       return rect.minY
@@ -229,8 +246,10 @@
     private func setBubble(_ rect: CGRect) {
       bubble.bounds.size = rect.size
       bubble.center = CGPoint(x: rect.midX, y: rect.midY)
+
       glow.frame = bubble.bounds.insetBy(dx: -VoiceGlowView.margin, dy: -VoiceGlowView.margin)
       glow.radius = bubble.layer.cornerRadius
+
       viewport.frame = bubble.bounds
       UIView.performWithoutAnimation {
         field.frame = bubble.bounds
@@ -243,6 +262,7 @@
           viewport.slide(by: distance)
         }
       }
+
       viewport.updateFade(for: field)
     }
 
@@ -255,7 +275,8 @@
       // Stacks and SwiftUI content have no intrinsic size, only a fitting one.
       let content = view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
       let count = [owner?.leadingView, owner?.trailingView].compactMap { $0 }.count
-      return Metrics.accessoryWidth(content, in: row.width, count: count) + Metrics.accessoryGap
+      return Metrics.accessoryWidth(for: content, in: row.width, count: count)
+        + Metrics.accessoryGap
     }
   }
 
@@ -267,11 +288,14 @@
         status, actions.enhance, actions.restore, actions.review, actions.undoEnhancement,
       ]
       let edge = views.filter { !$0.isHidden }.reduce(top) { min($0, $1.frame.minY) }
+
       let bottom = bounds.height + marginBelow
       let reserved = bounds.height - (owner?.intrinsicContentSize.height ?? 0)
+
       // The document may rest right above the bar. Only a card that covers it needs a wash.
       let height = bottom - edge + (edge < reserved ? 64 : 12)
       let frame = CGRect(x: 0, y: bottom - height, width: bounds.width, height: height)
+
       let settled = backdrop.frame.width == frame.width && backdrop.frame.maxY == frame.maxY
       backdrop.updateColors()
 
@@ -303,30 +327,42 @@
 
         ancestor = host.superview
       }
+
       return 0
     }
 
     private func layoutUtilities(above top: CGFloat, bounds: CGRect) {
-      var cursor = top - 6
+      let edge = layoutTools(above: top - 6, in: bounds)
+      layoutStatus(above: edge, in: bounds)
+    }
+
+    /// Returns the edge where the status may start.
+    private func layoutTools(above bottom: CGFloat, in bounds: CGRect) -> CGFloat {
+      let gap = Metrics.toolGap
       let buttons = [actions.enhance, actions.restore, actions.undoEnhancement, actions.review]
         .filter { !$0.isHidden }
-      if !buttons.isEmpty {
-        let gap = Metrics.toolGap
-        let widths = buttons.map { button in
-          min(bounds.width, max(44, button.intrinsicContentSize.width + 12))
-        }
-        // The first row in reading order is the highest one.
-        for line in Metrics.rows(widths, in: bounds.width, gap: gap).reversed() {
-          var leading = bounds.minX
-          cursor -= 44
-          for index in line {
-            buttons[index].frame = CGRect(x: leading, y: cursor, width: widths[index], height: 44)
-            leading += widths[index] + gap
-          }
-          cursor -= gap
-        }
+      let widths = buttons.map { button in
+        min(bounds.width, max(44, button.intrinsicContentSize.width + 12))
       }
 
+      // The first row in reading order is the highest one.
+      var cursor = bottom
+      for line in Metrics.rows(of: widths, in: bounds.width, gap: gap).reversed() {
+        var leading = bounds.minX
+        cursor -= 44
+
+        for index in line {
+          buttons[index].frame = CGRect(x: leading, y: cursor, width: widths[index], height: 44)
+          leading += widths[index] + gap
+        }
+
+        cursor -= gap
+      }
+
+      return cursor
+    }
+
+    private func layoutStatus(above bottom: CGFloat, in bounds: CGRect) {
       guard let text = status.text, !text.isEmpty else {
         return
       }
@@ -337,7 +373,7 @@
       let height = max(26, ceil(size.height) + 8)
       status.frame = CGRect(
         x: bounds.minX,
-        y: cursor - height,
+        y: bottom - height,
         width: min(bounds.width, ceil(size.width) + 22),
         height: height
       )

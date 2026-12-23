@@ -8,13 +8,13 @@ struct SpeechTranscriptTests {
   func rangeReplacementPreservesAdjacentSpeechAndRetractsEmptyResults() {
     // given
     var transcript = SpeechTranscript()
-    transcript.replace(interval(0, 2), with: "Давай в семь")
-    transcript.replace(interval(2, 3), with: " у ме")
-    transcript.replace(interval(4, 5), with: " завтра")
+    transcript.replace(interval(from: 0, to: 2), with: "Давай в семь")
+    transcript.replace(interval(from: 2, to: 3), with: " у ме")
+    transcript.replace(interval(from: 4, to: 5), with: " завтра")
 
     // when
-    transcript.replace(interval(2, 4), with: " у метро")
-    transcript.replace(interval(4, 5), with: "")
+    transcript.replace(interval(from: 2, to: 4), with: " у метро")
+    transcript.replace(interval(from: 4, to: 5), with: "")
 
     // then
     #expect(transcript.text == "Давай в семь у метро")
@@ -79,7 +79,7 @@ struct SpeechTranscriptTests {
   }
 
   @Test(arguments: [("", true), ("At seven", false)])
-  func anEmptyFinalResultIsConclusiveOnlyAfterSilence(_ heard: String, _ conclusive: Bool) {
+  func anEmptyFinalResultIsConclusiveOnlyAfterSilence(heard: String, conclusive: Bool) {
     // given
     var transcript = LegacyTranscript()
     transcript.update(heard, range: nil, hasMetadata: false, isFinal: false)
@@ -114,7 +114,7 @@ struct SpeechTranscriptTests {
 // MARK: - Audio fixtures
 
 extension SpeechTranscriptTests {
-  private func interval(_ start: Int64, _ end: Int64) -> CMTimeRange {
+  private func interval(from start: Int64, to end: Int64) -> CMTimeRange {
     CMTimeRange(
       start: CMTime(value: start, timescale: 1),
       end: CMTime(value: end, timescale: 1)

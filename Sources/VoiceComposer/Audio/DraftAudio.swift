@@ -56,7 +56,7 @@ final class DraftAudio {
     }
 
     stopPlayback()
-    reservation = try AudioAccess(.record, onInterruption: onInterruption)
+    reservation = try AudioAccess(for: .record, onInterruption: onInterruption)
   }
 
   func start(
@@ -79,14 +79,15 @@ final class DraftAudio {
 
     stopPlayback()
     lastCaptureTiming = nil
-    let take = try Capture(access: reservation ?? AudioAccess(.record))
+    let take = try Capture(access: reservation ?? AudioAccess(for: .record))
     reservation = nil
     capture = take
 
     do {
       try await take.access.prepare(management: management) { [weak self] in
-        self?.stopCapture(.recordingInterrupted)
+        self?.stopCapture(reason: .recordingInterrupted)
       }
+
       let rate = try await take.access.hardware.record(into: take.input)
       let first = try await take.input.firstChunk()
       try take.access.checkOwnership()
@@ -111,12 +112,12 @@ final class DraftAudio {
   }
 
   func pause() {
-    stopCapture(nil)
+    stopCapture(reason: nil)
   }
 
   func revokeAccess() {
-    stopCapture(.audioAccessDenied)
-    finishPlayback(.failed(.audioAccessDenied), reason: .audioAccessDenied)
+    stopCapture(reason: .audioAccessDenied)
+    finishPlayback(with: .failed(.audioAccessDenied), reason: .audioAccessDenied)
   }
 
   func interruptCapture() {
@@ -163,7 +164,7 @@ extension DraftAudio {
         return
       }
 
-      self?.stopCapture(result.error)
+      self?.stopCapture(reason: result.error)
       await take.access.shutdown?.value
       guard let self, capture === take else {
         return
@@ -186,16 +187,16 @@ extension DraftAudio {
     }
   }
 
-  private func stopCapture(_ reason: VoiceComposerError?) {
-    reservation?.release(reason)
+  private func stopCapture(reason: VoiceComposerError?) {
+    reservation?.release(reason: reason)
     reservation = nil
 
     guard let capture else {
       return
     }
 
-    capture.input.finish(reason)
-    capture.access.release(reason)
+    capture.input.finish(throwing: reason)
+    capture.access.release(reason: reason)
 
     if capture.writer == nil {
       self.capture = nil
@@ -227,37 +228,23 @@ extension DraftAudio {
     stopPlayback()
     let duration = Double(frames) / AudioSegment.sampleRate
     let start = (0..<duration).contains(position) ? position : 0
-    let attempt = try Playback(access: AudioAccess(.play), onEnd: onEnd)
+    let attempt = try Playback(access: AudioAccess(for: .play), onEnd: onEnd)
     playback = attempt
 
     do {
       try await attempt.access.prepare(management: management) { [weak self] in
-        self?.finishPlayback(.interrupted)
+        self?.finishPlayback(with: .interrupted)
       }
 
       let (end, signal) = AsyncStream<Void>.makeStream()
       try await attempt.access.hardware.play(segments, from: start) {
         signal.finish()
       }
+
       try attempt.access.checkOwnership()
 
-      attempt.monitor = Task { [weak self] in
-        let ticker = Task {
-          while !Task.isCancelled {
-            try await Task.sleep(for: .milliseconds(40))
-
-            if let elapsed = await attempt.access.hardware.elapsed(),
-              self?.playback === attempt, !Task.isCancelled
-            {
-              onProgress(min(start + elapsed, duration))
-            }
-          }
-        }
-        defer { ticker.cancel() }
-        _ = await end.first { @Sendable _ in true }
-        if self?.playback === attempt {
-          self?.finishPlayback(.finished)
-        }
+      attempt.monitor = monitor(attempt, until: end) { elapsed in
+        onProgress(min(start + elapsed, duration))
       }
     } catch {
       guard playback === attempt else {
@@ -270,16 +257,43 @@ extension DraftAudio {
   }
 
   func stopPlayback() {
-    finishPlayback(nil)
+    finishPlayback(with: nil)
   }
 
-  private func finishPlayback(_ end: PlaybackEnd?, reason: VoiceComposerError? = nil) {
+  /// Reports the elapsed time until the last segment has been played.
+  private func monitor(
+    _ attempt: Playback,
+    until end: AsyncStream<Void>,
+    onElapsed: @escaping @MainActor (TimeInterval) -> Void
+  ) -> Task<Void, Never> {
+    Task { [weak self] in
+      let ticker = Task {
+        while !Task.isCancelled {
+          try await Task.sleep(for: .milliseconds(40))
+
+          if let elapsed = await attempt.access.hardware.elapsed(),
+            self?.playback === attempt, !Task.isCancelled
+          {
+            onElapsed(elapsed)
+          }
+        }
+      }
+      defer { ticker.cancel() }
+
+      _ = await end.first { @Sendable _ in true }
+      if self?.playback === attempt {
+        self?.finishPlayback(with: .finished)
+      }
+    }
+  }
+
+  private func finishPlayback(with end: PlaybackEnd?, reason: VoiceComposerError? = nil) {
     guard let playback else {
       return
     }
 
     playback.monitor?.cancel()
-    playback.access.release(reason)
+    playback.access.release(reason: reason)
     self.playback = nil
 
     if let end, playback.monitor != nil {

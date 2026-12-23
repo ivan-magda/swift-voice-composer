@@ -32,7 +32,7 @@ struct InkWords {
         if colored {
           InkLayers.picture(word, born: arrival.birth, in: parent)
         } else {
-          paint(word, arrival, at: rect.midX, in: parent)
+          paint(word, arrival: arrival, at: rect.midX, in: parent)
         }
       }
     }
@@ -46,7 +46,7 @@ struct InkWords {
 extension InkWords {
   private func paint(
     _ word: InkBitmap,
-    _ arrival: WordReveal.Arrival,
+    arrival: WordReveal.Arrival,
     at center: CGFloat,
     in parent: CALayer
   ) {

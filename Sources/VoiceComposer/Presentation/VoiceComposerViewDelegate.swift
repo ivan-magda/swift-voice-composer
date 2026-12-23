@@ -69,7 +69,7 @@ extension VoiceComposerView: ComposerObserver {
     }
 
     if let source = delegate as? any ComposerSubmissionSource {
-      act(.submit(format, source.submissionHandler()))
+      act(.submit(format, handler: source.submissionHandler()))
     } else {
       act(
         .submit(format) { [self, delegate] output in

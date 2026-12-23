@@ -50,16 +50,20 @@
 
     func update(_ state: ComposerState) {
       dust.update(state)
+
       let duration = state.voice?.duration ?? 0
       let samples = state.voice?.levels ?? []
       let changedMode = waveform.reviewing != state.showsPlayer
+
       theme = state.configuration.theme
       updateLive(state, samples: samples, duration: duration)
+
       if changedMode || levels.count != samples.count {
         levels = samples
         waveform.reviewing = state.showsPlayer
         animateLevels(duration: changedMode ? 0.32 : 0.10)
       }
+
       maxValue = max(0.001, duration)
       if !dragging {
         doubleValue = state.position
@@ -68,10 +72,13 @@
       if !state.offersPlayback {
         yieldFocus()
       }
+
       isEnabled = state.offersPlayback
+
       setAccessibilityRole(.slider)
       setAccessibilityElement(state.showsPlayer)
       setAccessibilityValueDescription(Waveform.time(state.position))
+
       needsDisplay = true
     }
 
@@ -143,7 +150,7 @@
 
     private func animateLevels(duration: TimeInterval) {
       previousHeights = waveform.heights
-      targetHeights = waveform.reviewing ? Waveform.peaks(levels, columns: columns) : []
+      targetHeights = waveform.reviewing ? Waveform.peaks(of: levels, columns: columns) : []
 
       guard window?.isVisible == true, duration > 0,
         !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
@@ -157,18 +164,22 @@
 
       started = CACurrentMediaTime()
       self.duration = duration
+
       clock.start(in: self, framesPerSecond: 120) { [weak self] now in
-        self?.sample(now)
+        self?.sample(at: now)
       }
     }
 
-    private func sample(_ now: CFTimeInterval) {
+    private func sample(at now: CFTimeInterval) {
       let fraction = min(1, max(0, (now - started) / duration))
       let progress = 1 - pow(1 - fraction, 3)
+
       waveform.heights = zip(previousHeights, targetHeights).map { start, end in
         start + (end - start) * progress
       }
+
       needsDisplay = true
+
       if fraction == 1 {
         clock.stop()
       }
@@ -199,6 +210,7 @@
 
       let fraction = doubleValue / maxValue
       let unplayed = NSColor.white.withAlphaComponent(0.52)
+
       for bar in bars(in: bounds) {
         // The center badge has a translucent native bezel. Keep the waveform
         // clear of its play icon and digits, especially over long silence.
@@ -224,6 +236,7 @@
         width: 3,
         height: behindBadge ? 3 : 22
       )
+
       NSColor.white.setFill()
       NSBezierPath(roundedRect: thumb, xRadius: 1.5, yRadius: 1.5).fill()
     }

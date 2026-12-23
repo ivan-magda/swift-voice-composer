@@ -2,7 +2,7 @@
   import UIKit
 
   extension ComposerSurface {
-    func updateMotion(_ previous: ComposerState, transition: PanelTransition) {
+    func updateMotion(from previous: ComposerState, transition: PanelTransition) {
       guard presented, bounds.width > 0 else {
         return
       }
@@ -39,9 +39,10 @@
           return
         }
 
-        self.setNeedsLayout()
-        self.layoutIfNeeded()
+        setNeedsLayout()
+        layoutIfNeeded()
       }
+
       movement = animator
       animator.startAnimation()
     }
@@ -52,6 +53,7 @@
         movement.stopAnimation(false)
         movement.finishAnimation(at: .current)
       }
+
       movement = nil
     }
 
@@ -117,11 +119,13 @@
       // The keyboard should slide in with that pass too.
       let focuses = focusAfterLayout
       focusAfterLayout = false
+
       isMeasuring = true
       UIView.performWithoutAnimation {
         setNeedsLayout()
         layoutIfNeeded()
       }
+
       isMeasuring = false
       focusAfterLayout = focuses
     }
@@ -139,6 +143,7 @@
         for view in subviews {
           view.center.y += distance
         }
+
         bounds.origin.y += distance
       }
 

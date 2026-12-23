@@ -100,6 +100,7 @@ struct ComposerContainerTests {
         #expect(travels.map { $0.fromValue as? CGFloat } == [250, -250])
         #expect(travels.map(\.duration) == [0.4, 0.3])
       }
+
       #expect(container.subviews.count == 2)
     }
 

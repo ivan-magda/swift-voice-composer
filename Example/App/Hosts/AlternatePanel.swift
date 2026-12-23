@@ -34,9 +34,11 @@
       record.accessibilityIdentifier = "alternate.start"
       record.accessibilityLabel = "Record a separate message"
       record.addTarget(self, action: #selector(start), for: .primaryActionTriggered)
+
       field.borderStyle = .roundedRect
       field.text = "Coffee at seven"
       field.accessibilityIdentifier = "alternate.field"
+
       original.spacing = 10
       original.addArrangedSubview(field)
       original.addArrangedSubview(record)
@@ -48,6 +50,7 @@
       receipt.textAlignment = .center
       receipt.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(receipt)
+
       let area = view.safeAreaLayoutGuide
       NSLayoutConstraint.activate([
         record.widthAnchor.constraint(equalToConstant: 52),
@@ -124,6 +127,7 @@
       if focused {
         field.becomeFirstResponder()
       }
+
       field.selectedTextRange = selection
     }
   }

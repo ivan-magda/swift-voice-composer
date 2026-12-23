@@ -22,7 +22,8 @@
       action: nil
     )
 
-    private var applying = false
+    /// True while the panel itself changes the field, so no edit is reported back.
+    private(set) var applying = false
     /// False until the panel has been laid out on screen. Nothing moves from an unseen state.
     var presented = false
     /// A control of the panel had focus when it was disabled or hidden.
@@ -37,7 +38,9 @@
       super.init(frame: frame)
       wantsLayer = true
       configurePlayer()
+      configurePicker()
       configureText()
+      configureStatus()
       configureButtons()
       addSubview(motion.departures)
       addSubview(motion.drop)
@@ -66,6 +69,7 @@
       super.draw(dirtyRect)
       let color = NSColor.windowBackgroundColor
       let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+
       let gradient = NSGradient(
         starting: color.withAlphaComponent(0),
         ending: color.withAlphaComponent(opaque ? 1 : 0.97)
@@ -87,16 +91,7 @@
       }
 
       motion.layout(self)
-      let top =
-        subviews
-        .filter { !$0.isHidden && $0 !== motion.drop && $0 !== motion.departures }
-        .map(\.frame.minY).min()
-        ?? bounds.maxY
-      if backdropTop != top {
-        backdropTop = top
-        needsDisplay = true
-      }
-
+      updateBackdrop()
       scroll.followTailIfNeeded()
       presented = window != nil
     }
@@ -104,7 +99,9 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+
       field.theme = next.configuration.theme
+
       glow.update(next)
       waves.update(
         around: buttons.capture,
@@ -112,32 +109,40 @@
         level: next.voice?.loudness ?? 0,
         active: next.stage == .recording
       )
+
       field.processingSince = glow.sheenEpoch
       field.isListening = next.stage == .recording
 
-      if onlyAudioProgress(previous) {
+      if onlyAudioProgress(from: previous) {
         updatePlayer()
         return
       }
 
       applying = true
       defer { applying = false }
-      motion.prepare(previous, in: self)
+
+      motion.prepare(from: previous, in: self)
+
       let hadFocus = containsFocus
       updateControls()
-      updateField(previous)
+      updateField(from: previous)
+
       if hadFocus && !containsFocus {
         returnsFocus = true
       }
+
       if previous.stage == .recording && state.showsPlayer {
         field.sweepAfterPause()
       }
+
       if previous.stage == .preparing && previous.voice == nil && state.stage == .recording {
         field.revealAfterRise()
       }
+
       motion.controlsChanged(from: previous, in: self)
-      updateFocus(previous)
-      announceStatus(previous)
+
+      updateFocus(from: previous)
+      announceStatus(from: previous)
       needsLayout = true
     }
   }
@@ -148,20 +153,26 @@
     private func configureText() {
       field.prepare()
       field.delegate = self
+
       field.onOpen = { [weak self] offset in
-        self?.owner?.act(.editor(.openEditor(offset)))
+        self?.owner?.act(.editor(.openEditor(offset: offset)))
       }
+
       field.onInputChange = { [weak self] in
         self?.acceptInput()
       }
+
       if #available(macOS 14, *) {
         bubble.clipsToBounds = false
       }
+
       bubble.layer?.masksToBounds = false
       bubble.addSubview(glow)
       bubble.addSubview(scroll)
       addSubview(bubble)
+    }
 
+    private func configureStatus() {
       status.font = .systemFont(ofSize: 12, weight: .medium)
       status.textColor = .secondaryLabelColor
       status.drawsBackground = false
@@ -175,9 +186,13 @@
       track.target = self
       track.action = #selector(seek)
       playback.addSubview(track)
+
       time.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
       time.alignment = .center
       playback.addSubview(time)
+    }
+
+    private func configurePicker() {
       picker.target = self
       picker.action = #selector(selectFormat)
       picker.segmentStyle = .rounded
@@ -190,18 +205,22 @@
       for button in buttons.all where button !== buttons.play {
         addSubview(button)
       }
+
       // The player is tinted in both appearances, so its controls stay white like the waveform.
       buttons.play.appearance = NSAppearance(named: .darkAqua)
       playback.addSubview(buttons.play)
       buttons.capture.onPress = { [weak self] in
         self?.capture()
       }
+
       buttons.remove.onPress = { [weak self] in
         self?.owner?.act(.discard)
       }
+
       buttons.play.onPress = { [weak self] in
         self?.owner?.act(.player(.togglePlayback))
       }
+
       buttons.submit.onPress = { [weak self] in
         guard let self else {
           return
@@ -210,19 +229,24 @@
         motion.submission.source = buttons.submit
         owner?.confirm(state.primaryFormat)
       }
+
       buttons.submitText.onPress = { [weak self] in
         self?.motion.submission.source = self?.buttons.submitText
         self?.owner?.confirm(.text)
       }
+
       buttons.undoEnhancement.onPress = { [weak self] in
         self?.owner?.act(.editor(.undoEnhancement))
       }
+
       buttons.restore.onPress = { [weak self] in
         self?.owner?.act(.editor(.returnToRecording))
       }
+
       buttons.edit.onPress = { [weak self] in
-        self?.owner?.act(.editor(.openEditor(0)))
+        self?.owner?.act(.editor(.openEditor(offset: 0)))
       }
+
       buttons.enhance.onPress = { [weak self] in
         guard let self else {
           return
@@ -236,7 +260,19 @@
   // MARK: - Rendering
 
   extension ComposerSurface {
-    private func onlyAudioProgress(_ previous: ComposerState) -> Bool {
+    private func updateBackdrop() {
+      let controls = subviews.filter { view in
+        !view.isHidden && view !== motion.drop && view !== motion.departures
+      }
+      let top = controls.map(\.frame.minY).min() ?? bounds.maxY
+
+      if backdropTop != top {
+        backdropTop = top
+        needsDisplay = true
+      }
+    }
+
+    private func onlyAudioProgress(from previous: ComposerState) -> Bool {
       guard previous.phase == state.phase else {
         return false
       }
@@ -251,6 +287,7 @@
       let duration = state.voice?.duration ?? 0
       let elapsed = Waveform.time(state.position > 0 ? state.position : duration)
       let recording = state.stage == .recording
+
       if recording {
         let fraction = Int(duration * 100) % 100
         let digits = String(format: "● %@.%02d", elapsed, fraction)
@@ -261,27 +298,33 @@
       } else {
         buttons.play.displayPlayback(state, time: elapsed)
       }
+
       time.isHidden = !recording
       time.setAccessibilityLabel(recording ? ComposerLabel.recording.title : nil)
       time.setAccessibilityValue(elapsed)
     }
 
     private func updateControls() {
+
       let visible = state.showsTrack
       if !visible {
         playback.yieldFocus()
       }
+
       playback.isHidden = !visible
       track.isHidden = !visible
+
       playback.playerColor = state.configuration.theme.mainColor
       playback.isPlayer = state.showsPlayer
       updatePlayer()
       if !state.showsPicker || state.phase != .reviewing {
         picker.yieldFocus()
       }
+
       picker.isHidden = !state.showsPicker
       picker.isEnabled = state.phase == .reviewing
       picker.selectedSegment = state.selection == .audio ? 1 : 0
+
       buttons.update(
         state,
         hasDelegate: owner?.delegate != nil,
@@ -293,7 +336,7 @@
       status.textColor = state.notice == nil ? .secondaryLabelColor : .labelColor
     }
 
-    private func updateField(_ previous: ComposerState) {
+    private func updateField(from previous: ComposerState) {
       if field.hasMarkedText() && !state.editor.isComposing {
         field.unmarkText()
       }
@@ -308,6 +351,7 @@
 
       field.isTranscript = recording
       bubble.isHidden = state.mode == .audioOnly
+
       field.placeholder = state.prompt.title
       let provisional = state.voice?.recognition.isPending == true
       field.setAccessibilityLabel(
@@ -320,7 +364,7 @@
         field.displayTranscript(state.voice?.transcript ?? "", provisional: provisional)
       } else if let suggestion = state.editor.reveal {
         field.displaySuggestion(suggestion) { [weak self] in
-          self?.owner?.act(.editor(.revealed(suggestion.id)))
+          self?.owner?.act(.editor(.revealed(id: suggestion.id)))
         }
       } else if !field.hasMarkedText() && !state.editor.isComposing {
         field.display(
@@ -329,67 +373,6 @@
           returning: previous.canUndoEnhancement && !state.canUndoEnhancement
         )
       }
-    }
-
-  }
-
-  // MARK: - Input
-
-  extension ComposerSurface: NSTextViewDelegate {
-    func textDidChange(_ notification: Notification) {
-      acceptInput()
-    }
-
-    func textViewDidChangeSelection(_ notification: Notification) {
-      if field.string == state.editor.text && field.selectedRange() != state.editor.selection {
-        acceptInput()
-      }
-    }
-
-    func textView(_ textView: NSTextView, doCommandBy command: Selector) -> Bool {
-      switch command {
-      case #selector(NSResponder.insertTab(_:)):
-        window?.selectNextKeyView(field)
-      case #selector(NSResponder.insertBacktab(_:)):
-        window?.selectPreviousKeyView(field)
-      default:
-        return false
-      }
-      return true
-    }
-
-    private func acceptInput() {
-      guard !applying && !state.showsRecorder && field.isEditable else {
-        return
-      }
-
-      let edit = EditorEvent.edit(
-        field.string,
-        selection: field.selectedRange(),
-        composing: field.hasMarkedText()
-      )
-      owner?.act(.editor(edit))
-    }
-
-    private func capture() {
-      switch state.stage {
-      case .preparing:
-        owner?.act(.capture(.cancelStart))
-      case .recording:
-        owner?.act(.capture(.pause))
-      case .idle, .reviewing:
-        owner?.act(.capture(.start))
-      default:
-        return
-      }
-    }
-
-    @objc private func seek() {
-      owner?.act(.player(.seek(track.doubleValue)))
-    }
-
-    @objc private func selectFormat() {
-      owner?.act(.select(picker.selectedSegment == 1 ? .audio : .text))
     }
   }
 #endif

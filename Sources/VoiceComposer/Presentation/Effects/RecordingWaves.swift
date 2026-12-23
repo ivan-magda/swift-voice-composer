@@ -36,13 +36,7 @@ final class RecordingWaves {
     }
 
     if outer.superlayer == nil {
-      #if os(macOS)
-        surface.layer?.insertSublayer(outer, at: 0)
-        surface.layer?.insertSublayer(inner, above: outer)
-      #else
-        surface.layer.insertSublayer(outer, at: 1)
-        surface.layer.insertSublayer(inner, above: outer)
-      #endif
+      insertOutlines(in: surface)
     }
 
     envelope.update(level: CGFloat(level), active: active)
@@ -51,12 +45,12 @@ final class RecordingWaves {
         return
       }
 
-      guard let button, let surface, canDraw(button, surface) else {
+      guard let button, let surface, canDraw(around: button, in: surface) else {
         stop()
         return
       }
 
-      advance(now, button: button)
+      advance(to: now, button: button)
     }
   }
 
@@ -80,7 +74,17 @@ extension RecordingWaves {
     #endif
   }
 
-  private func canDraw(_ button: MotionView, _ surface: MotionView) -> Bool {
+  private func insertOutlines(in surface: MotionView) {
+    #if os(macOS)
+      surface.layer?.insertSublayer(outer, at: 0)
+      surface.layer?.insertSublayer(inner, above: outer)
+    #else
+      surface.layer.insertSublayer(outer, at: 1)
+      surface.layer.insertSublayer(inner, above: outer)
+    #endif
+  }
+
+  private func canDraw(around button: MotionView, in surface: MotionView) -> Bool {
     guard let window = surface.window, !reduced else {
       return false
     }
@@ -92,7 +96,7 @@ extension RecordingWaves {
     #endif
   }
 
-  private func advance(_ now: TimeInterval, button: MotionView) {
+  private func advance(to now: TimeInterval, button: MotionView) {
     let delta = min(0.05, max(0, now - (lastTick ?? now)))
     lastTick = now
     envelope.advance(by: delta)
@@ -104,6 +108,7 @@ extension RecordingWaves {
     let frame = button.frame
     let radius = min(frame.height, frame.width) / 2
     let origin = CGPoint(x: frame.midX, y: frame.midY)
+
     #if os(macOS)
       let color = NSColor.systemRed.cgColor
     #else
@@ -111,18 +116,20 @@ extension RecordingWaves {
     #endif
 
     let diameterRatio = envelope.expansion
+
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     outer.fillColor = color.copy(alpha: 0.16 * envelope.strength)
     inner.fillColor = color.copy(alpha: 0.28 * envelope.strength)
+
     outer.path = wide.advance(
-      delta,
+      by: delta,
       level: envelope.level,
       radius: radius * diameterRatio,
       at: origin
     )
     inner.path = narrow.advance(
-      delta,
+      by: delta,
       level: envelope.level,
       radius: radius * sqrt(diameterRatio),
       at: origin
@@ -170,7 +177,7 @@ private struct RadialWave {
   }
 
   mutating func advance(
-    _ delta: TimeInterval,
+    by delta: TimeInterval,
     level: CGFloat,
     radius: CGFloat,
     at center: CGPoint
@@ -187,24 +194,25 @@ private struct RadialWave {
     let eased = progress * progress * (3 - 2 * progress)
     let points = (0..<8).map { index -> CGPoint in
       let angle = CGFloat(index) * .pi / 4 + (phase + eased) * 0.17
-      let start = amplitude(index, at: phase)
-      let end = amplitude(index, at: phase + 1)
+      let start = amplitude(ofPoint: index, at: phase)
+      let end = amplitude(ofPoint: index, at: phase + 1)
       let size = radius * (start + (end - start) * eased)
       return CGPoint(x: center.x + cos(angle) * size, y: center.y + sin(angle) * size)
     }
-    return outline(points)
+
+    return outline(through: points)
   }
 }
 
 // MARK: - Outline
 
 extension RadialWave {
-  private func amplitude(_ index: Int, at cycle: CGFloat) -> CGFloat {
+  private func amplitude(ofPoint index: Int, at cycle: CGFloat) -> CGFloat {
     0.96 + 0.055 * sin(CGFloat(index) * 4.12 + cycle * 2.37)
       + 0.028 * cos(CGFloat(index) * 1.32 - cycle * 3.1)
   }
 
-  private func outline(_ points: [CGPoint]) -> CGPath {
+  private func outline(through points: [CGPoint]) -> CGPath {
     let result = CGMutablePath()
     result.move(to: points[0])
     for index in points.indices {
@@ -212,6 +220,7 @@ extension RadialWave {
       let start = points[index]
       let end = points[(index + 1) % 8]
       let next = points[(index + 2) % 8]
+
       let first = CGPoint(
         x: start.x + (end.x - previous.x) * 0.186,
         y: start.y + (end.y - previous.y) * 0.186
@@ -222,6 +231,7 @@ extension RadialWave {
       )
       result.addCurve(to: end, control1: first, control2: last)
     }
+
     result.closeSubpath()
     return result
   }

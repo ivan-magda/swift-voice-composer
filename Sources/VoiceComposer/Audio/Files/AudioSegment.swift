@@ -87,6 +87,7 @@ final class SegmentWriter {
 
     channel.update(from: samples, count: samples.count)
     input.frameLength = AVAudioFrameCount(samples.count)
+
     if let converter {
       return try convert(input, using: converter)
     }
@@ -106,6 +107,7 @@ final class SegmentWriter {
     if #available(iOS 18, macOS 15, macCatalyst 18, *) {
       file?.close()
     }
+
     file = nil
 
     guard frames > 0 else {

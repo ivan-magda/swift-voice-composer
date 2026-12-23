@@ -231,7 +231,7 @@ extension String {
 // MARK: - Growing take
 
 extension ComposerState {
-  mutating func extendTake(_ attempt: UUID, to duration: TimeInterval, level: Float) {
+  mutating func extendTake(attempt: UUID, to duration: TimeInterval, level: Float) {
     guard voice?.attempt == attempt, stage == .recording || stage == .finishing else {
       return
     }

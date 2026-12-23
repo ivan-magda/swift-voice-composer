@@ -30,14 +30,14 @@ enum PanelMetrics {
   static let bar = control + 2 * bottomInset
 
   /// An accessory is as wide as its content while the field stays usable.
-  static func accessoryWidth(_ content: CGFloat, in row: CGFloat, count: Int) -> CGFloat {
+  static func accessoryWidth(for content: CGFloat, in row: CGFloat, count: Int) -> CGFloat {
     let free = row - action - gap - minimumFieldWidth
     let limit = free / CGFloat(max(1, count)) - accessoryGap
     return max(control, min(content.rounded(.up), limit))
   }
 
   /// Splits controls into rows, in reading order. A control never leaves the panel.
-  static func rows(_ widths: [CGFloat], in available: CGFloat, gap: CGFloat) -> [Range<Int>] {
+  static func rows(of widths: [CGFloat], in available: CGFloat, gap: CGFloat) -> [Range<Int>] {
     var rows: [Range<Int>] = []
     var start = 0
     var used: CGFloat = 0
@@ -47,12 +47,14 @@ enum PanelMetrics {
         start = index
         used = 0
       }
+
       used += (index > start ? gap : 0) + width
     }
 
     if start < widths.count {
       rows.append(start..<widths.count)
     }
+
     return rows
   }
 }

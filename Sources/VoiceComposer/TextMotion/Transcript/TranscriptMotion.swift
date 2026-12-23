@@ -10,6 +10,7 @@ import QuartzCore
 @MainActor
 final class TranscriptMotion {
   weak var field: TranscriptField?
+
   var listening = false {
     didSet {
       if listening != oldValue {
@@ -17,6 +18,7 @@ final class TranscriptMotion {
       }
     }
   }
+
   var processingSince: CFTimeInterval? {
     didSet {
       if processingSince != oldValue {
@@ -47,7 +49,7 @@ final class TranscriptMotion {
   private var transcript = false
   private var provisional = false
 
-  init(_ field: TranscriptField) {
+  init(field: TranscriptField) {
     self.field = field
   }
 
@@ -71,6 +73,7 @@ final class TranscriptMotion {
       self?.sweepEpoch = nil
       self?.requestLayout()
     }
+
     requestLayout()
   }
 
@@ -86,21 +89,22 @@ final class TranscriptMotion {
 
     let restoringOriginal = !transcript && !listening && !provisional
     let improved = restoringOriginal && words != previous
-
     let now = CACurrentMediaTime()
-    let old = improved ? InkDeparture(field, revealing: plan, at: now) : nil
+    let old = improved ? InkDeparture(of: field, revealing: plan, at: now) : nil
 
     if !transcript {
       let entrance = plan.notBefore
       cancel()
       plan.notBefore = entrance
     }
+
     readiness?.cancel()
     readiness = nil
     onVisible = nil
     transcript = true
     self.provisional = provisional
     lastUpdate = now
+
     if let old {
       departure = old
       plan.refocus(words, at: lastUpdate + 0.12)
@@ -108,8 +112,10 @@ final class TranscriptMotion {
       if previous.isEmpty && !words.isEmpty && now >= plan.notBefore {
         departure = InkDeparture(placeholderOf: field, at: now)
       }
+
       plan.transcribe(words, replacing: previous, provisional: provisional, at: lastUpdate)
     }
+
     clearOverlay()
     field.replaceValue(words)
     scheduleSettlement()
@@ -130,7 +136,7 @@ final class TranscriptMotion {
     let now = CACurrentMediaTime()
     let replaces = !value.isEmpty && field.plainText != value
     let returns = replaces && (returning || suggestionID != nil)
-    let old = returns ? InkDeparture(field, revealing: plan, at: now) : nil
+    let old = returns ? InkDeparture(of: field, revealing: plan, at: now) : nil
 
     cancel()
     field.replaceValue(value)
@@ -152,7 +158,7 @@ final class TranscriptMotion {
 
     let now = CACurrentMediaTime()
     let departureStart = max(now, (processingSince ?? now - 1) + 0.48)
-    let old = InkDeparture(field, revealing: plan, at: departureStart)
+    let old = InkDeparture(of: field, revealing: plan, at: departureStart)
     cancel()
     departure = old
 
@@ -160,7 +166,7 @@ final class TranscriptMotion {
     self.completion = completion
     field.replaceValue(suggestion.text)
     field.showBeginning()
-    field.hideInsertionPoint(true)
+    field.setInsertionPointHidden(true)
     plan.rewrite(suggestion.text, at: departureStart + 0.16)
 
     guard field.animatesInk, !plan.arrivals.isEmpty else {
@@ -208,6 +214,7 @@ final class TranscriptMotion {
       if cooling != nil {
         cancel()
       }
+
       return
     }
 
@@ -231,7 +238,7 @@ final class TranscriptMotion {
     transcript = false
     plan = WordReveal()
     clearOverlay()
-    field?.hideInsertionPoint(false)
+    field?.setInsertionPointHidden(false)
   }
 }
 
@@ -244,7 +251,7 @@ extension TranscriptMotion {
     completion = nil
     suggestionID = nil
     cooling = field?.plainText
-    field?.hideInsertionPoint(false)
+    field?.setInsertionPointHidden(false)
     scheduleSettlement()
     requestLayout()
     notify?()
@@ -261,7 +268,7 @@ extension TranscriptMotion {
     }
 
     guard let backing = field.inkLayer, let destination = backing.superlayer,
-      let geometry = TextGeometry(field), geometry.viewport != drawnViewport
+      let geometry = TextGeometry(field: field), geometry.viewport != drawnViewport
     else {
       return
     }
@@ -269,6 +276,7 @@ extension TranscriptMotion {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
+
     clearOverlay()
     drawnViewport = geometry.viewport
     guard transcript || suggestionID != nil || cooling != nil || processingSince != nil else {
@@ -280,14 +288,12 @@ extension TranscriptMotion {
     InkLayers.place(parent, above: backing, in: destination)
     overlay = parent
 
-    let palette = geometry.palette()
     departure?.draw(in: parent, over: geometry.viewport)
-
-    let sweep = suggestionID == nil ? processingSince ?? sweepEpoch : nil
     paintWords(in: parent, geometry: geometry)
-    if let sweep, let bitmap = geometry.bitmap() {
+
+    if suggestionID == nil, let sweep = processingSince ?? sweepEpoch {
       InkSheen.add(
-        bitmap.erasing(geometry.colorGlyphs(in: field.plainText)),
+        over: field.plainText,
         geometry: geometry,
         in: parent,
         start: sweep,
@@ -302,7 +308,7 @@ extension TranscriptMotion {
     }
 
     if listening && transcript, let caret = geometry.caret(), caret.intersects(geometry.viewport) {
-      paintCaret(caret, in: parent, tint: palette.tint)
+      paintCaret(caret, in: parent, tint: geometry.palette().tint)
     }
   }
 
@@ -310,6 +316,7 @@ extension TranscriptMotion {
     if let caretLine, caret.minY > caretLine + 1 {
       wrappedAt = lastUpdate
     }
+
     caretLine = caret.minY
 
     // The card opens a new line first. The caret does not wait in the space below it.
@@ -329,6 +336,7 @@ extension TranscriptMotion {
     if let cutout, field?.inkLayer?.mask === cutout {
       field?.inkLayer?.mask = nil
     }
+
     cutout = nil
   }
 
@@ -336,6 +344,7 @@ extension TranscriptMotion {
     if field?.animatesInk == false {
       clearOverlay()
     }
+
     requestLayout()
   }
 

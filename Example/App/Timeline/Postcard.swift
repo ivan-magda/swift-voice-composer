@@ -45,6 +45,7 @@ extension Postcard {
       path.addLine(to: CGPoint(x: 300, y: 170))
       path.addLine(to: CGPoint(x: 0, y: 170))
     }
+
     context.fill(mountain, with: .color(Color(red: 0.55, green: 0.50, blue: 0.73)))
 
     let valley = Path { path in
@@ -57,6 +58,7 @@ extension Postcard {
       path.addLine(to: CGPoint(x: 300, y: 170))
       path.addLine(to: CGPoint(x: 0, y: 170))
     }
+
     context.fill(valley, with: .color(Color(red: 0.32, green: 0.35, blue: 0.64)))
   }
 
@@ -77,9 +79,11 @@ extension Postcard {
         )
         path.addLine(to: CGPoint(x: edge + 55, y: 170))
       }
+
       path.addLine(to: CGPoint(x: 300, y: 170))
       path.addLine(to: CGPoint(x: 300, y: 106))
     }
+
     context.fill(bridge, with: .color(Color(red: 0.10, green: 0.15, blue: 0.33)))
 
     for index in 0..<3 {

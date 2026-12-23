@@ -24,13 +24,16 @@ final class LiveWaveform {
 
   init(scale: CGFloat = 1) {
     self.scale = scale
+
     fade.startPoint = CGPoint(x: 0, y: 0.5)
     fade.endPoint = CGPoint(x: 1, y: 0.5)
     fade.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) }
     layer.mask = fade
+
     strip.anchorPoint = .zero
     rest.anchorPoint = .zero
     rest.opacity = 0.34
+
     bars.addSublayer(rest)
     bars.addSublayer(strip)
 
@@ -67,6 +70,7 @@ final class LiveWaveform {
       fade.frame = CGRect(origin: .zero, size: size)
       paint.frame = fade.frame
       bars.frame = fade.frame
+
       let edge = NSNumber(value: Double(min(0.5, 18 / size.width)))
       let entry = NSNumber(value: Double(max(0.5, 1 - 7 / size.width)))
       fade.locations = [0, edge, entry, 1]
@@ -85,8 +89,8 @@ extension LiveWaveform {
     CGFloat(history.duration / Self.secondsPerBar) * Self.pitch
   }
 
-  private func barHeight(_ level: CGFloat) -> CGFloat {
-    max(Self.barWidth, scale * Waveform.height(level))
+  private func barHeight(for level: CGFloat) -> CGFloat {
+    max(Self.barWidth, scale * Waveform.height(for: level))
   }
 
   private func draw() {
@@ -96,7 +100,7 @@ extension LiveWaveform {
     let quiet = CGMutablePath()
 
     for column in first..<history.peaks.count {
-      let height = column < 0 ? Self.barWidth : barHeight(history.peaks[column])
+      let height = column < 0 ? Self.barWidth : barHeight(for: history.peaks[column])
       let bar = CGRect(
         x: CGFloat(column) * Self.pitch,
         y: (size.height - height) / 2,
@@ -171,6 +175,7 @@ struct LevelHistory {
     while peaks.count <= slice {
       peaks.append(CGFloat(level))
     }
+
     peaks[slice] = max(peaks[slice], CGFloat(level))
   }
 }

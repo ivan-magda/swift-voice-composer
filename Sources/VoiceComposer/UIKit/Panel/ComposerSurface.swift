@@ -11,6 +11,7 @@
     private(set) lazy var viewport = TranscriptViewport(field: field)
     let bubble = UIView()
     let glow = VoiceGlowView(frame: .zero)
+
     var revealHeight: CGFloat = 0
     let placeholder = UILabel()
     let track = RecordingTrack()
@@ -23,7 +24,8 @@
 
     let submission = SubmissionFeedback()
     private let haptics = ComposerHaptics()
-    private var applying = false
+    /// True while the panel itself changes the field, so no edit is reported back.
+    private(set) var applying = false
     var presented = false
     var focusAfterLayout = false
     var isMeasuring = false
@@ -37,6 +39,8 @@
       backgroundColor = .clear
       addSubview(backdrop)
       configureField()
+      configurePlaceholder()
+      configureStatus()
       configureActions()
       configureAccessibility()
       observeAppearance()
@@ -68,51 +72,49 @@
         field.becomeFirstResponder()
         field.scrollRangeToVisible(state.editor.selection)
       }
+
       presented = window != nil
     }
 
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+
       if presented {
         haptics.update(next, from: previous)
       }
+
       if previous.configuration.theme != next.configuration.theme {
         tintColor = next.configuration.theme.mainColor
         field.theme = next.configuration.theme
       }
+
       updateEffects(next, from: previous)
 
-      if previous.isPlaying && next.isPlaying && previous.position != next.position {
-        track.update(next)
-        return
-      }
-
-      if previous.stage == .recording && next.stage == .recording,
-        previous.voice?.fragment == next.voice?.fragment,
-        previous.voice?.recognition == next.voice?.recognition,
-        previous.notice == next.notice, previous.voice?.duration != next.voice?.duration
-      {
+      if onlyAudioProgress(from: previous) {
         track.update(next)
         return
       }
 
       applying = true
       defer { applying = false }
+
       submission.update(in: self, from: previous)
       let transition = PanelTransition(in: self, from: previous)
-      updateField(previous)
+
+      updateField(from: previous)
       if previous.stage == .recording && next.showsPlayer {
         field.sweepAfterPause()
       }
-      updateControls(previous)
+
+      updateControls(from: previous)
       if previous.stage != state.stage {
         drop.stop()
       }
 
       setNeedsLayout()
-      updateMotion(previous, transition: transition)
-      announceChanges(previous)
+      updateMotion(from: previous, transition: transition)
+      announceChanges(from: previous)
       presented = window != nil && bounds.width > 0
     }
   }
@@ -137,19 +139,25 @@
       field.textContainer.lineFragmentPadding = 0
       field.alwaysBounceVertical = false
       field.accessibilityIdentifier = "voiceComposer.input"
+
       field.onTap = { [weak self] offset in
-        self?.openEditor(offset)
+        self?.openEditor(at: offset)
       }
+
       bubble.addSubview(glow)
       bubble.addSubview(viewport)
+    }
 
+    private func configurePlaceholder() {
       placeholder.font = .preferredFont(forTextStyle: .body)
       placeholder.adjustsFontForContentSizeCategory = true
       placeholder.textColor = .secondaryLabel
       placeholder.isAccessibilityElement = false
       placeholder.isUserInteractionEnabled = false
       bubble.addSubview(placeholder)
+    }
 
+    private func configureStatus() {
       status.font = .preferredFont(forTextStyle: .footnote)
       status.adjustsFontForContentSizeCategory = true
       status.numberOfLines = 0
@@ -163,7 +171,7 @@
     private func configureActions() {
       addSubview(track)
       track.onSeek = { [weak self] time in
-        self?.owner?.act(.player(.seek(time)))
+        self?.owner?.act(.player(.seek(position: time)))
       }
 
       picker.accessibilityIdentifier = "voiceComposer.format"
@@ -181,7 +189,7 @@
           return false
         }
 
-        openEditor(0)
+        openEditor(at: 0)
         return true
       }
     }
@@ -190,6 +198,18 @@
   // MARK: - Rendering
 
   extension ComposerSurface {
+    private func onlyAudioProgress(from previous: ComposerState) -> Bool {
+      if previous.isPlaying && state.isPlaying && previous.position != state.position {
+        return true
+      }
+
+      return previous.stage == .recording && state.stage == .recording
+        && previous.voice?.fragment == state.voice?.fragment
+        && previous.voice?.recognition == state.voice?.recognition
+        && previous.notice == state.notice
+        && previous.voice?.duration != state.voice?.duration
+    }
+
     private func updateEffects(_ next: ComposerState, from previous: ComposerState) {
       glow.update(next)
       waves.update(
@@ -198,6 +218,7 @@
         level: next.voice?.loudness ?? 0,
         active: next.stage == .recording
       )
+
       field.processingSince = glow.sheenEpoch
       field.isListening = state.stage == .recording
       if previous.stage == .preparing && next.stage == .recording && previous.voice == nil {
@@ -211,10 +232,11 @@
       }
     }
 
-    private func updateField(_ previous: ComposerState) {
+    private func updateField(from previous: ComposerState) {
       let recording = state.showsRecorder
       let enteringEditor = previous.showsRecorder && state.stage == .editing
       let editable = !recording && !state.isOpening && state.allowsText
+
       if !state.editor.isComposing && field.markedTextRange != nil {
         field.unmarkText()
       }
@@ -227,6 +249,7 @@
         field.isEditable = editable
         field.isSelectable = editable
       }
+
       field.isTranscript = recording
       field.accessibilityHint = state.canEdit ? ComposerLabel.edit.title : nil
 
@@ -246,17 +269,23 @@
       }
 
       focusAfterLayout = enteringEditor && state.editor.request == nil
+      updatePrompt(from: previous)
+      bubble.isHidden = state.mode == .audioOnly
+    }
 
-      field.accessibilityLabel =
-        state.voice?.recognition.isPending == true
-        ? ComposerLabel.partial.title : state.inputLabel.title
+    private func updatePrompt(from previous: ComposerState) {
+      let provisional = state.voice?.recognition.isPending == true
+      let label = provisional ? ComposerLabel.partial : state.inputLabel
+
+      field.accessibilityLabel = label.title
       placeholder.text = state.prompt.title
       field.placeholder = state.prompt.title
+
       if state.isOpening && !previous.isOpening && presented {
         placeholder.layer.add(.appearance(after: 0.25), forKey: "composerPreparing")
       }
+
       placeholder.isHidden = !field.text.isEmpty
-      bubble.isHidden = state.mode == .audioOnly
     }
 
     private func revealSuggestion() {
@@ -265,11 +294,11 @@
       }
 
       field.showSuggestion(reveal) { [weak self] in
-        self?.owner?.act(.editor(.revealed(reveal.id)))
+        self?.owner?.act(.editor(.revealed(id: reveal.id)))
       }
     }
 
-    func updateControls(_ previous: ComposerState) {
+    func updateControls(from previous: ComposerState) {
       let transitioning = previous.showsPlayer != state.showsPlayer
       if transitioning && presented && !UIAccessibility.isReduceMotionEnabled {
         if state.canReturn {
@@ -281,6 +310,7 @@
 
       track.isHidden = !state.showsTrack
       track.update(state)
+
       picker.isHidden = !state.showsPicker
       picker.isEnabled = state.phase == .reviewing
       picker.selectedSegmentIndex = state.selection == .audio ? 1 : 0
@@ -292,103 +322,11 @@
         offersEnhancement: owner?.session.offersEnhancement == true,
         pending: state.submission == nil ? nil : submission.source
       )
+
       status.text = state.status?.title
       status.isHidden = state.status == nil
       status.textColor = .label
       status.backgroundColor = .secondarySystemBackground
-    }
-  }
-
-  // MARK: - User input
-
-  extension ComposerSurface: UITextViewDelegate {
-    func textView(
-      _ textView: UITextView,
-      shouldChangeTextIn range: NSRange,
-      replacementText text: String
-    ) -> Bool {
-      // The field keeps the keyboard for the next message while this one is accepted.
-      state.submission == nil
-    }
-
-    func textViewDidChange(_ textView: UITextView) {
-      acceptInput()
-    }
-
-    func textViewDidChangeSelection(_ textView: UITextView) {
-      guard textView.text == state.editor.text else {
-        return
-      }
-
-      acceptInput()
-    }
-
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      viewport.updateFade(for: field)
-    }
-
-    private func acceptInput() {
-      guard !applying, field.isEditable, state.submission == nil else {
-        return
-      }
-
-      let edit = EditorEvent.edit(
-        field.text,
-        selection: field.selectedRange,
-        composing: field.markedTextRange != nil
-      )
-      owner?.act(.editor(edit))
-    }
-
-    @objc private func pickedFormat() {
-      UISelectionFeedbackGenerator().selectionChanged()
-      owner?.act(.select(picker.selectedSegmentIndex == 1 ? .audio : .text))
-    }
-
-    private func openEditor(_ offset: Int) {
-      owner?.act(.editor(.openEditor(offset)))
-    }
-
-    private func perform(_ role: PanelRole) {
-      guard let owner else {
-        return
-      }
-
-      switch role {
-      case .capture:
-        handleCapture(owner)
-      case .remove:
-        owner.act(.discard)
-      case .play:
-        owner.act(.player(.togglePlayback))
-      case .submit:
-        submission.source = actions.submit
-        owner.confirm(state.primaryFormat)
-      case .submitText:
-        submission.source = actions.submitText
-        owner.confirm(.text)
-      case .restore:
-        owner.act(.editor(.returnToRecording))
-      case .undoEnhancement:
-        owner.act(.editor(.undoEnhancement))
-      case .enhance:
-        owner.act(.editor(state.phase == .enhancing ? .cancelEnhancement : .enhance))
-      case .review:
-        openEditor(0)
-      }
-    }
-
-    private func handleCapture(_ owner: VoiceComposerView) {
-      switch state.stage {
-      case .preparing:
-        owner.act(.capture(.cancelStart))
-      case .recording:
-        owner.act(.capture(.pause))
-      case .idle, .reviewing:
-        owner.act(.capture(.start))
-      default:
-        return
-      }
     }
   }
 #endif

@@ -10,7 +10,7 @@
     private var duration: TimeInterval = 0
     private var arriving: [(NSView, TimeInterval)] = []
 
-    func prepare(_ previous: ComposerState, in view: ComposerSurface) {
+    func prepare(from previous: ComposerState, in view: ComposerSurface) {
       let state = view.state
       submission.update(in: view, from: previous)
       guard view.presented, view.bounds.width > 0 else {
@@ -32,6 +32,7 @@
       let heightChange =
         previous.voice?.fragment != state.voice?.fragment
         || previous.editor.reveal?.id != state.editor.reveal?.id
+
       let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       if previous.stage != state.stage || heightChange {
         duration = reduced ? 0 : 0.45
@@ -40,6 +41,7 @@
       if previous.showsRecorder != state.showsRecorder {
         duration = reduced ? 0 : 0.55
       }
+
       if !reduced && previous.isOpening && state.stage == .recording {
         nextDrop = .card
       }
@@ -53,10 +55,12 @@
       let buttons = view.buttons
       let state = view.state
       departures.leave(view, accepted: previous.submission != nil && state.notice == nil)
+
       if state.showsPlayer && !previous.showsPlayer {
         if previous.canReturn {
           arriving.append((buttons.capture, 0.18))
         }
+
         arriving.append((buttons.submit, 0.16))
         arriving.append((buttons.submitText, 0.18))
         arriving.append((view.picker, 0.15))
@@ -93,8 +97,10 @@
         view.bubble.frame = .zero
         view.scroll.frame = .zero
       }
+
       view.arrange(duration: reduced ? 0 : duration, timelineStart: field)
       duration = 0
+
       submission.align()
       view.track.reanchor(in: view)
 
@@ -108,11 +114,13 @@
           drop.rise(.enhancement, from: view.bubble, into: view.buttons.enhance)
         }
       }
+
       nextDrop = nil
 
       for (control, delay) in arriving where !control.isHidden {
         control.layer?.introduce(after: delay, scale: control === view.status ? 1 : 0.82)
       }
+
       arriving.removeAll(keepingCapacity: true)
     }
 
@@ -132,6 +140,7 @@
     private func toolsChanged(from previous: ComposerState, in view: ComposerSurface) {
       let buttons = view.buttons
       let state = view.state
+
       if !previous.canEdit && state.canEdit {
         arriving.append((buttons.edit, 0.08))
         if previous.showsRecorder && previous.submission == nil && !buttons.enhance.isHidden {
@@ -142,6 +151,7 @@
       if previous.phase != .enhancing && state.phase == .enhancing {
         arriving.append((buttons.enhance, 0.04))
       }
+
       if !previous.canUndoEnhancement && state.canUndoEnhancement {
         arriving.append((buttons.undoEnhancement, 0.06))
       }
@@ -154,6 +164,7 @@
     @MainActor
     func introduce(after delay: TimeInterval, scale: CGFloat) {
       let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = 0
       fade.toValue = opacity

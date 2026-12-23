@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Text and selection
 
 extension ComposerState {
-  mutating func openEditor(_ offset: Int) -> [ComposerEffect] {
+  mutating func openEditor(at offset: Int) -> [ComposerEffect] {
     guard canEdit, let voice else {
       return []
     }
@@ -121,14 +121,14 @@ extension ComposerState {
       return []
     }
 
-    let effects = openEditor(0)
+    let effects = openEditor(at: 0)
     let id = UUID()
     editor.request = id
     notice = nil
-    return effects + [.enhance(id, editor.text)]
+    return effects + [.enhance(id: id, text: editor.text)]
   }
 
-  mutating func applyEnhancement(_ id: UUID, _ result: String?) -> [ComposerEffect] {
+  mutating func applyEnhancement(id: UUID, result: String?) -> [ComposerEffect] {
     guard editor.request == id else {
       return []
     }
@@ -166,10 +166,10 @@ extension ComposerState {
       position = 0
     }
 
-    return [.play(id, position)]
+    return [.play(id: id, position: position)]
   }
 
-  mutating func seek(_ time: TimeInterval) -> [ComposerEffect] {
+  mutating func seek(to time: TimeInterval) -> [ComposerEffect] {
     guard offersPlayback, let voice, time.isFinite else {
       return []
     }
@@ -193,7 +193,7 @@ extension ComposerState {
   }
 
   /// Only a finished take returns to its beginning. After a stop the next one continues it.
-  mutating func endPlayback(_ end: PlaybackEnd) -> [ComposerEffect] {
+  mutating func endPlayback(with end: PlaybackEnd) -> [ComposerEffect] {
     playback = .stopped
 
     switch end {

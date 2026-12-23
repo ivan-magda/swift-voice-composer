@@ -10,7 +10,11 @@ struct AppleEnhancementTests {
     ("明日七時に駅で会いましょう", "明日、七時に駅で会いましょう。"),
   ])
   func aProofreadKeepsTheSpokenWords(text: String, result: String) {
-    #expect(AppleEnhancement.isProofread(result, of: text))
+    // when
+    let accepted = AppleEnhancement.isProofread(result, of: text)
+
+    // then
+    #expect(accepted)
   }
 
   @Test(arguments: [
@@ -25,6 +29,10 @@ struct AppleEnhancementTests {
     ("it costs 12450 dollars and 75 cents", "It costs $12,450.07."),
   ])
   func aChangedMeaningIsNotAProofread(text: String, result: String) {
-    #expect(!AppleEnhancement.isProofread(result, of: text))
+    // when
+    let accepted = AppleEnhancement.isProofread(result, of: text)
+
+    // then
+    #expect(!accepted)
   }
 }

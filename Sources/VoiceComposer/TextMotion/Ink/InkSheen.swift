@@ -11,12 +11,16 @@ import QuartzCore
 @MainActor
 enum InkSheen {
   static func add(
-    _ bitmap: InkBitmap,
+    over text: String,
     geometry: TextGeometry,
     in parent: CALayer,
     start: TimeInterval,
     once: Bool
   ) {
+    guard let bitmap = geometry.bitmap()?.erasing(geometry.colorGlyphs(in: text)) else {
+      return
+    }
+
     let glyphs = CALayer()
     glyphs.frame = bitmap.frame
     parent.addSublayer(glyphs)
@@ -30,6 +34,7 @@ enum InkSheen {
     let palette = geometry.palette()
     let colors = [palette.wake, palette.tint, palette.lead]
     let time = glyphs.convertTime(start, from: nil)
+
     if once {
       sweep(in: glyphs, colors: colors, start: time, duration: ContourSheen.onceDuration)
     } else {
@@ -50,29 +55,53 @@ extension InkSheen {
     period: TimeInterval? = nil,
     second: Bool = false
   ) {
+    let light = beam(height: glyphs.bounds.height + 100, colors: colors, second: second)
+    glyphs.addSublayer(light)
+
+    let travel = travel(
+      across: glyphs.bounds.width,
+      duration: duration,
+      period: period,
+      second: second
+    )
+    travel.beginTime = start
+    travel.fillMode = .backwards
+    light.add(travel, forKey: "sheen")
+  }
+
+  private static func beam(height: CGFloat, colors: [CGColor], second: Bool) -> CALayer {
     let light = CAGradientLayer()
-    light.frame = CGRect(x: -400, y: -50, width: 240, height: glyphs.bounds.height + 100)
+    light.frame = CGRect(x: -400, y: -50, width: 240, height: height)
     light.anchorPoint = CGPoint(x: 0.8, y: 0.5)
     light.startPoint = CGPoint(x: 0, y: 0.5)
     light.endPoint = CGPoint(x: 1, y: 0.5)
+
+    let (wake, tint, lead) = (colors[0], colors[1], colors[2])
     light.colors = [
-      colors[0].copy(alpha: 0) ?? colors[0],
-      colors[0].copy(alpha: 0.22) ?? colors[0],
-      colors[1].copy(alpha: 0.65) ?? colors[1],
-      colors[1],
-      colors[2].copy(alpha: 0.74) ?? colors[2],
-      colors[2].copy(alpha: 0) ?? colors[2],
+      wake.copy(alpha: 0) ?? wake,
+      wake.copy(alpha: 0.22) ?? wake,
+      tint.copy(alpha: 0.65) ?? tint,
+      tint,
+      lead.copy(alpha: 0.74) ?? lead,
+      lead.copy(alpha: 0) ?? lead,
     ]
     light.locations = [0, 0.38, 0.67, 0.80, 0.84, 0.97]
     light.opacity = second ? 0.54 : 0.89
     light.setAffineTransform(CGAffineTransform(rotationAngle: atan(second ? -0.3 : 0.55)))
-    glyphs.addSublayer(light)
+    return light
+  }
 
-    let width = glyphs.bounds.width
+  /// Follows the front of the glass. A repeated sweep rests past the edge until its next period.
+  private static func travel(
+    across width: CGFloat,
+    duration: TimeInterval,
+    period: TimeInterval?,
+    second: Bool
+  ) -> CAKeyframeAnimation {
     let total = period ?? duration
-    let animation = CAKeyframeAnimation(keyPath: "position.x")
     var positions: [CGFloat] = []
     var times: [NSNumber] = []
+
     for step in 0...32 {
       let local = duration * Double(step) / 32
       let fronts = ContourSheen.fronts(
@@ -84,16 +113,16 @@ extension InkSheen {
       times.append(NSNumber(value: local / total))
     }
 
+    let animation = CAKeyframeAnimation(keyPath: "position.x")
     if period != nil {
       positions += [width + 320, width + 320]
       times += [NSNumber(value: duration / total + 0.05), 1]
       animation.repeatCount = .infinity
     }
+
     animation.values = positions
     animation.keyTimes = times
     animation.duration = total
-    animation.beginTime = start
-    animation.fillMode = .backwards
-    light.add(animation, forKey: "sheen")
+    return animation
   }
 }

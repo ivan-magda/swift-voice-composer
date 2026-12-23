@@ -16,7 +16,8 @@
       let segments = try (0..<5).map { index in
         try oneMinute(index: index, workspace: workspace)
       }
-      let pcmBytes = try segments.map { try byteCount($0.file.url) }.reduce(0, +)
+
+      let pcmBytes = try segments.map { try byteCount(of: $0.file.url) }.reduce(0, +)
 
       for index in 1...3 {
         // when
@@ -29,7 +30,7 @@
         try withExtendedLifetime(output) {
           let url = output.recording.fileURL
           let audio = try AVAudioFile(forReading: url)
-          let bytes = try byteCount(url)
+          let bytes = try byteCount(of: url)
           #expect(audio.length == 7_200_000)
           print("Export \(index), PCM \(pcmBytes) bytes, AAC/M4A \(bytes) bytes, \(elapsed)")
         }
@@ -54,12 +55,13 @@
       for _ in 0..<600 {
         _ = try writer.append(samples)
       }
+
       _ = try writer.flush()
 
       return try #require(try writer.close())
     }
 
-    private func byteCount(_ url: URL) throws -> Int {
+    private func byteCount(of url: URL) throws -> Int {
       let resources = try url.resourceValues(forKeys: [.fileSizeKey])
       return try #require(resources.fileSize)
     }

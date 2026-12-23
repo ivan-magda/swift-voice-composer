@@ -8,7 +8,7 @@
   @MainActor
   struct PanelSizingTests {
     @Test(arguments: [2.0, 754, 3723])
-    func thePlaySymbolNeverTouchesTheDigits(_ duration: TimeInterval) throws {
+    func thePlaySymbolNeverTouchesTheDigits(duration: TimeInterval) throws {
       // given
       let surface = makeSurface(width: 390)
       let digitFont = UIFont.monospacedDigitSystemFont(ofSize: 19, weight: .medium)
@@ -65,6 +65,7 @@
         button.widthAnchor.constraint(equalToConstant: 44).isActive = true
         return button
       }
+
       let stack = UIStackView(arrangedSubviews: buttons)
       panel.leadingView = stack
       surface.addSubview(stack)
@@ -82,7 +83,7 @@
 
     @available(iOS 17, *)
     @Test(arguments: [240.0, 320, 390])
-    func secondaryActionsStayInsideANarrowPanel(_ width: CGFloat) {
+    func secondaryActionsStayInsideANarrowPanel(width: CGFloat) {
       // given
       let surface = makeSurface(width: width)
       surface.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge

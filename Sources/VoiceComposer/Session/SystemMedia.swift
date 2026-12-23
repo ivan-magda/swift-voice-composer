@@ -24,24 +24,26 @@ final class SystemMedia: ComposerMedia {
     discard()
   }
 
-  func start(_ id: UUID, configuration: VoiceComposerConfiguration) {
+  func start(id: UUID, configuration: VoiceComposerConfiguration) {
     cancelRecognition()
+
     do {
       try audio.reserveInput { [weak self] in
         self?.pause()
-        self?.emit?(.action(.capture(.startFailed(id, .recordingInterrupted))))
+        self?.emit?(.action(.capture(.startFailed(attempt: id, error: .recordingInterrupted))))
       }
     } catch {
       let reason = error as? VoiceComposerError ?? .microphoneBusy
-      emit?(.action(.capture(.startFailed(id, reason))))
+      emit?(.action(.capture(.startFailed(attempt: id, error: reason))))
       return
     }
 
     starting = Task { [weak self, audio] in
       do {
         let recognizer = try await Self.prepareSpeech(configuration) { [weak self] failure in
-          self?.emit?(.action(.capture(.unavailable(id, failure))))
+          self?.emit?(.action(.capture(.unavailable(attempt: id, error: failure))))
         }
+
         try Task.checkCancellation()
         guard self != nil else {
           recognizer?.cancel()
@@ -62,7 +64,7 @@ final class SystemMedia: ComposerMedia {
           return
         }
 
-        self?.started(id, recognizer: recognizer, mode: configuration.submissionMode)
+        self?.started(id: id, recognizer: recognizer, mode: configuration.submissionMode)
       } catch {
         guard !Task.isCancelled else {
           return
@@ -71,7 +73,7 @@ final class SystemMedia: ComposerMedia {
         audio.pause()
         let failure = error as? VoiceComposerError ?? .recordingFailed
         let reason = error is CancellationError ? nil : failure
-        self?.emit?(.action(.capture(.startFailed(id, reason))))
+        self?.emit?(.action(.capture(.startFailed(attempt: id, error: reason))))
       }
     }
   }
@@ -102,7 +104,7 @@ final class SystemMedia: ComposerMedia {
     try await audio.export()
   }
 
-  func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement) {
+  func play(id: UUID, from position: TimeInterval, management: AudioSessionManagement) {
     playing = Task { [weak self, audio] in
       do {
         try Task.checkCancellation()
@@ -110,16 +112,16 @@ final class SystemMedia: ComposerMedia {
           from: position,
           management: management,
           onProgress: { [weak self] time in
-            self?.emit?(.action(.player(.playbackProgress(id, time))))
+            self?.emit?(.action(.player(.playbackProgress(id: id, position: time))))
           },
           onEnd: { [weak self] end in
-            self?.emit?(.action(.player(.playbackEnded(id, end))))
+            self?.emit?(.action(.player(.playbackEnded(id: id, end: end))))
           }
         )
 
-        self?.emit?(.action(.player(.playbackStarted(id))))
+        self?.emit?(.action(.player(.playbackStarted(id: id))))
       } catch {
-        self?.emit?(.action(.player(.playbackEnded(id, PlaybackEnd(error)))))
+        self?.emit?(.action(.player(.playbackEnded(id: id, end: PlaybackEnd(error)))))
       }
     }
   }
@@ -159,34 +161,36 @@ extension SystemMedia {
   }
 
   private func started(
-    _ id: UUID,
+    id: UUID,
     recognizer: SpeechPipeline?,
     mode: SubmissionMode
   ) {
     starting = nil
+
     let fallback: RecognitionState = mode == .audioOnly ? .disabled : .incomplete
     let initial: RecognitionState = recognizer == nil ? fallback : .preparing
+
     speech = recognizer
     if let recognizer {
       listen(to: recognizer.events, id: id)
     }
 
-    emit?(.action(.capture(.started(id, recognition: initial))))
+    emit?(.action(.capture(.started(attempt: id, recognition: initial))))
   }
 
   private func receive(_ event: AudioEvent, id: UUID) {
     switch event {
     case .progress(let duration, let level):
-      emit?(.action(.capture(.progress(id, duration: duration, level: level))))
+      emit?(.action(.capture(.progress(attempt: id, duration: duration, level: level))))
     case .stopped(let duration, let complete, let error):
       // Close input only after the audio writer has delivered its final PCM batch.
       if let speech {
         speech.finish()
-        scheduleTimeout(id)
+        scheduleTimeout(id: id)
       }
 
-      emit?(.action(.capture(.stopped(id))))
-      emit?(.audioReady(id, duration: duration, complete: complete, error: error))
+      emit?(.action(.capture(.stopped(attempt: id))))
+      emit?(.audioReady(attempt: id, duration: duration, complete: complete, error: error))
     }
   }
 
@@ -199,23 +203,23 @@ extension SystemMedia {
 
         switch event {
         case .ready:
-          self?.emit?(.recognized(id, .ready))
+          self?.emit?(.recognized(attempt: id, update: .ready))
         case .partial(let text):
-          self?.emit?(.recognized(id, .partial(text)))
+          self?.emit?(.recognized(attempt: id, update: .partial(text)))
         case .final(let text):
           self?.cancelRecognition()
-          self?.emit?(.recognized(id, .final(text)))
+          self?.emit?(.recognized(attempt: id, update: .final(text)))
           return
         case .failed(let text):
           self?.cancelRecognition()
-          self?.emit?(.recognized(id, .failed(text)))
+          self?.emit?(.recognized(attempt: id, update: .failed(text)))
           return
         }
       }
     }
   }
 
-  private func scheduleTimeout(_ id: UUID) {
+  private func scheduleTimeout(id: UUID) {
     timeout = Task { [weak self] in
       try? await Task.sleep(for: .seconds(8))
       guard !Task.isCancelled else {
@@ -223,7 +227,7 @@ extension SystemMedia {
       }
 
       self?.cancelRecognition()
-      self?.emit?(.recognized(id, .timedOut))
+      self?.emit?(.recognized(attempt: id, update: .timedOut))
     }
   }
 

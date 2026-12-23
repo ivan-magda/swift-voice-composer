@@ -2,8 +2,8 @@ import SwiftUI
 import VoiceComposer
 
 struct DemoWindow: View {
-  @StateObject private var chat = DemoDocument(.chat)
-  @StateObject private var notes = DemoDocument(.notes)
+  @StateObject private var chat = DemoDocument(kind: .chat)
+  @StateObject private var notes = DemoDocument(kind: .notes)
   @State private var selection: DemoDocument.Kind =
     CommandLine.arguments.contains("-notes") ? .notes : .chat
 

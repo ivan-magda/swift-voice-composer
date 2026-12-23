@@ -33,6 +33,7 @@ struct WordReveal {
     provisionalRange = provisional ? words.last : nil
 
     let births = Dictionary(uniqueKeysWithValues: arrivals.map { ($0.range, $0.birth) })
+
     let origins = Self.origins(of: words, in: value, among: previous)
     let added = origins.count { $0 == nil }
     let interval = min(0.06, 0.75 / Double(max(1, added)))
@@ -69,6 +70,7 @@ struct WordReveal {
     arrivals = words.enumerated().map { index, range in
       Arrival(range: range, birth: time + Double(index) * interval)
     }
+
     provisionalRange = nil
   }
 }
@@ -123,6 +125,7 @@ extension WordReveal {
     let head = zip(oldKeys, newKeys).prefix { $0 == $1 }.count
     let tail = zip(oldKeys.dropFirst(head).reversed(), newKeys.dropFirst(head).reversed())
       .prefix { $0 == $1 }.count
+
     let changed = newKeys[head..<(newKeys.count - tail)]
     let replaced = oldKeys[head..<(oldKeys.count - tail)]
 
@@ -130,6 +133,7 @@ extension WordReveal {
     for index in 0..<head {
       origins[index] = old[index]
     }
+
     for index in 0..<tail {
       origins[words.count - 1 - index] = old[old.count - 1 - index]
     }
@@ -145,9 +149,11 @@ extension WordReveal {
 
     let kept = changed.indices.filter { !inserted.contains($0 - head) }
     let survivors = replaced.indices.filter { !removed.contains($0 - head) }
+
     for (index, origin) in zip(kept, survivors) {
       origins[index] = old[origin]
     }
+
     return origins
   }
 

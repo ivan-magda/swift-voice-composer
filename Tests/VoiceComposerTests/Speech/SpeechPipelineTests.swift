@@ -18,6 +18,7 @@ struct SpeechPipelineTests {
       for try await chunk in samples {
         frames.append(contentsOf: chunk)
       }
+
       #expect(frames == [0.25, 0.5, -0.5])
       await progress.update("У метро")
     }
@@ -48,6 +49,7 @@ struct SpeechPipelineTests {
     for _ in 0..<10_000 {
       speech.append([0])
     }
+
     speech.finish()
     model.yield(true)
 
@@ -64,8 +66,10 @@ struct SpeechPipelineTests {
       for try await _ in samples {
         await progress.update("Hello")
       }
+
       throw SpeechFailure.failed
     }
+
     var events = speech.events.makeAsyncIterator()
     try #require(await events.next() == .ready)
 
@@ -95,6 +99,7 @@ struct SpeechPipelineTests {
     for _ in 0..<23 {
       input.yield(Array(repeating: 0.5, count: 1_013))
     }
+
     input.yield(Array(repeating: 0.5, count: 701))
     input.finish()
 

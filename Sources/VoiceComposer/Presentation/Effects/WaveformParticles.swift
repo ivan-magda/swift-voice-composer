@@ -12,6 +12,7 @@ import QuartzCore
 @MainActor
 final class WaveformParticles {
   private static let concealment = "voiceComposer.assembling"
+
   private let clock = ComposerDisplayLink()
   private var picture: CGImage?
   private var canvas: CALayer?
@@ -62,6 +63,7 @@ final class WaveformParticles {
         returning: returning
       )
     }
+
     timeline.returning = returning
 
     if returning {
@@ -140,12 +142,13 @@ extension WaveformParticles {
       }
     } else {
       // A soft edge wipe still follows the same direction without Metal.
-      stage.contents = picture
       let mask = CAGradientLayer()
       mask.frame = stage.bounds
       mask.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)]
+      stage.contents = picture
       stage.mask = mask
     }
+
     return true
   }
 
@@ -194,10 +197,12 @@ extension WaveformParticles {
 
   private func concealPlayer(in surface: ComposerSurface) {
     concealed = surface.playerLayers
+
     let hold = CABasicAnimation(keyPath: "opacity")
     hold.fromValue = 0
     hold.toValue = 0
     hold.duration = timeline.duration
+
     for layer in concealed {
       layer.add(hold, forKey: Self.concealment)
     }
@@ -207,6 +212,7 @@ extension WaveformParticles {
     for layer in concealed {
       layer.removeAnimation(forKey: Self.concealment)
     }
+
     concealed.removeAll()
   }
 
@@ -249,6 +255,7 @@ extension WaveformParticles {
 
         ancestor = view.superview
       }
+
       return window.bounds.intersects(surface.convert(surface.bounds, to: window))
     #endif
   }

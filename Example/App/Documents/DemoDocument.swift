@@ -67,7 +67,7 @@ final class DemoDocument: ObservableObject {
     @Published var rejectNext = false
   #endif
 
-  init(_ kind: Kind) {
+  init(kind: Kind) {
     self.kind = kind
 
     #if DEBUG

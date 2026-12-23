@@ -35,34 +35,17 @@
     /// Call while the previous state is still on screen.
     func prepare(in surface: ComposerSurface, from previous: ComposerState) {
       waiting.removeAll()
-      let next = surface.state
-      let leaves =
-        previous.phase != next.phase || previous.status != next.status
-        || previous.canEdit != next.canEdit || previous.canReturn != next.canReturn
-        || previous.canUndoEnhancement != next.canUndoEnhancement
-      guard leaves, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      let mayLeave = surface.state.canRemoveControls(shownIn: previous)
+      guard mayLeave, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
         return
       }
 
-      let buttons = surface.buttons
-      let direct = [
-        buttons.capture, buttons.remove, buttons.submit, buttons.submitText, buttons.enhance,
-        buttons.restore, buttons.undoEnhancement, buttons.edit,
-      ]
-      for button in direct where button.isOnScreen {
+      for button in buttons(of: surface) where button.isOnScreen {
         let copy = button.departingCopy(withSymbol: button !== surface.launchedButton)
         waiting.append(Departure(view: button, copy: copy))
       }
 
-      // Particles carry the player into the editor.
-      let crumbles = previous.showsPlayer && next.canReturn
-      let clears = next.stage == .idle && previous.stage != .idle && !surface.field.string.isEmpty
-      let pictures: [NSView] =
-        [surface.status, surface.picker] + (crumbles ? [] : [surface.playback])
-        + (clears ? [surface.scroll] : [])
-        // A leaving timeline already carries its digits.
-        + (next.showsTrack ? [surface.time] : [])
-      for view in pictures where view.isOnScreen {
+      for view in picturedViews(of: surface, from: previous) where view.isOnScreen {
         if let copy = PictureView(of: view, in: surface) {
           waiting.append(Departure(view: view, copy: copy))
         }
@@ -87,6 +70,7 @@
         let whole = clears || departure.view === surface.playback
         fade(departure.copy, rises: accepted, shrinks: !whole)
       }
+
       waiting.removeAll()
     }
 
@@ -95,6 +79,44 @@
       for copy in subviews {
         copy.removeFromSuperview()
       }
+    }
+  }
+
+  // MARK: - Members
+
+  extension Departures {
+    private func buttons(of surface: ComposerSurface) -> [ComposerButton] {
+      let buttons = surface.buttons
+      return [
+        buttons.capture, buttons.remove, buttons.submit, buttons.submitText, buttons.enhance,
+        buttons.restore, buttons.undoEnhancement, buttons.edit,
+      ]
+    }
+
+    private func picturedViews(
+      of surface: ComposerSurface,
+      from previous: ComposerState
+    ) -> [NSView] {
+      let next = surface.state
+      var views: [NSView] = [surface.status, surface.picker]
+
+      // Particles carry the player into the editor.
+      let crumbles = previous.showsPlayer && next.canReturn
+      if !crumbles {
+        views.append(surface.playback)
+      }
+
+      let clears = next.stage == .idle && previous.stage != .idle && !surface.field.string.isEmpty
+      if clears {
+        views.append(surface.scroll)
+      }
+
+      // A leaving timeline already carries its digits.
+      if next.showsTrack {
+        views.append(surface.time)
+      }
+
+      return views
     }
   }
 
@@ -110,8 +132,10 @@
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = 1
       fade.toValue = 0
+
       let travel = CABasicAnimation(keyPath: "transform")
       travel.fromValue = CATransform3DIdentity
+
       if rises {
         // What was sent leaves toward the document.
         travel.toValue = CATransform3DMakeTranslation(0, -PanelMetrics.control / 2, 0)
@@ -130,6 +154,7 @@
       CATransaction.setCompletionBlock { [weak copy] in
         copy?.removeFromSuperview()
       }
+
       layer.add(group, forKey: "composerDeparture")
       CATransaction.commit()
     }

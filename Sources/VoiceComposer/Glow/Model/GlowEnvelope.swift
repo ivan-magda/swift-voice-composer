@@ -67,6 +67,7 @@ struct GlowEnvelope {
     }
 
     voice = recording ? Double(state.voice?.loudness ?? 0) : 0
+
     if state.phase == .enhancing {
       if processingSince == nil {
         processingSince = time
@@ -93,9 +94,10 @@ struct GlowEnvelope {
   mutating func advance(to time: Double) {
     let delta = min(0.1, max(0, time - (priorTick ?? time - 1.0 / 60)))
     priorTick = time
-    volume = approach(volume, voice, rate: voice > volume ? 14 : 3.5, delta: delta)
-    energy = approach(energy, wantsLight ? 1 : 0, rate: wantsLight ? 8 : 3.8, delta: delta)
-    processing = approach(processing, processingSince == nil ? 0 : 1, rate: 5, delta: delta)
+
+    volume = approach(volume, toward: voice, rate: voice > volume ? 14 : 3.5, delta: delta)
+    energy = approach(energy, toward: wantsLight ? 1 : 0, rate: wantsLight ? 8 : 3.8, delta: delta)
+    processing = approach(processing, toward: processingSince == nil ? 0 : 1, rate: 5, delta: delta)
 
     pulse += delta
     orbit += delta * (1 + 0.6 * volume + 1.8 * processing)
@@ -110,17 +112,20 @@ struct GlowEnvelope {
   ) -> GlowFrame {
     let rect = CGRect(origin: .zero, size: size).insetBy(dx: Self.margin, dy: Self.margin)
     let edge = Perimeter(rect: rect, radius: radius)
+
     let elapsed = reduced ? 2 : max(0, time - (started ?? time - 2))
     let angle = reduced ? 2 : orbit
-    let brightness =
-      reduced ? 0.6 : (0.73 + 0.68 * volume) * (1 + 0.2 * processing * sin(7 * pulse))
+    let flicker = 1 + 0.2 * processing * sin(7 * pulse)
+    let brightness = reduced ? 0.6 : (0.73 + 0.68 * volume) * flicker
     let wave = listening && !reduced ? min(1, elapsed / 0.85) : 1
+
     let timeInSweep = max(0, time - (processingSince ?? paused ?? time))
     let passes = ContourSheen.fronts(
       width: rect.width,
       time: timeInSweep,
       once: processingSince == nil
     )
+
     let rest = paused == nil ? 0 : 0.35
     let sweep = processingSince == nil ? rest : processing
 
@@ -146,7 +151,12 @@ struct GlowEnvelope {
 // MARK: - Response
 
 extension GlowEnvelope {
-  private func approach(_ value: Double, _ target: Double, rate: Double, delta: Double) -> Double {
+  private func approach(
+    _ value: Double,
+    toward target: Double,
+    rate: Double,
+    delta: Double
+  ) -> Double {
     target + (value - target) * exp(-delta * rate)
   }
 }
@@ -207,22 +217,27 @@ private struct Perimeter {
     let running = max(0, elapsed - light.delay)
     let launch = min(1, running / light.duration)
     let eased = 1 - pow(1 - launch, 2.6)
+
     let offset = light.origin + light.launchDistance * eased
     let drift = max(0, orbit - light.duration - light.delay) / light.period
-    let point = position((offset + drift) * light.direction)
+    let point = position(at: (offset + drift) * light.direction)
+
     let strength = power * light.intensity * min(1, running / 0.18)
+
     return SIMD4(Float(point.x), Float(point.y), Float(strength), light.reach)
   }
 
   // Fold a lap into a quarter: horizontal, quarter-circle, vertical.
-  private func position(_ lap: Double) -> CGPoint {
+  private func position(at lap: Double) -> CGPoint {
     let portion = (lap - floor(lap)) * 4
     let quarter = Int(portion)
     let along = portion - Double(quarter)
+
     let xAxis = rect.width * 0.5 - radius
     let yAxis = rect.height * 0.5 - radius
     let quarterTurn = CGFloat.pi * 0.5 * radius
     let distance = (quarter.isMultiple(of: 2) ? along : 1 - along) * (xAxis + quarterTurn + yAxis)
+
     let radians = min(.pi * 0.5, max(0, (distance - xAxis) / radius))
     let horizontal = min(distance, xAxis) + radius * sin(radians)
     let vertical = yAxis + radius * cos(radians) - max(0, distance - xAxis - quarterTurn)

@@ -92,6 +92,7 @@ extension AppleEnhancement {
       .replacingOccurrences(of: "<transcript>", with: "")
       .replacingOccurrences(of: "</transcript>", with: "")
       .trimmingCharacters(in: .whitespacesAndNewlines)
+
     return try verified(result, against: text)
   }
 
@@ -119,11 +120,13 @@ extension AppleEnhancement {
   private static func words(in text: String) -> [String] {
     let plain = text.lowercased().filter { $0 != "'" && $0 != "’" }
     var words: [String] = []
+
     plain.enumerateSubstrings(in: plain.startIndex..., options: .byWords) { word, _, _, _ in
       if let word, !word.contains(where: \.isNumber) {
         words.append(word)
       }
     }
+
     return words
   }
 }

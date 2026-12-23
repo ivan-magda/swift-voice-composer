@@ -51,16 +51,18 @@ struct VoiceComposerSessionTests {
     }
 
     // when
-    session.send(.action(.submit(.audio, handler)))
-    session.send(.action(.submit(.audio, handler)))
+    session.send(.action(.submit(.audio, handler: handler)))
+    session.send(.action(.submit(.audio, handler: handler)))
     session.discard()
     session.detach(panel)
+
     var iterator = deliveries.makeAsyncIterator()
     let delivered = await iterator.next()
     #expect(delivered == .audio(MediaScript.file))
     #expect(media.lease != nil)
     #expect(session.phase == .submitting)
     #expect(media.exportCount == 1)
+
     session.attach(panel, configuration: .init())
     release.yield(false)
     try await panel.waitFor(.reviewing, in: session, notice: .rejected)
@@ -70,7 +72,7 @@ struct VoiceComposerSessionTests {
     #expect(panel.errors.isEmpty)
     #expect(session.state.selection == .audio)
     #expect(session.state.canSubmit(.audio))
-    session.send(.action(.submit(.audio, handler)))
+    session.send(.action(.submit(.audio, handler: handler)))
     _ = await iterator.next()
     release.yield(true)
     try await panel.waitFor(.idle, in: session)
@@ -120,9 +122,9 @@ final class MediaScript: ComposerMedia {
   weak var lease: Lease?
   private var recording: UUID?
 
-  func start(_ id: UUID, configuration: VoiceComposerConfiguration) {
+  func start(id: UUID, configuration: VoiceComposerConfiguration) {
     recording = id
-    emit?(.action(.capture(.started(id, recognition: .listening))))
+    emit?(.action(.capture(.started(attempt: id, recognition: .listening))))
   }
 
   func pause() {
@@ -131,8 +133,8 @@ final class MediaScript: ComposerMedia {
     }
 
     recording = nil
-    emit?(.action(.capture(.stopped(id))))
-    emit?(.audioReady(id, duration: 2, complete: true, error: nil))
+    emit?(.action(.capture(.stopped(attempt: id))))
+    emit?(.audioReady(attempt: id, duration: 2, complete: true, error: nil))
   }
 
   func export() async throws -> any RecordingLease {
@@ -149,7 +151,7 @@ final class MediaScript: ComposerMedia {
   func discard() {}
   func revokeAccess() {}
   func interruptCapture() {}
-  func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement) {}
+  func play(id: UUID, from position: TimeInterval, management: AudioSessionManagement) {}
   func stopPlayback() {}
 
   func supportsEnhancement(_ configuration: VoiceComposerConfiguration) -> Bool {

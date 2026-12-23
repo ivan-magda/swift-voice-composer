@@ -26,6 +26,7 @@
         stroke.lineWidth = 1.9
         layer.addSublayer(stroke)
       }
+
       badge.path = cross()
     }
 
@@ -94,7 +95,7 @@
       render()
     }
 
-    private func stage(_ start: CGFloat, _ end: CGFloat) -> CGFloat {
+    private func stage(from start: CGFloat, to end: CGFloat) -> CGFloat {
       let value = max(0, min(1, (amount - start) / (end - start)))
       return value * value * (3 - 2 * value)
     }
@@ -102,7 +103,7 @@
     /// White on the recording red. The ink turns early, together with the button under it.
     private var ink: UIColor {
       let rest = tintColor.resolvedColor(with: traitCollection)
-      let turn = target == 1 ? stage(0, 0.5) : stage(0.5, 1)
+      let turn = target == 1 ? stage(from: 0, to: 0.5) : stage(from: 0.5, to: 1)
       var red: CGFloat = 0
       var green: CGFloat = 0
       var blue: CGFloat = 0
@@ -124,23 +125,32 @@
         return
       }
 
-      let progress = stage(0, 1)
+      let progress = stage(from: 0, to: 1)
       let center = CGPoint(x: bounds.midX - 2.4 * progress, y: bounds.midY - 3.6 * progress)
-      let radius = 5.6 - 1.2 * progress
-      let straight = 6.1 - 2.6 * progress
-      let curl = stage(0.10, 0.80)
       let ink = ink.cgColor
 
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       defer { CATransaction.commit() }
+
+      drawSides(at: center, progress: progress, ink: ink)
+      drawStand(at: center, ink: ink)
+      drawBadge(at: center, ink: ink)
+    }
+
+    private func drawSides(at center: CGPoint, progress: CGFloat, ink: CGColor) {
+      let radius = 5.6 - 1.2 * progress
+      let straight = 6.1 - 2.6 * progress
+      let curl = stage(from: 0.10, to: 0.80)
+      let top = center.y - straight
+      let bottom = center.y + straight
+
       for (index, side) in sides.enumerated() {
-        let path = CGMutablePath()
         let direction: CGFloat = index == 0 ? -1 : 1
         let extent = direction * radius
         let axis = center.x + extent
-        let top = center.y - straight
-        let bottom = center.y + straight
+
+        let path = CGMutablePath()
         path.move(to: CGPoint(x: axis - extent * curl, y: top - radius * curl))
         path.addQuadCurve(
           to: CGPoint(x: axis, y: top),
@@ -151,16 +161,14 @@
           to: CGPoint(x: axis - extent * curl, y: bottom + radius * curl),
           control: CGPoint(x: axis, y: bottom + radius * curl)
         )
+
         side.path = path
-        side.lineWidth = 5.5 - 3.6 * stage(0, 0.7)
+        side.lineWidth = 5.5 - 3.6 * stage(from: 0, to: 0.7)
         side.strokeColor = ink
       }
-
-      drawStand(center, ink: ink)
-      drawBadge(center, ink: ink)
     }
 
-    private func drawStand(_ center: CGPoint, ink: CGColor) {
+    private func drawStand(at center: CGPoint, ink: CGColor) {
       let axis = center.x
       let top = center.y + 3.3
       let path = CGMutablePath()
@@ -174,7 +182,8 @@
 
       stand.path = path
       stand.strokeColor = ink
-      let growth = stage(0.4, 0.94)
+
+      let growth = stage(from: 0.4, to: 0.94)
       stand.strokeStart = (1 - growth) / 2
       stand.strokeEnd = (1 + growth) / 2
       stand.opacity = Float(min(1, growth * 10))
@@ -182,18 +191,21 @@
       let base = CGMutablePath()
       base.move(to: CGPoint(x: axis, y: top + 8))
       base.addLine(to: CGPoint(x: axis, y: top + 12))
+
       stem.path = base
       stem.strokeColor = ink
-      stem.strokeEnd = stage(0.55, 1)
+      stem.strokeEnd = stage(from: 0.55, to: 1)
       stem.opacity = Float(min(1, stem.strokeEnd * 10))
     }
 
-    private func drawBadge(_ center: CGPoint, ink: CGColor) {
-      let arrival = stage(0.6, 1)
+    private func drawBadge(at center: CGPoint, ink: CGColor) {
+      let arrival = stage(from: 0.6, to: 1)
       let scale = max(0.01, 1 - exp(-5 * arrival) * cos(8 * arrival))
+
       badge.position = CGPoint(x: center.x + 10, y: center.y - 5)
       badge.strokeColor = ink
       badge.opacity = Float(min(1, arrival * 6))
+
       let rotation = CGAffineTransform(rotationAngle: (arrival - 1) * .pi / 2)
       badge.setAffineTransform(rotation.scaledBy(x: scale, y: scale))
     }

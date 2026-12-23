@@ -15,7 +15,9 @@ struct TimelineEntry: View {
         Text(entry.date, format: .dateTime.hour().minute())
           .font(.caption)
           .foregroundStyle(.secondary)
+
         content
+
         Divider()
           .padding(.top, 8)
       }

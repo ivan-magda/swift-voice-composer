@@ -26,7 +26,7 @@ final class AudioAccess {
   private var removeObservers: [() -> Void] = []
 
   init(
-    _ operation: AudioOperation,
+    for operation: AudioOperation,
     onInterruption: (@MainActor @Sendable () -> Void)? = nil
   ) throws {
     guard Self.owner == nil else {
@@ -80,6 +80,7 @@ final class AudioAccess {
         self?.interrupt()
       }
     }
+
     try checkOwnership()
 
     #if !os(macOS)
@@ -94,7 +95,7 @@ final class AudioAccess {
     }
   }
 
-  func release(_ reason: VoiceComposerError? = nil) {
+  func release(reason: VoiceComposerError? = nil) {
     guard Self.owner === self else {
       return
     }
@@ -102,18 +103,22 @@ final class AudioAccess {
     if let reason {
       stopError = reason
     }
+
     Self.owner = nil
     cancelPermission?()
     onInterruption = nil
+
     for remove in removeObservers {
       remove()
     }
+
     removeObservers.removeAll()
 
     // A new owner can reserve immediately, but must not activate before deactivation finishes.
     let stopped = Task { [hardware] in
       await hardware.stop()
     }
+
     shutdown = stopped
 
     // The next operation must respect the host's release. Finalizing this draft
@@ -123,6 +128,7 @@ final class AudioAccess {
       await stopped.value
       await grant?.release()
     }
+
     grant = nil
   }
 }
@@ -162,12 +168,15 @@ extension AudioAccess {
       if !Task.isCancelled {
         signal.yield(await request())
       }
+
       signal.finish()
     }
+
     cancelPermission = {
       prompt.cancel()
       signal.finish()
     }
+
     defer {
       cancelPermission?()
       cancelPermission = nil
@@ -208,7 +217,7 @@ extension AudioAccess {
     }
 
     let notify = onInterruption
-    release(operation == .record ? .recordingInterrupted : nil)
+    release(reason: operation == .record ? .recordingInterrupted : nil)
     notify?()
   }
 
@@ -216,6 +225,7 @@ extension AudioAccess {
     private func observeInterruptions() {
       observe(AVAudioSession.mediaServicesWereLostNotification)
       observe(AVAudioSession.mediaServicesWereResetNotification)
+
       #if compiler(>=6.4)
         if #available(iOS 27, macCatalyst 27, *) {
           observe(AVAudioSession.didBecomeInactiveNotification)
@@ -243,6 +253,7 @@ extension AudioAccess {
         self?.interrupt()
       }
     }
+
     removeObservers.append {
       center.removeObserver(token)
     }
@@ -256,11 +267,13 @@ extension AudioAccess {
         let selector =
           operation == .record
           ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice
+
         var address = AudioObjectPropertyAddress(
           mSelector: selector,
           mScope: kAudioObjectPropertyScopeGlobal,
           mElement: kAudioObjectPropertyElementMain
         )
+
         let system = AudioObjectID(kAudioObjectSystemObject)
         AudioObjectAddPropertyListenerBlock(system, &address, .main) { @Sendable _, _ in
           MainActor.assumeIsolated {

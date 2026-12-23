@@ -267,15 +267,15 @@
 
       // when
       fixture.session.pause()
-      fixture.session.send(.recognized(id, .final("Meet me at seven.")))
-      fixture.session.send(.transcriptVisible(id))
+      fixture.session.send(.recognized(attempt: id, update: .final("Meet me at seven.")))
+      fixture.session.send(.transcriptVisible(attempt: id))
 
       // then
       #expect(fixture.window.firstResponder === document)
       fixture.session.send(.action(.submit(.text) { _ in }))
       let attempt = try #require(fixture.session.state.submission)
       fixture.window.makeFirstResponder(document)
-      fixture.session.send(.submitted(attempt, .accepted))
+      fixture.session.send(.submitted(id: attempt, result: .accepted))
       #expect(fixture.window.firstResponder === document)
     }
 
@@ -328,6 +328,7 @@
         let brightness = text.usingColorSpace(.sRGB)?.brightnessComponent ?? 1
         #expect(brightness < 0.5)
       }
+
       dark.performAsCurrentDrawingAppearance {
         let brightness = text.usingColorSpace(.sRGB)?.brightnessComponent ?? 0
         #expect(brightness > 0.5)
@@ -373,15 +374,15 @@
         return
       }
 
-      session.send(.action(.player(.playbackStarted(id))))
+      session.send(.action(.player(.playbackStarted(id: id))))
     }
 
     func review() throws {
       surface.buttons.capture.performClick(nil)
       let id = try #require(session.state.voice?.attempt)
       session.pause()
-      session.send(.recognized(id, .final("Meet me at seven.")))
-      session.send(.transcriptVisible(id))
+      session.send(.recognized(attempt: id, update: .final("Meet me at seven.")))
+      session.send(.transcriptVisible(attempt: id))
       content.layoutSubtreeIfNeeded()
     }
   }

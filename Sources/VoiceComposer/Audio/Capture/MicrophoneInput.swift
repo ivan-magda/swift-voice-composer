@@ -20,21 +20,15 @@ struct MicrophoneInput: Sendable {
   }
 
   func install(on input: AVAudioInputNode) throws -> Double {
-    let hardware = input.inputFormat(forBus: 0)
-    let format = input.outputFormat(forBus: 0)
-    guard hardware.sampleRate > 0, hardware.channelCount > 0,
-      format.sampleRate > 0, format.channelCount > 0, format.commonFormat == .pcmFormatFloat32
-    else {
-      throw VoiceComposerError.audioInputUnavailable
-    }
-
-    let rate = format.sampleRate
+    let rate = try input.captureFormat().sampleRate
     let size = AVAudioFrameCount(rate / 10)
+
     #if compiler(>=6.4)
       if #available(iOS 27, macOS 27, macCatalyst 27, *) {
         try input.installAudioTap(onBus: 0, bufferSize: size, format: nil) { buffer, _ in
           self.receive(AVAudioPCMBuffer(copying: buffer), sampleRate: rate)
         }
+
         return rate
       }
     #endif
@@ -42,6 +36,7 @@ struct MicrophoneInput: Sendable {
     input.installTap(onBus: 0, bufferSize: size, format: nil) { @Sendable buffer, _ in
       self.receive(buffer, sampleRate: rate)
     }
+
     return rate
   }
 
@@ -58,6 +53,7 @@ struct MicrophoneInput: Sendable {
 
         return samples
       }
+
       group.addTask {
         try await Task.sleep(for: .seconds(5))
         throw VoiceComposerError.audioInputUnavailable
@@ -71,8 +67,8 @@ struct MicrophoneInput: Sendable {
     }
   }
 
-  func finish(_ error: VoiceComposerError? = nil) {
-    if !live.pause(error) {
+  func finish(throwing error: VoiceComposerError? = nil) {
+    if !live.pause(reason: error) {
       channel.continuation.finish(throwing: error)
     }
   }
@@ -83,33 +79,58 @@ struct MicrophoneInput: Sendable {
 extension MicrophoneInput {
   func receive(_ buffer: AVAudioPCMBuffer, sampleRate: Double) {
     guard buffer.format.sampleRate == sampleRate, let data = buffer.floatChannelData else {
-      finish(.recordingInterrupted)
+      finish(throwing: .recordingInterrupted)
       return
     }
 
-    let count = Int(buffer.frameLength)
-    guard count > 0 else {
+    guard buffer.frameLength > 0 else {
       return
     }
 
-    let channels = Int(buffer.format.channelCount)
-    let samples: [Float]
-    if channels == 1 {
-      samples = Array(UnsafeBufferPointer(start: data.pointee, count: count))
-    } else {
-      let stride = buffer.stride
-      var mono = [Float](repeating: 0, count: count)
-      for channel in 0..<channels {
-        for frame in 0..<count {
-          mono[frame] += data[channel][frame * stride] / Float(channels)
-        }
-      }
-      samples = mono
-    }
-
+    let samples = Self.mixDown(buffer, data: data)
     if case .dropped = channel.continuation.yield(samples) {
       // A discontinuity must never look like a complete recording.
-      finish(.recordingFailed)
+      finish(throwing: .recordingFailed)
     }
+  }
+
+  private static func mixDown(
+    _ buffer: AVAudioPCMBuffer,
+    data: UnsafePointer<UnsafeMutablePointer<Float>>
+  ) -> [Float] {
+    let count = Int(buffer.frameLength)
+    let channels = Int(buffer.format.channelCount)
+    if channels == 1 {
+      return Array(UnsafeBufferPointer(start: data.pointee, count: count))
+    }
+
+    let stride = buffer.stride
+    var mono = [Float](repeating: 0, count: count)
+    for channel in 0..<channels {
+      for frame in 0..<count {
+        mono[frame] += data[channel][frame * stride] / Float(channels)
+      }
+    }
+
+    return mono
+  }
+}
+
+// MARK: - Input format
+
+extension AVAudioInputNode {
+  /// The format in which the engine delivers this input, once the device can provide sound.
+  func captureFormat() throws -> AVAudioFormat {
+    let hardware = inputFormat(forBus: 0)
+    let format = outputFormat(forBus: 0)
+
+    guard hardware.sampleRate > 0, hardware.channelCount > 0,
+      format.sampleRate > 0, format.channelCount > 0,
+      format.commonFormat == .pcmFormatFloat32
+    else {
+      throw VoiceComposerError.audioInputUnavailable
+    }
+
+    return format
   }
 }

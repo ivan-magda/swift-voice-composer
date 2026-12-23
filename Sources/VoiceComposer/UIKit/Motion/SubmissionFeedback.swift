@@ -13,6 +13,7 @@
 
     func update(in surface: ComposerSurface, from previous: ComposerState) {
       launched = nil
+
       let state = surface.state
       if state.submission != nil {
         // A panel can also return to the screen while the app is still deciding.
@@ -20,6 +21,7 @@
           cancel()
           begin(on: source, palette: state.configuration.theme.palette(for: source))
         }
+
         return
       }
 
@@ -129,6 +131,7 @@
       view.tintColor = surface.state.configuration.theme.mainColor ?? surface.tintColor
       view.isAccessibilityElement = false
       view.transform = CGAffineTransform(scaleX: scale, y: scale)
+
       surface.addSubview(view)
       flight = view
       launched = button
@@ -140,6 +143,7 @@
         view.center.y -= sends ? 1.25 * height : height
         view.transform = CGAffineTransform(scaleX: sends ? 0.9 : 1.1, y: 1.1)
       }
+
       UIView.animate(withDuration: 0.16, delay: 0.12, options: .curveEaseIn) {
         view.alpha = 0
       } completion: { _ in
@@ -158,20 +162,24 @@
     init(palette: GlowPalette, orbits: Bool) {
       super.init()
       zPosition = 1
+
       light.type = .conic
       light.startPoint = CGPoint(x: 0.5, y: 0.5)
       light.endPoint = CGPoint(x: 1, y: 0.5)
       light.colors = palette.rim
       light.mask = trail
+
       trail.fillColor = nil
       trail.strokeColor = UIColor.white.cgColor
       trail.lineWidth = 2.5
       trail.lineCap = .round
+
       addSublayer(light)
 
       if orbits {
         orbit()
       }
+
       // An app that accepts at once should not see a flash of light.
       add(.appearance(after: 0.12), forKey: "composerEntrance")
     }
@@ -195,6 +203,7 @@
       frame = bounds
       light.frame = bounds
       trail.frame = bounds
+
       let rect = bounds.insetBy(dx: 1.75, dy: 1.75)
       let radius = min(rect.width, rect.height) / 2
       // Two turns let the trail cross the start of the outline.
@@ -202,6 +211,7 @@
       path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
       path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
       trail.path = path
+
       CATransaction.commit()
     }
 
@@ -210,10 +220,12 @@
       CATransaction.setCompletionBlock { [weak self] in
         self?.removeFromSuperlayer()
       }
+
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = presentation()?.opacity ?? opacity
       fade.toValue = 0
       fade.duration = 0.2
+
       opacity = 0
       add(fade, forKey: "composerEntrance")
       CATransaction.commit()
@@ -227,6 +239,7 @@
       let head = CABasicAnimation(keyPath: "strokeEnd")
       head.fromValue = 0.17
       head.toValue = 0.67
+
       let tail = CABasicAnimation(keyPath: "strokeStart")
       tail.fromValue = 0
       tail.toValue = 0.5

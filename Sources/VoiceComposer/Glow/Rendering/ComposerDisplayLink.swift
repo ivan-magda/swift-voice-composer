@@ -29,29 +29,9 @@ final class ComposerDisplayLink {
       return
     }
 
-    let target = Receiver(tick)
+    let target = Receiver(tick: tick)
     if #available(macOS 14, *) {
-      let selector = #selector(Receiver.display(_:))
-      #if os(macOS)
-        let link = view.displayLink(target: target, selector: selector)
-      #else
-        let link: CADisplayLink
-        #if compiler(>=6.4)
-          if #available(iOS 27, macCatalyst 27, *),
-            let sceneLink = view.window?.windowScene?.displayLink(
-              target: target,
-              selector: selector
-            )
-          {
-            link = sceneLink
-          } else {
-            link = CADisplayLink(target: target, selector: selector)
-          }
-        #else
-          link = CADisplayLink(target: target, selector: selector)
-        #endif
-      #endif
-
+      let link = makeLink(in: view, target: target)
       link.preferredFrameRateRange = CAFrameRateRange(
         minimum: min(30, framesPerSecond),
         maximum: framesPerSecond,
@@ -81,11 +61,30 @@ final class ComposerDisplayLink {
 // MARK: - Run loop
 
 extension ComposerDisplayLink {
+  @available(macOS 14, *)
+  private func makeLink(in view: MotionView, target: Receiver) -> CADisplayLink {
+    let selector = #selector(Receiver.display(_:))
+
+    #if os(macOS)
+      return view.displayLink(target: target, selector: selector)
+    #else
+      #if compiler(>=6.4)
+        if #available(iOS 27, macCatalyst 27, *),
+          let link = view.window?.windowScene?.displayLink(target: target, selector: selector)
+        {
+          return link
+        }
+      #endif
+
+      return CADisplayLink(target: target, selector: selector)
+    #endif
+  }
+
   @MainActor
   private final class Receiver {
     private let tick: @MainActor (CFTimeInterval) -> Void
 
-    init(_ tick: @escaping @MainActor (CFTimeInterval) -> Void) {
+    init(tick: @escaping @MainActor (CFTimeInterval) -> Void) {
       self.tick = tick
     }
 

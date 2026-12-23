@@ -21,7 +21,7 @@ extension ComposerState {
 
   /// The finished take stays readable while the next one prepares, together with its symbol.
   var showsPlaySymbol: Bool {
-    showsPlayer || stage == .preparing && voice != nil
+    showsPlayer || (stage == .preparing && voice != nil)
   }
 
   /// What the main button offers. A short preparation keeps the previous offer.
@@ -66,7 +66,16 @@ extension ComposerState {
     playback != .stopped
   }
 
-  func actionTitle(_ format: MessageFormat) -> String {
+  /// Most updates, such as a new word, leave every control in place and need no departing copies.
+  func canRemoveControls(shownIn previous: ComposerState) -> Bool {
+    previous.phase != phase
+      || previous.status != status
+      || previous.canEdit != canEdit
+      || previous.canReturn != canReturn
+      || previous.canUndoEnhancement != canUndoEnhancement
+  }
+
+  func actionTitle(for format: MessageFormat) -> String {
     switch (configuration.submitAction, format) {
     case (.send, .text): ComposerLabel.sendText.title
     case (.send, .audio): ComposerLabel.sendAudio.title
@@ -148,11 +157,11 @@ extension ComposerState {
 /// One visual scale for the live strip and the player.
 struct Waveform {
   /// Decibels flatten speech into a wall of equal bars. The curve restores its rhythm.
-  static func height(_ level: CGFloat) -> CGFloat {
+  static func height(for level: CGFloat) -> CGFloat {
     2.5 + 25.5 * pow(min(1, max(0, level)), 2.1)
   }
 
-  static func peaks(_ samples: [Float], columns: Int) -> [CGFloat] {
+  static func peaks(of samples: [Float], columns: Int) -> [CGFloat] {
     guard columns > 0, !samples.isEmpty else {
       return []
     }

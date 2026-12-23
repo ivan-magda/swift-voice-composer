@@ -18,13 +18,16 @@
       didSet {
         if theme != oldValue {
           motion.refreshAppearance()
-          hideInsertionPoint(insertionPointColor == .clear)
+          setInsertionPointHidden(insertionPointColor == .clear)
         }
       }
     }
-    lazy var motion = TranscriptMotion(self)
+
+    lazy var motion = TranscriptMotion(field: self)
+
     var plainText: String { string }
     var inkLayer: CALayer? { layer }
+
     var animatesInk: Bool {
       window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
         && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -40,9 +43,11 @@
 
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
+
       let center = NotificationCenter.default
       let event = NSWindow.didChangeOcclusionStateNotification
       center.removeObserver(self, name: event, object: nil)
+
       if let window {
         center.addObserver(
           self,
@@ -57,18 +62,21 @@
 
     func prepare() {
       wantsLayer = true
+
       NSWorkspace.shared.notificationCenter.addObserver(
         self,
         selector: #selector(appearanceChanged),
         name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
         object: nil
       )
+
       isRichText = false
       allowsUndo = true
       isHorizontallyResizable = false
       isVerticallyResizable = true
       drawsBackground = false
       font = .systemFont(ofSize: 15)
+
       textContainerInset = NSSize(width: 12, height: 8)
       textContainer?.lineFragmentPadding = 0
       textContainer?.widthTracksTextView = true
@@ -78,7 +86,9 @@
         width: CGFloat.greatestFiniteMagnitude,
         height: CGFloat.greatestFiniteMagnitude
       )
+
       setAccessibilityIdentifier("voiceComposer.input")
+
       for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
         NotificationCenter.default.addObserver(
           self,
@@ -139,6 +149,7 @@
       if frame.width != width {
         setFrameSize(NSSize(width: width, height: frame.height))
       }
+
       guard let manager = textLayoutManager else {
         return max(PanelMetrics.control, fittingSize.height)
       }
@@ -172,9 +183,9 @@
       needsLayout = true
     }
 
-    func hideInsertionPoint(_ hide: Bool) {
+    func setInsertionPointHidden(_ hidden: Bool) {
       let visible = theme.tint == nil ? .textColor : theme.mainColor
-      insertionPointColor = hide ? .clear : visible
+      insertionPointColor = hidden ? .clear : visible
     }
 
     func replaceValue(_ text: String) {
@@ -211,6 +222,5 @@
       textStorage?.setAttributedString(NSAttributedString(string: text, attributes: attributes))
       typingAttributes = attributes
     }
-
   }
 #endif

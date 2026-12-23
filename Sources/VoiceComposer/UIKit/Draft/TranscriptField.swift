@@ -5,7 +5,7 @@
   final class TranscriptField: UITextView {
     var onTap: ((Int) -> Void)?
     var activateTranscript: (() -> Bool)?
-    lazy var motion = TranscriptMotion(self)
+    lazy var motion = TranscriptMotion(field: self)
 
     var isTranscript = false {
       didSet {
@@ -42,9 +42,12 @@
     }
 
     var plainText: String { text }
+
     /// The panel shows it in a label of its own.
     var placeholder = ""
+
     var inkLayer: CALayer? { layer }
+
     var theme = VoiceComposerTheme.accent {
       didSet {
         if theme != oldValue {
@@ -72,6 +75,7 @@
       if isTranscript {
         return activateTranscript?() ?? false
       }
+
       motion.finishSuggestion()
       return super.accessibilityActivate()
     }
@@ -114,6 +118,7 @@
       let start = contentOffset.y
       let end = max(0, contentSize.height - bounds.height)
       setContentOffset(CGPoint(x: 0, y: end), animated: false)
+
       return contentOffset.y - start
     }
 
@@ -137,10 +142,10 @@
       setNeedsLayout()
     }
 
-    func hideInsertionPoint(_ hide: Bool) {
-      holdsBeginning = holdsBeginning && hide
+    func setInsertionPointHidden(_ hidden: Bool) {
+      holdsBeginning = holdsBeginning && hidden
       // Clearing the override returns the field to the panel's color, even after it changed.
-      tintColor = hide ? .clear : nil
+      tintColor = hidden ? .clear : nil
     }
 
     func replaceValue(_ value: String) {
@@ -152,6 +157,7 @@
       if let undoManager, undoManager !== next?.undoManager {
         undoManager.removeAllActions()
       }
+
       text = value
       textColor = .label
     }

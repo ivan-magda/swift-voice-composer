@@ -12,6 +12,7 @@ import QuartzCore
 final class VoiceGlowView: MotionView {
   static let margin = GlowEnvelope.margin
   var radius = PanelMetrics.cornerRadius
+
   var sheenEpoch: CFTimeInterval? { envelope.sheenEpoch }
 
   private var theme = VoiceComposerTheme.accent {
@@ -21,6 +22,7 @@ final class VoiceGlowView: MotionView {
       }
     }
   }
+
   private var envelope = GlowEnvelope()
   private var palette: GlowPalette?
   private var pipeline: GlowPipeline?
@@ -51,6 +53,7 @@ final class VoiceGlowView: MotionView {
     theme = state.configuration.theme
     let wasActive = envelope.wantsLight
     envelope.update(state, at: CACurrentMediaTime())
+
     // The first launch compiles the shader, which can take longer than a card needs to open.
     if state.mode != .audioOnly {
       prewarm()
@@ -141,18 +144,19 @@ extension VoiceGlowView {
       } else {
         suspend()
       }
+
       return
     }
 
     if !clock.isRunning {
       let rate: Float = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
       clock.start(in: self, framesPerSecond: rate) { [weak self] timestamp in
-        self?.tick(timestamp)
+        self?.tick(at: timestamp)
       }
     }
   }
 
-  private func tick(_ timestamp: CFTimeInterval) {
+  private func tick(at timestamp: CFTimeInterval) {
     guard visible else {
       suspend()
       return
@@ -169,10 +173,9 @@ extension VoiceGlowView {
 
   private func suspend() {
     clock.stop()
-    renderer?.surface.removeFromSuperlayer()
-    renderer = nil
-    fallback?.surface.removeFromSuperlayer()
-    fallback = nil
+    removeRenderer()
+    removeFallback()
+
     if !envelope.wantsLight {
       envelope.clear()
     }
@@ -184,6 +187,7 @@ extension VoiceGlowView {
         return
       }
     #endif
+
     // A single still frame has no motion to follow, so it takes the final size.
     let size = reduced ? bounds.size : layer.presentation()?.bounds.size ?? bounds.size
     guard min(size.width, size.height) > GlowEnvelope.margin * 2 else {
@@ -193,6 +197,7 @@ extension VoiceGlowView {
     if palette == nil {
       palette = theme.palette(for: self)
     }
+
     guard let palette else {
       return
     }
@@ -204,26 +209,34 @@ extension VoiceGlowView {
       palette: palette.tones,
       reduced: reduced
     )
+
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
 
-    if let pipeline, !reduced {
-      if renderer == nil {
-        let renderer = GlowRenderer(pipeline: pipeline)
-        layer.addSublayer(renderer.surface)
-        self.renderer = renderer
-      }
-      if renderer?.draw(frame, ring: palette.ring, target: bounds.size, scale: renderScale) == true
-      {
-        fallback?.surface.removeFromSuperlayer()
-        fallback = nil
-        return
-      }
+    if !reduced && drawWithMetal(frame, ring: palette.ring, in: layer) {
+      removeFallback()
+    } else {
+      removeRenderer()
+      drawFallback(frame, in: layer)
+    }
+  }
+
+  private func drawWithMetal(_ frame: GlowFrame, ring: [SIMD4<Float>], in layer: CALayer) -> Bool {
+    guard let pipeline else {
+      return false
     }
 
-    renderer?.surface.removeFromSuperlayer()
-    renderer = nil
+    if renderer == nil {
+      let renderer = GlowRenderer(pipeline: pipeline)
+      layer.addSublayer(renderer.surface)
+      self.renderer = renderer
+    }
+
+    return renderer?.draw(frame, ring: ring, target: bounds.size, scale: renderScale) == true
+  }
+
+  private func drawFallback(_ frame: GlowFrame, in layer: CALayer) {
     if fallback == nil {
       let fallback = GlowFallback()
       layer.addSublayer(fallback.surface)
@@ -231,6 +244,16 @@ extension VoiceGlowView {
     }
 
     fallback?.draw(frame)
+  }
+
+  private func removeRenderer() {
+    renderer?.surface.removeFromSuperlayer()
+    renderer = nil
+  }
+
+  private func removeFallback() {
+    fallback?.surface.removeFromSuperlayer()
+    fallback = nil
   }
 }
 
@@ -260,8 +283,10 @@ extension VoiceGlowView {
         if view.isHidden || view.alpha < 0.01 {
           return false
         }
+
         current = view.superview
       }
+
       return window.bounds.intersects(convert(bounds, to: window))
     #endif
   }

@@ -15,10 +15,12 @@ struct AudioExport: Sendable {
 
     let frames = segments.reduce(0) { $0 + $1.frames }
     let file = AudioScratchFile(in: workspace, format: "m4a")
+
     do {
       try autoreleasepool {
         try write(segments, to: file.url)
       }
+
       let audio = try AVAudioFile(forReading: file.url)
       guard audio.length == frames else {
         throw VoiceComposerError.exportFailed
@@ -50,6 +52,7 @@ extension AudioExport {
         AVEncoderBitRateKey: 64_000,
       ]
     )
+
     guard
       let buffer = AVAudioPCMBuffer(
         pcmFormat: destination.processingFormat,
@@ -66,6 +69,7 @@ extension AudioExport {
 
       while remaining > 0 {
         try Task.checkCancellation()
+
         let count = min(remaining, Int(buffer.frameCapacity))
         try input.read(into: buffer, frameCount: AVAudioFrameCount(count))
         guard buffer.frameLength == count else {

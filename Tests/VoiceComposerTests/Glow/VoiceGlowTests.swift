@@ -28,13 +28,15 @@ struct VoiceGlowTests {
     state.voice = VoiceDraft(levels: [1])
     model.update(state, at: 1)
     model.advance(to: 1.02)
-    let attack = frame(model, at: 1.02)
+    let attack = frame(of: model, at: 1.02)
+
     model.advance(to: 1.1)
-    let peak = frame(model, at: 1.1)
+    let peak = frame(of: model, at: 1.1)
+
     state.stage = .finishing
     model.update(state, at: 1.1)
     model.advance(to: 1.18)
-    let release = frame(model, at: 1.18)
+    let release = frame(of: model, at: 1.18)
 
     // then
     #expect(attack.azure.z < peak.azure.z)
@@ -44,6 +46,7 @@ struct VoiceGlowTests {
     for tick in 1...120 {
       model.advance(to: 1.18 + Double(tick) / 60)
     }
+
     #expect(model.isIdle)
   }
 
@@ -86,7 +89,7 @@ struct VoiceGlowTests {
       model.advance(to: Double(tick) / 60)
     }
 
-    var lighting = frame(model, at: 1)
+    var lighting = frame(of: model, at: 1)
     lighting.azure = SIMD4(128, 24, 1.2, 36)
     lighting.violet.z = 0
     lighting.ice.z = 0
@@ -130,7 +133,7 @@ extension VoiceGlowTests {
     }
 
     // when
-    let lighting = frame(model, at: 1.4, palette: palette)
+    let lighting = frame(of: model, at: 1.4, palette: palette)
     let pixels = try await render(lighting, ring: palette.ring, with: pipeline)
 
     // then
@@ -144,7 +147,7 @@ extension VoiceGlowTests {
 
   /// White symbols and digits sit directly on this color.
   @Test(arguments: [VoiceComposerTheme.intelligence, .aurora, .sunset])
-  func mainColorKeepsWhiteLabelsLegible(_ theme: VoiceComposerTheme) throws {
+  func mainColorKeepsWhiteLabelsLegible(theme: VoiceComposerTheme) throws {
     // given
     let tint = try #require(theme.tint)
 
@@ -155,6 +158,7 @@ extension VoiceGlowTests {
     let linear = [channels.x, channels.y, channels.z].map { value in
       value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
     }
+
     let luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     #expect(1.05 / (luminance + 0.05) >= 4.5)
   }
@@ -164,7 +168,7 @@ extension VoiceGlowTests {
 
 extension VoiceGlowTests {
   private func frame(
-    _ model: GlowEnvelope,
+    of model: GlowEnvelope,
     at time: Double,
     palette: GlowPalette = GlowPalette(accent: .systemBlue, dark: true, highContrast: false)
   ) -> GlowFrame {
@@ -197,6 +201,7 @@ extension VoiceGlowTests {
       command.addCompletedHandler { _ in continuation.resume() }
       command.commit()
     }
+
     try #require(command.status == .completed)
 
     var bytes = [UInt8](repeating: 0, count: 256 * 94 * 4)

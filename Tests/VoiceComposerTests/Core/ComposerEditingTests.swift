@@ -10,11 +10,11 @@ struct ComposerEditingTests {
     state.input("Original")
     state.send(.action(.editor(.enhance)))
     let request = try #require(state.editor.request)
-    state.send(.action(.editor(.enhanced(request, "Proposal"))))
+    state.send(.action(.editor(.enhanced(id: request, text: "Proposal"))))
 
     // when
     state.send(.action(.editor(.cancelEnhancement)))
-    state.send(.action(.editor(.revealed(request))))
+    state.send(.action(.editor(.revealed(id: request))))
 
     // then
     #expect(state.editor.selection == NSRange(location: 8, length: 0))
@@ -71,7 +71,7 @@ struct ComposerEditingTests {
     var state = ComposerState()
     _ = try state.review()
     state.send(.action(.select(.audio)))
-    state.send(.action(.editor(.openEditor(3))))
+    state.send(.action(.editor(.openEditor(offset: 3))))
 
     // when
     #expect(state.canSubmit(.text))
@@ -81,7 +81,7 @@ struct ComposerEditingTests {
     #expect(!state.canSubmit(.text))
     state.send(.action(.editor(.returnToRecording)))
     #expect(state.selection == .audio)
-    state.send(.action(.editor(.openEditor(3))))
+    state.send(.action(.editor(.openEditor(offset: 3))))
     state.input("At eight.")
     state.input("At seven.")
 
@@ -101,7 +101,7 @@ struct ComposerEditingTests {
     // when
     state.input("At eight.")
     state.input("At seven.")
-    state.send(.action(.editor(.enhanced(request, "Wrong"))))
+    state.send(.action(.editor(.enhanced(id: request, text: "Wrong"))))
 
     // then
     #expect(state.phase == .editing)
@@ -117,11 +117,11 @@ struct ComposerEditingTests {
     let request = try #require(state.editor.request)
 
     // when
-    state.send(.action(.editor(.enhanced(request, "At 7."))))
+    state.send(.action(.editor(.enhanced(id: request, text: "At 7."))))
     #expect(state.confirm(.text).isEmpty)
-    state.send(.action(.editor(.revealed(UUID()))))
+    state.send(.action(.editor(.revealed(id: UUID()))))
     #expect(!state.canSubmit(.text))
-    state.send(.action(.editor(.revealed(request))))
+    state.send(.action(.editor(.revealed(id: request))))
     #expect(state.canSubmit(.text))
     state.send(.action(.editor(.returnToRecording)))
 
@@ -141,12 +141,12 @@ struct ComposerEditingTests {
 
     // when
     state.send(.externalText("Next"))
-    state.send(.submitted(attempt, .rejected))
+    state.send(.submitted(id: attempt, result: .rejected))
     #expect(state.editor.text == "One\ntwo")
     _ = state.confirm(.text)
     let retry = try #require(state.submission)
     state.send(.externalText("Latest"))
-    state.send(.submitted(retry, .accepted))
+    state.send(.submitted(id: retry, result: .accepted))
 
     // then
     #expect(state.editor.text == "Latest")

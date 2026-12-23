@@ -27,8 +27,9 @@ struct AudioCaptureTests {
     input.receive(buffer, sampleRate: 48_000)
 
     // when
-    input.finish(.recordingInterrupted)
+    input.finish(throwing: .recordingInterrupted)
     input.receive(buffer, sampleRate: 48_000)
+
     var duration: TimeInterval?
     let result = await capture.record(first: first) { event in
       switch event {
@@ -178,8 +179,10 @@ struct AudioCaptureTests {
         Issue.record("Canceled setup must not deliver audio")
       }
     }
+
     let operation = await requests.first { @Sendable _ in true }
     try #require(operation == .record)
+
     let denied = AudioSessionManagement.manual { _ in nil }
     await #expect(throws: VoiceComposerError.microphoneBusy) {
       try await other.start(maximumDuration: 1, management: denied) { _ in }
@@ -195,6 +198,7 @@ struct AudioCaptureTests {
     await #expect(throws: CancellationError.self) {
       try await pending.value
     }
+
     respond.yield(false)
   }
 }

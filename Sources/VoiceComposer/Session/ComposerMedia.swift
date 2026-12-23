@@ -9,7 +9,7 @@ protocol RecordingLease {
 protocol ComposerMedia: AnyObject {
   var emit: ((ComposerEvent) -> Void)? { get set }
 
-  func start(_ id: UUID, configuration: VoiceComposerConfiguration)
+  func start(id: UUID, configuration: VoiceComposerConfiguration)
   func pause()
   /// Cancel any pending start, stop all media operations and release the draft.
   func discard()
@@ -17,7 +17,7 @@ protocol ComposerMedia: AnyObject {
   /// Stop a capture that the user did not stop, and report why.
   func interruptCapture()
 
-  func play(_ id: UUID, from position: TimeInterval, management: AudioSessionManagement)
+  func play(id: UUID, from position: TimeInterval, management: AudioSessionManagement)
   func stopPlayback()
   func export() async throws -> any RecordingLease
 

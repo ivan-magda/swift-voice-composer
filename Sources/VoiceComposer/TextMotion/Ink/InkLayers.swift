@@ -44,7 +44,9 @@ enum InkLayers {
     word.frame = bitmap.frame
     word.backgroundColor = ink
     parent.addSublayer(word)
+
     word.mask = focus(bitmap, reversed: false, at: born)
+
     let start = word.convertTime(born, from: nil)
 
     if born + WordReveal.focus > CACurrentMediaTime() {
@@ -81,6 +83,7 @@ enum InkLayers {
     let dissolve = CABasicAnimation(keyPath: "opacity")
     dissolve.fromValue = 1
     dissolve.toValue = 0
+
     let rise = CABasicAnimation(keyPath: "position.y")
     rise.fromValue = old.position.y
     rise.toValue = old.position.y - 6
@@ -165,6 +168,7 @@ extension InkLayers {
   private static func glint(in word: CALayer, start: CFTimeInterval) {
     let beam = CAGradientLayer()
     let clear = CGColor(gray: 1, alpha: 0)
+
     beam.colors = [clear, CGColor(gray: 1, alpha: 0.58), clear]
     beam.startPoint = CGPoint(x: 0, y: 0.5)
     beam.endPoint = CGPoint(x: 1, y: 0.5)
@@ -185,6 +189,7 @@ extension InkLayers {
     let motion = CABasicAnimation(keyPath: "transform")
     var displacement = CATransform3DMakeTranslation(0, 3, 0)
     displacement = CATransform3DScale(displacement, 0.96, 0.96, 1)
+
     motion.fromValue = displacement
     motion.toValue = CATransform3DIdentity
     motion.duration = WordReveal.focus
@@ -207,6 +212,7 @@ extension InkLayers {
     layer.frame = CGRect(origin: .zero, size: bitmap.frame.size)
     layer.contentsScale = bitmap.scale
     layer.contents = bitmap.image
+
     let duration = reversed ? WordReveal.dissolve : WordReveal.focus
     guard time + duration > CACurrentMediaTime() else {
       return layer

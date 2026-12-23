@@ -122,7 +122,7 @@ extension VoiceComposerSession {
   private func perform(_ effect: ComposerEffect) {
     switch effect {
     case .start(let id):
-      start(id)
+      start(id: id)
       reportDelay(of: id)
     case .cancelStart, .pause:
       media.pause()
@@ -131,14 +131,14 @@ extension VoiceComposerSession {
     case .stopPlayback:
       media.stopPlayback()
     case .play(let id, let position):
-      media.play(id, from: position, management: state.configuration.audioSessionManagement)
+      media.play(id: id, from: position, management: state.configuration.audioSessionManagement)
     case .enhance(let id, let text):
-      improve(id, text)
+      improve(id: id, text: text)
     case .cancelEnhancement:
       enhancement?.cancel()
       enhancement = nil
     case .submit(let id, let text, let handler):
-      submit(id, text, handler)
+      submit(id: id, text: text, handler: handler)
     case .notifyText(let text):
       observer?.textDidChange(text)
     case .report(let error):
@@ -146,7 +146,7 @@ extension VoiceComposerSession {
     }
   }
 
-  private func start(_ id: UUID) {
+  private func start(id: UUID) {
     var configuration = state.configuration
     if !state.allowsText {
       configuration.submissionMode = .audioOnly
@@ -154,18 +154,18 @@ extension VoiceComposerSession {
       configuration.submissionMode = .textOnly
     }
 
-    media.start(id, configuration: configuration)
+    media.start(id: id, configuration: configuration)
   }
 
   /// A quick start goes straight to the recording, with no step in between to flash by.
   private func reportDelay(of id: UUID) {
     Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(500))
-      self?.send(.action(.capture(.delayed(id))))
+      self?.send(.action(.capture(.delayed(attempt: id))))
     }
   }
 
-  private func improve(_ id: UUID, _ text: String) {
+  private func improve(id: UUID, text: String) {
     let configuration = state.configuration
     enhancement = Task { [weak self, media] in
       let result = try? await media.improve(text, configuration: configuration)
@@ -173,14 +173,14 @@ extension VoiceComposerSession {
         return
       }
 
-      self?.send(.action(.editor(.enhanced(id, result))))
+      self?.send(.action(.editor(.enhanced(id: id, text: result))))
     }
   }
 
   private func submit(
-    _ id: UUID,
-    _ text: String?,
-    _ handler: @escaping SubmissionHandler
+    id: UUID,
+    text: String?,
+    handler: @escaping SubmissionHandler
   ) {
     // Retain this session and the original receiver even if the user changes documents.
     Task {
@@ -191,7 +191,7 @@ extension VoiceComposerSession {
         result = await exportAndDeliver(to: handler)
       }
 
-      send(.submitted(id, result))
+      send(.submitted(id: id, result: result))
     }
   }
 

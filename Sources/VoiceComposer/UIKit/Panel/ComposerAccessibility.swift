@@ -4,7 +4,7 @@
   // MARK: - Announcements
 
   extension ComposerSurface {
-    func announceChanges(_ previous: ComposerState) {
+    func announceChanges(from previous: ComposerState) {
       guard presented, UIAccessibility.isVoiceOverRunning else {
         return
       }
@@ -47,7 +47,7 @@
     }
 
     @objc private func refreshControls() {
-      updateControls(state)
+      updateControls(from: state)
       setNeedsLayout()
     }
   }

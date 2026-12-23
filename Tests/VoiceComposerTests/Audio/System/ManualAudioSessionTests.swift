@@ -22,11 +22,12 @@ extension AudioCaptureTests {
         Issue.record("Unexpected audio after cancellation")
       }
     }
+
     _ = await requests.first { @Sendable _ in true }
 
     // when
     audio.pause()
-    let next = try AudioAccess(.play)
+    let next = try AudioAccess(for: .play)
     defer { next.release() }
     gate.open()
     let returned = await leases.first { @Sendable _ in true }
@@ -42,7 +43,7 @@ extension AudioCaptureTests {
   @Test(.timeLimit(.minutes(1)))
   func hardwareShutdownDoesNotWaitForTheHostToFinishReleasing() async throws {
     // given
-    let audio = try AudioAccess(.play)
+    let audio = try AudioAccess(for: .play)
     let (signals, unblock) = AsyncStream<Void>.makeStream()
     let (stops, stop) = AsyncStream<Bool>.makeStream()
     defer { unblock.finish() }
@@ -81,13 +82,15 @@ extension AudioCaptureTests {
     }
 
     // when
-    let first = try AudioAccess(.play)
+    let first = try AudioAccess(for: .play)
     try await first.prepare(management: management) {}
     first.release()
     first.release()
-    let second = try AudioAccess(.play)
+
+    let second = try AudioAccess(for: .play)
     try await second.prepare(management: management) {}
     second.release()
+
     var iterator = events.makeAsyncIterator()
     _ = await iterator.next()
     _ = await iterator.next()

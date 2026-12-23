@@ -24,6 +24,7 @@ struct ChatPreview: View {
       Bubble(outgoing: true) {
         Text("Yes! I’ll bring my camera.")
       }
+
       Bubble {
         Text("When and where should we meet?")
       }
