@@ -46,18 +46,29 @@ struct MicrophoneInput: Sendable {
   }
 
   /// Do not show a recording indicator until the input has actually produced samples.
+  /// The deadline ends only the wait. Sound that has already arrived keeps its channel open.
   func firstChunk() async throws -> [Float] {
-    let timeout = Task {
-      try await Task.sleep(for: .seconds(5))
-      channel.continuation.finish(throwing: VoiceComposerError.audioInputUnavailable)
-    }
-    defer { timeout.cancel() }
+    try await withThrowingTaskGroup(of: [Float].self) { group in
+      defer { group.cancelAll() }
 
-    guard let samples = try await chunks.first(where: { _ in true }) else {
-      throw CancellationError()
-    }
+      group.addTask {
+        guard let samples = try await chunks.first(where: { _ in true }) else {
+          throw CancellationError()
+        }
 
-    return samples
+        return samples
+      }
+      group.addTask {
+        try await Task.sleep(for: .seconds(5))
+        throw VoiceComposerError.audioInputUnavailable
+      }
+
+      guard let samples = try await group.next() else {
+        throw CancellationError()
+      }
+
+      return samples
+    }
   }
 
   func finish(_ error: VoiceComposerError? = nil) {
