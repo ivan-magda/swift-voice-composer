@@ -4,7 +4,7 @@ VoiceComposer is an open-source Swift package for iOS and iPadOS 16+ and macOS 1
 
 ## Read before changing
 
-- Any feature, API or behavior → the relevant sections of `docs/VoiceComposer-PRD.md` (Russian).
+- Any feature, API or behavior → the relevant sections of `docs/VoiceComposer-PRD.md`.
 - Motion and transitions → PRD section 3 and `docs/reference/README.md`.
 - Panel look or behavior → check the counterpart in `UIKit/` and `AppKit/` (`ComposerLayout.swift` and `MacComposerLayout.swift`). Change both unless the difference is specific to one platform.
 - Apple APIs → read the docs as Markdown through [Sosumi](https://sosumi.ai/#http): replace `developer.apple.com` with `sosumi.ai` in the URL, as in [SpeechAnalyzer](https://sosumi.ai/documentation/speech/speechanalyzer). Check availability against the installed SDK; fall back to Apple's site if a page is missing.
@@ -37,12 +37,3 @@ Readability is a requirement for every change, including tests, previews and com
 
 - `uikit-expert` for the panel, `swiftui-expert-skill` for the wrapper, `swift-concurrency` for isolation and cancellation, `mobile-design-ios` for appearance (its iOS 26 advice needs an iOS 16 fallback).
 - `pragmatic-testing` before touching tests, then `swift-testing-expert`; `swiftui-pro` for SwiftUI review.
-- Use `cross-check` with another model for plans, architecture decisions, PRD changes and research.
-- Run `cross-review` before committing a change and before completing a task spanning several commits. Review the integration across those commits. Verify each finding against the code and PRD. Fix only confirmed issues.
-
-## Release continuity
-
-- Read `HANDOFF.md`, `PLAN.md` and `docs/Verification.md` before resuming. Keep the plan current. The latest v1 decisions in PRD sections 1 and 3 take precedence over historical sketches.
-- Review motion against the original MOV and `docs/reviews/telegram-motion.md`. Record simulator and device builds, inspect real timestamps, normal and slowed playback, and request an independent multimodal visual assessment. Test motion, low power, app visibility, Reduce Motion and both themes separately.
-- Use `cross-review` for intermediate significant commits. Before declaring v1 complete, run up to five full independent passes. Each pass receives the **entire repository**, including unchanged code, tests, docs and media. Verify all claims, fix confirmed failures and repeat until a complete pass finds no new errors or the cap is reached. Record coverage and unresolved issues. Do not count partial reviews as full passes.
-- Use a separate session per document and window. Keep team IDs, provisioning profiles, device identifiers, personal test recordings and logs out of commits. The original reference contains private correspondence. Never publish this history as the public release. Prepare a separate clean export without rewriting development history.
