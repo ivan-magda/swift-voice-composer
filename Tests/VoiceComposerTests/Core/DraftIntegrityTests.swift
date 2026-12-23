@@ -21,7 +21,7 @@ struct DraftIntegrityTests {
     #expect(state.voice?.recognition == .incomplete)
     #expect(!state.canEnhance)
     #expect(state.confirm(.text).isEmpty)
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
   }
 
   @Test func aSilentTakeSaysThatNoWordsWereHeard() throws {
@@ -121,7 +121,7 @@ struct DraftIntegrityTests {
     // then
     #expect(state.voice?.recognition == .incomplete)
     #expect(state.confirm(.text).isEmpty)
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     state.send(.action(.editor(.openEditor(0))))
     #expect(state.canReturn)
   }
@@ -141,7 +141,7 @@ struct DraftIntegrityTests {
     #expect(!state.canEdit)
     #expect(!state.canEnhance)
     #expect(state.confirm(.text).isEmpty)
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     state.send(.transcriptVisible(UUID()))
     #expect(!state.canSubmit(.text))
     state.send(.transcriptVisible(take))
@@ -181,7 +181,7 @@ struct DraftIntegrityTests {
     state.send(.audioReady(id, duration: 1, complete: false, error: .recordingFailed))
 
     // then
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     #expect(!state.canResume)
     #expect(state.confirm(.audio).isEmpty)
     #expect(state.transition(.action(.capture(.start))).isEmpty)

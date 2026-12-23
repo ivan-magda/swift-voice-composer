@@ -230,7 +230,7 @@
 
       // then
       #expect(fixture.session.phase == .reviewing)
-      #expect(fixture.session.state.canPlay)
+      #expect(fixture.session.state.offersPlayback)
       #expect(fixture.session.observer === fixture.bar)
     }
 
@@ -252,7 +252,7 @@
 
       // then
       #expect(fixture.session.phase == .reviewing)
-      #expect(fixture.session.state.canPlay)
+      #expect(fixture.session.state.offersPlayback)
     }
 
     @Test

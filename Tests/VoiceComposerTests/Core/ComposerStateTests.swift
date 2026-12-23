@@ -15,7 +15,7 @@ struct ComposerStateTests {
     #expect(state.confirm(.text).isEmpty)
     state.stop(segment)
     state.readyAudio(segment)
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     #expect(!state.canResume)
     #expect(state.confirm(.text).isEmpty)
     #expect(state.confirm(.audio).isEmpty)
@@ -42,7 +42,7 @@ struct ComposerStateTests {
     state.send(.transcriptVisible(id))
 
     // then
-    #expect(!state.canPlay)
+    #expect(!state.offersPlayback)
     #expect(!state.canResume)
     #expect(state.confirm(.text).submittedTexts == ["Full\nmessage"])
   }
@@ -66,7 +66,7 @@ struct ComposerStateTests {
 
     // then
     #expect(state.phase == .reviewing)
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     #expect(state.notice == .rejected)
     #expect(state.confirm(.text).submittedTexts == ["Available on retry"])
     state.send(.submitted(attempt, .accepted))
@@ -111,7 +111,14 @@ struct ComposerStateTests {
 
     // then
     #expect(state.position == 1)
-    #expect(state.playback != .stopped)
+    #expect(state.isPlaying)
+
+    // when
+    state.send(.action(.player(.togglePlayback)))
+
+    // then
+    #expect(!state.isPlaying)
+    #expect(state.position == 1)
   }
 
   @Test func resumeKeepsChoiceAndStopsPlayback() throws {
@@ -158,7 +165,7 @@ struct ComposerStateTests {
 
     // then
     #expect(state.phase == .reviewing)
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     #expect(state.voice?.transcript == "At seven.")
   }
 
@@ -210,7 +217,7 @@ struct ComposerStateTests {
     state.send(.recognized(id, .final("At seven.")))
 
     // then
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     #expect(state.confirm(.audio).isEmpty)
     #expect(!state.canSubmit(.text))
     state.send(.action(.editor(.openEditor(0))))

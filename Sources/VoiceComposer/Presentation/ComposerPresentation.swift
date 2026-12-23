@@ -61,12 +61,9 @@ extension ComposerState {
     return selection ?? .audio
   }
 
+  /// Every seek starts the player again. The pause symbol must not blink meanwhile.
   var isPlaying: Bool {
-    if case .playing = playback {
-      return true
-    }
-
-    return false
+    playback != .stopped
   }
 
   func actionTitle(_ format: MessageFormat) -> String {

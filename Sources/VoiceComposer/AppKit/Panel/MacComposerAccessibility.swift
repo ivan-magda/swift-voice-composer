@@ -26,7 +26,7 @@
       }
 
       let enteringReview = previous.stage != .reviewing || previous.voice?.isReadable != true
-      if state.canPlay && (enteringReview || returnsFocus) {
+      if state.offersPlayback && (enteringReview || returnsFocus) {
         focus(buttons.play)
       } else if state.stage == .recording && previous.stage != .recording {
         focus(buttons.capture)

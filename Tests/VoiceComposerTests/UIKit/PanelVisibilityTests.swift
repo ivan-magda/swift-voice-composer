@@ -29,7 +29,7 @@
       // then
       #expect(panel.window === window)
       #expect(session.phase == .reviewing)
-      #expect(session.state.canPlay)
+      #expect(session.state.offersPlayback)
       #expect(session.observer == nil)
       #expect(surface.isHidden)
 

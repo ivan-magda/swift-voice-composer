@@ -39,7 +39,7 @@ struct DraftIsolationTests {
     #expect(next.text == "Other draft")
 
     let restored = try host.show(first)
-    #expect(first.session.state.canPlay)
+    #expect(first.session.state.offersPlayback)
     #expect(first.session.state.voice?.transcript == "At seven by the station.")
 
     restored.act(.select(.audio))

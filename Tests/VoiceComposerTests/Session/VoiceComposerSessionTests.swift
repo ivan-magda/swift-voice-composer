@@ -24,7 +24,7 @@ struct VoiceComposerSessionTests {
     // then
     #expect(session.phase == .reviewing)
     #expect(session.hasDraft)
-    #expect(session.state.canPlay)
+    #expect(session.state.offersPlayback)
     #expect(!session.state.canSubmit(.text))
   }
 
@@ -95,7 +95,7 @@ struct VoiceComposerSessionTests {
 
     // then
     #expect(panel.errors == [.exportFailed])
-    #expect(session.state.canPlay)
+    #expect(session.state.offersPlayback)
     #expect(session.state.canSubmit(.audio))
   }
 }

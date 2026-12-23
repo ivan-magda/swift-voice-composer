@@ -147,7 +147,7 @@ extension ComposerState {
 
 extension ComposerState {
   mutating func togglePlayback() -> [ComposerEffect] {
-    guard canPlay else {
+    guard offersPlayback else {
       return []
     }
 

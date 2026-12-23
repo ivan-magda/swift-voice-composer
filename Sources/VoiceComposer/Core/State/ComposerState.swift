@@ -156,14 +156,6 @@ struct ComposerState {
     phase == .reviewing && voice?.isReadable == true
   }
 
-  var canPlay: Bool {
-    if case .starting = playback {
-      return false
-    }
-
-    return offersPlayback
-  }
-
   var canResume: Bool {
     guard phase == .reviewing, let voice else {
       return false

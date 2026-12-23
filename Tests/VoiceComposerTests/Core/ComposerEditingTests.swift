@@ -126,7 +126,7 @@ struct ComposerEditingTests {
     state.send(.action(.editor(.returnToRecording)))
 
     // then
-    #expect(state.canPlay)
+    #expect(state.offersPlayback)
     #expect(state.confirm(.text).submittedTexts == ["At seven."])
   }
 
