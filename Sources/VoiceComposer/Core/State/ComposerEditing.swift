@@ -155,6 +155,11 @@ extension ComposerState {
       return stopPlayback()
     }
 
+    // The new attempt answers for itself. Other messages still describe the draft.
+    if notice == .failure(.playbackFailed) || notice == .failure(.audioAccessDenied) {
+      notice = nil
+    }
+
     let id = UUID()
     playback = .starting(id)
     if let voice, position >= voice.duration {

@@ -64,6 +64,27 @@ struct DraftIntegrityTests {
     #expect(state.status == nil)
   }
 
+  @Test(arguments: [VoiceComposerError.playbackFailed, .audioAccessDenied])
+  func anotherAttemptToPlayDropsTheOldFailure(_ error: VoiceComposerError) throws {
+    // given
+    var state = ComposerState()
+    _ = try state.review()
+    state.send(.action(.player(.togglePlayback)))
+    guard case .starting(let attempt) = state.playback else {
+      Issue.record("Playback must start")
+      return
+    }
+
+    state.send(.action(.player(.playbackEnded(attempt, .failed(error)))))
+    try #require(state.status == error.label)
+
+    // when
+    state.send(.action(.player(.togglePlayback)))
+
+    // then
+    #expect(state.status == nil)
+  }
+
   @Test func aTakeWithoutTranscriptionRequiresManualReview() throws {
     // given
     var state = ComposerState()
