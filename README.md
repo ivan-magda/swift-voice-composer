@@ -151,7 +151,7 @@ configuration.locale = Locale(identifier: "ru-RU")
 
 On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The system may need to download a model. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
 
-`textEnhancement` defaults to `.automatic`. When the Apple Foundation Models runtime and language are available, the panel offers an explicit action. Generated text can change meaning. Check names, times and negations before accepting. Use `.disabled` to remove the action or supply your own provider.
+`textEnhancement` defaults to `.automatic`. When the Apple Foundation Models runtime and language are available, the panel offers an explicit action. It fixes capitalization and punctuation and removes hesitations and accidental repetitions. If the model adds words, reorders them or changes a digit, the panel keeps the original text and reports a failure. The check is not complete: a word that also appears elsewhere in the text can still be lost. Check names, times and negations before accepting. Use `.disabled` to remove the action or supply your own provider.
 
 ```swift
 configuration.textEnhancement = .custom { text, locale in
@@ -187,7 +187,8 @@ Use a fresh token per request. A cancelled request can complete after a new one.
 
 | System | Checked so far | Not checked yet |
 | --- | --- | --- |
-| iPhone, iOS 26.5 simulator and iOS 27.3 device | Unit and UI tests, large type, Reduce Motion, both appearances. Live recording and export ran on an earlier build | Offline speech, calls, Bluetooth, VoiceOver, 120 Hz frame pacing |
+| iPhone, iOS 26.5 simulator | Unit and UI tests, large type, Reduce Motion, both appearances | |
+| iPhone 15 Pro Max, iOS 27.3 | UI tests, live dictation, playback and scrubbing, animation hitches and energy use, an automated accessibility audit | Offline speech, calls, Bluetooth, VoiceOver |
 | iPad, iPadOS 26.5 simulator | Unit tests. UI scenarios ran on an earlier build | A real device, a floating keyboard |
 | Mac, macOS 27.3 | Unit tests, native build of the demo | A changing input device, sleep, VoiceOver |
 | iOS 16–18 and macOS 13–15 | Builds with these deployment targets | Everything at run time, including the older speech path |
