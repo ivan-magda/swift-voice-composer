@@ -64,6 +64,19 @@
       Set(Self.controls(of: surface).filter { !$0.isHidden }) != visible
     }
 
+    /// Reduced motion: nothing travels, and only new controls fade in at their places.
+    func settle(_ surface: ComposerSurface) {
+      UIView.performWithoutAnimation {
+        surface.settle()
+      }
+
+      for control in Self.controls(of: surface) where !control.isHidden {
+        if !visible.contains(control) {
+          control.layer.add(.appearance(duration: 0.12), forKey: "composerEntrance")
+        }
+      }
+    }
+
     func prepare(_ surface: ComposerSurface, from previous: ComposerState) {
       let actions = surface.actions
       let controls = Self.controls(of: surface)
@@ -155,6 +168,7 @@
     private func arrive(on surface: ComposerSurface, from previous: ComposerState) {
       let actions = surface.actions
       let returns = previous.canReturn && surface.state.showsPlayer
+      let opensEditor = entersEditor(surface, from: previous)
 
       for control in Self.controls(of: surface) where !control.isHidden {
         guard !visible.contains(control) || replaced.contains(control) else {
@@ -172,8 +186,9 @@
           continue
         case actions.play:
           delay = 0.06
-        case surface.status:
-          delay = 0.12
+        case surface.status, actions.restore:
+          // The card first has to sink from under the place where these two appear.
+          delay = opensEditor ? 0.24 : 0.12
         case actions.submit, actions.submitText, surface.picker:
           delay = returns ? 0.24 : 0.14
         default:

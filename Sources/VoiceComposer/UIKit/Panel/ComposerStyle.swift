@@ -21,9 +21,7 @@
       spring.stiffness = 330
       spring.damping = 23
       spring.duration = min(0.6, spring.settlingDuration)
-      spring.beginTime = CACurrentMediaTime() + delay
-      spring.fillMode = .backwards
-      return spring
+      return spring.starting(after: delay)
     }
 
     static func appearance(
@@ -34,9 +32,22 @@
       fade.fromValue = 0
       fade.toValue = 1
       fade.duration = duration
-      fade.beginTime = CACurrentMediaTime() + delay
-      fade.fillMode = .backwards
-      return fade
+      return fade.starting(after: delay)
+    }
+
+    /// Counts the delay from the moment the change reaches the screen. The first keyboard
+    /// can hold the main thread longer than the delay itself.
+    private func starting(after delay: TimeInterval) -> CAAnimation {
+      guard delay > 0 else {
+        return self
+      }
+
+      beginTime = delay
+      fillMode = .backwards
+      let group = CAAnimationGroup()
+      group.animations = [self]
+      group.duration = delay + duration
+      return group
     }
   }
 

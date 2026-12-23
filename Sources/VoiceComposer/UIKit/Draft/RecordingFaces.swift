@@ -67,6 +67,11 @@
       turn(live.layer, visible: !reviewing, animated: animated)
       turn(overview, visible: reviewing, animated: animated)
       guard animated else {
+        if reviewing && isPresentedInPanel {
+          // The badge must not wait on screen for the color of its capsule.
+          playBubble.layer.add(.appearance(duration: 0.12), forKey: "appear")
+          clock.layer.add(.appearance(duration: 0.12), forKey: "appear")
+        }
         return
       }
 

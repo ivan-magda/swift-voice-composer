@@ -29,12 +29,8 @@
           return
         }
 
-        let options: UIView.AnimationOptions = [.transitionCrossDissolve, .allowUserInteraction]
-        UIView.transition(with: self, duration: 0.12, options: options) {
-          UIView.performWithoutAnimation {
-            self.settle()
-          }
-        }
+        // A cross-dissolve of the whole panel would flatten glass into white shapes.
+        transition.settle(self)
         return
       }
 
@@ -52,7 +48,7 @@
       animator.startAnimation()
     }
 
-    private func settle() {
+    func settle() {
       setNeedsLayout()
       layoutIfNeeded()
 
