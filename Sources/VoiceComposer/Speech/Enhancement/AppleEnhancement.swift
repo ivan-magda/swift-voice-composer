@@ -2,6 +2,10 @@ import Foundation
 import FoundationModels
 
 enum AppleEnhancement {
+  /// The recognizer writes these sounds and the model removes them. Losing any other word can
+  /// change the meaning, so a sound missing here only makes the check stricter.
+  private static let hesitations: Set<String> = ["um", "uh", "ah", "äh", "ähm", "euh"]
+
   static func isAvailable(for locale: Locale) -> Bool {
     guard #available(iOS 26, macOS 26, macCatalyst 26, *) else {
       return false
@@ -27,14 +31,16 @@ enum AppleEnhancement {
     }
   }
 
-  /// A refusal, a translation or an unrelated answer consists mostly of words the person did
-  /// not say. The model can also drop or change digits in phone numbers and prices.
+  /// A proofread keeps every digit and the order of the words. It can drop only hesitations and
+  /// words that remain elsewhere, such as accidental repetitions.
   static func isProofread(_ result: String, of text: String) -> Bool {
-    let resultWords = words(in: result)
-    let addedWords = resultWords.subtracting(words(in: text))
+    let spoken = words(in: text)
+    let written = words(in: result)
+    let addsWords = !written.difference(from: spoken).insertions.isEmpty
+    let lostWords = Set(spoken).subtracting(written).subtracting(hesitations)
     let keepsDigits = result.filter(\.isNumber) == text.filter(\.isNumber)
 
-    return keepsDigits && addedWords.count * 2 < resultWords.count
+    return !result.isEmpty && keepsDigits && !addsWords && lostWords.isEmpty
   }
 }
 
@@ -109,12 +115,13 @@ extension AppleEnhancement {
     """
   }
 
-  private static func words(in text: String) -> Set<String> {
-    let plain = text.lowercased().replacingOccurrences(of: "’", with: "'")
-    var words: Set<String> = []
+  /// Numbers are left out: "7 30" may become "7:30".
+  private static func words(in text: String) -> [String] {
+    let plain = text.lowercased().filter { $0 != "'" && $0 != "’" }
+    var words: [String] = []
     plain.enumerateSubstrings(in: plain.startIndex..., options: .byWords) { word, _, _, _ in
-      if let word {
-        words.insert(word)
+      if let word, !word.contains(where: \.isNumber) {
+        words.append(word)
       }
     }
     return words
