@@ -91,25 +91,30 @@ final class ComposerContainer: ComposerContainerView {
         view.layer.removeAnimation(forKey: "bounds.size")
       }
 
-      carryPanel(by: previous.height - height)
+      carryPanel()
     }
 
     /// SwiftUI animates the size of the container around contents that are already in place.
-    /// The panel stands on the bottom edge, so it has to travel with that edge.
-    private func carryPanel(by distance: CGFloat) {
-      guard distance != 0,
-        let resizing = layer.animation(forKey: "bounds.size") as? CABasicAnimation,
-        let travel = resizing.copy() as? CABasicAnimation
-      else {
-        return
-      }
+    /// The panel stands on the bottom edge, so it has to travel with that edge. When the keyboard
+    /// turns back halfway, the first resize is still running under the second one.
+    private func carryPanel() {
+      for key in layer.animationKeys() ?? [] where key.hasPrefix("bounds.size") {
+        guard let resizing = layer.animation(forKey: key) as? CABasicAnimation,
+          resizing.isAdditive,
+          let change = resizing.fromValue as? NSValue,
+          let travel = resizing.copy() as? CABasicAnimation
+        else {
+          continue
+        }
 
-      travel.keyPath = "position.y"
-      travel.fromValue = distance
-      travel.toValue = 0
-      travel.isAdditive = true
-      for view in subviews {
-        view.layer.add(travel, forKey: "composerHost")
+        travel.delegate = nil
+        travel.keyPath = "position.y"
+        travel.fromValue = change.cgSizeValue.height
+        travel.toValue = 0
+
+        for view in subviews {
+          view.layer.add(travel, forKey: "composerHost." + key)
+        }
       }
     }
   }

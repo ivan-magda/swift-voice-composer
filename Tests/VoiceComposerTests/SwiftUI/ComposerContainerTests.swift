@@ -83,20 +83,33 @@ struct ComposerContainerTests {
       container.layoutIfNeeded()
 
       // when
-      let resizing = CABasicAnimation(keyPath: "bounds.size")
-      resizing.duration = 0.4
-      container.layer.add(resizing, forKey: "bounds.size")
+      container.layer.add(resize(by: 250, duration: 0.4), forKey: "bounds.size")
       container.frame.size.height -= 250
+      container.layoutIfNeeded()
+
+      // The keyboard turns back before the first resize has ended.
+      container.layer.add(resize(by: -250, duration: 0.3), forKey: "bounds.size-2")
+      container.frame.size.height += 250
       container.layoutIfNeeded()
 
       // then
       for view in container.subviews {
-        let travel = view.layer.animation(forKey: "composerHost") as? CABasicAnimation
-        #expect(travel?.keyPath == "position.y")
-        #expect(travel?.fromValue as? CGFloat == 250)
-        #expect(travel?.duration == 0.4)
+        let travels = (view.layer.animationKeys() ?? [])
+          .compactMap { view.layer.animation(forKey: $0) as? CABasicAnimation }
+          .filter { $0.keyPath == "position.y" }
+        #expect(travels.map { $0.fromValue as? CGFloat } == [250, -250])
+        #expect(travels.map(\.duration) == [0.4, 0.3])
       }
       #expect(container.subviews.count == 2)
+    }
+
+    private func resize(by height: CGFloat, duration: TimeInterval) -> CABasicAnimation {
+      let animation = CABasicAnimation(keyPath: "bounds.size")
+      animation.fromValue = CGSize(width: 0, height: height)
+      animation.toValue = CGSize.zero
+      animation.isAdditive = true
+      animation.duration = duration
+      return animation
     }
   }
 #endif
