@@ -148,11 +148,15 @@ extension SystemMedia {
       return try await AppleSpeech.prepare(locale: configuration.locale)
     } catch {
       try Task.checkCancellation()
-      if configuration.submissionMode == .textOnly {
-        throw VoiceComposerError.recognitionUnavailable
+      guard configuration.submissionMode == .textOnly else {
+        return nil
       }
 
-      return nil
+      if case SpeechFailure.accessDenied = error {
+        throw VoiceComposerError.recognitionAccessDenied
+      }
+
+      throw VoiceComposerError.recognitionUnavailable
     }
   }
 

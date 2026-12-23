@@ -33,7 +33,7 @@
 "saving" = "Saving…";
 "rejected" = "Couldn’t accept the draft. Try again.";
 "restricted" = "This format is no longer accepted.";
-"noSpeech" = "No speech detected. Enter text manually.";
+"noSpeech" = "No words recognized. Enter text manually.";
 "incomplete" = "Transcript may be incomplete. Review it before confirming.";
 "incompleteAudio" = "Part of the recording is missing. You can listen to what remains.";
 "microphoneAccessDenied" = "Allow microphone access in Settings.";
@@ -46,6 +46,7 @@
 "insufficientStorage" = "Not enough storage to record audio.";
 "playbackFailed" = "Couldn’t play the recording. Try again.";
 "exportFailed" = "Couldn’t prepare the file. Confirm again to retry.";
+"recognitionAccessDenied" = "Allow speech recognition in Settings.";
 "recognitionUnavailable" = "On-device transcription unavailable.";
 "recognitionFailed" = "Transcription interrupted. Review the text.";
 "recognitionTimedOut" = "Transcription timed out. Review the text.";

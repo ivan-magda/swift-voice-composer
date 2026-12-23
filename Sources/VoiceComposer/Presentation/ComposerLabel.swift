@@ -50,6 +50,7 @@ enum ComposerLabel: String {
   case insufficientStorage
   case playbackFailed
   case exportFailed
+  case recognitionAccessDenied
   case recognitionUnavailable
   case recognitionFailed
   case recognitionTimedOut
@@ -73,6 +74,7 @@ extension VoiceComposerError {
     case .insufficientStorage: .insufficientStorage
     case .playbackFailed: .playbackFailed
     case .exportFailed: .exportFailed
+    case .recognitionAccessDenied: .recognitionAccessDenied
     case .recognitionUnavailable: .recognitionUnavailable
     case .recognitionFailed: .recognitionFailed
     case .recognitionTimedOut: .recognitionTimedOut

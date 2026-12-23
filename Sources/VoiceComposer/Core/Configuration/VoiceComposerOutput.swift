@@ -32,6 +32,7 @@ public enum VoiceComposerError: Error, Equatable, Sendable {
   case playbackFailed
   case exportFailed
 
+  case recognitionAccessDenied
   case recognitionUnavailable
   case recognitionFailed
   case recognitionTimedOut
