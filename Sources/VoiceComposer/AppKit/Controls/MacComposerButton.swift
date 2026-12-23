@@ -8,8 +8,10 @@
     enum Style: Equatable {
       /// Stands on its own above the card.
       case standalone
-      /// Carries the accent of the theme or the red of the recording.
+      /// Carries the accent of the theme.
       case prominent(NSColor)
+      /// The plain system red. Tinted glass turns it harsher than on the iPhone.
+      case recording
       /// Stands on the card and shows its edge only under the pointer.
       case quiet
       case outlined
@@ -90,13 +92,13 @@
 
     override func mouseEntered(with event: NSEvent) {
       hovering = true
-      updateHighlight()
+      updateFill()
       respond(pressed: false)
     }
 
     override func mouseExited(with event: NSEvent) {
       hovering = false
-      updateHighlight()
+      updateFill()
       respond(pressed: false)
     }
 
@@ -128,9 +130,9 @@
     }
 
     private func applyBezel(_ style: Style) {
-      isBordered = style != .quiet
+      isBordered = ![.quiet, .recording].contains(style)
       contentTintColor = isBordered ? nil : .labelColor
-      updateHighlight()
+      updateFill()
 
       var tint: NSColor?
       if case .prominent(let color) = style {
@@ -153,14 +155,35 @@
       bezelColor = tint
     }
 
-    /// A borderless button on the card shows its extent under the pointer.
-    private func updateHighlight() {
-      let highlighted = hovering && isEnabled && !isBordered
+    /// A quiet button on the card shows its extent under the pointer.
+    private func updateFill() {
+      var fill: NSColor?
+      if look?.style == .recording {
+        fill = .systemRed
+      } else if hovering && isEnabled && !isBordered {
+        fill = .labelColor.withAlphaComponent(0.08)
+      }
+
       layer?.cornerRadius = bounds.height / 2
       effectiveAppearance.performAsCurrentDrawingAppearance {
-        let fill = NSColor.labelColor.withAlphaComponent(0.08).cgColor
-        layer?.backgroundColor = highlighted ? fill : nil
+        layer?.backgroundColor = fill?.cgColor
       }
+    }
+
+    override func layout() {
+      super.layout()
+      updateFill()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+      super.viewDidChangeEffectiveAppearance()
+      updateFill()
+    }
+
+    /// The panel moves the focus for the shortcuts. A ring helps only those who use the keyboard.
+    override func becomeFirstResponder() -> Bool {
+      focusRingType = window?.currentEvent?.type == .keyDown ? .default : .none
+      return super.becomeFirstResponder()
     }
 
     override func keyDown(with event: NSEvent) {
@@ -237,6 +260,8 @@
       copy.isEnabled = isEnabled
       copy.setAccessibilityElement(false)
       copy.frame = frame
+      copy.look = look
+      copy.updateFill()
 
       for case let glyph as CaptureGlyph in subviews {
         copy.addSubview(glyph.still())
@@ -251,7 +276,7 @@
   extension ComposerButton {
     private func resetResponse() {
       hovering = false
-      updateHighlight()
+      updateFill()
       layer?.removeAnimation(forKey: "composerPress")
       layer?.transform = CATransform3DIdentity
     }

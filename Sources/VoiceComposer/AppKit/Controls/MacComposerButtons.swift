@@ -63,7 +63,7 @@
         style = .quiet
       case .pause:
         symbol = nil
-        style = .prominent(.systemRed)
+        style = .recording
       case .resume:
         symbol = nil
         style = .quiet
