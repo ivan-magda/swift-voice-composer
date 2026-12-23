@@ -104,7 +104,11 @@
         #expect(!tools[..<index].contains { $0.frame.intersects(tool.frame) })
       }
     }
+  }
 
+  // MARK: - Surface
+
+  extension PanelSizingTests {
     private func makeSurface(width: CGFloat) -> ComposerSurface {
       ComposerSurface(frame: CGRect(x: 0, y: 0, width: width, height: 700))
     }

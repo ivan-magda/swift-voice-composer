@@ -173,7 +173,8 @@
     }
 
     func hideInsertionPoint(_ hide: Bool) {
-      insertionPointColor = hide ? .clear : theme.tint == nil ? .textColor : theme.mainColor
+      let visible = theme.tint == nil ? .textColor : theme.mainColor
+      insertionPointColor = hide ? .clear : visible
     }
 
     func replaceValue(_ text: String) {

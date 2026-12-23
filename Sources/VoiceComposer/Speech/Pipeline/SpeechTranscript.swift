@@ -21,7 +21,9 @@ struct SpeechTranscript {
         || (phrase.range.start < range.end && range.start < phrase.range.end)
     }
 
-    guard !text.isEmpty else { return }
+    guard !text.isEmpty else {
+      return
+    }
 
     let position = phrases.firstIndex { $0.range.start > range.start } ?? phrases.endIndex
     phrases.insert(Phrase(range: range, text: text), at: position)

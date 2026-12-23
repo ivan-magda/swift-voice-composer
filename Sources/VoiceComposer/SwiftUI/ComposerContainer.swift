@@ -79,15 +79,15 @@ final class ComposerContainer: ComposerContainerView {
       let position = convert(bounds.origin, to: nil).y
       let lifted = lastPosition.map { $0 != position } ?? false
       lastPosition = position
+
       guard lifted, UIView.inheritedAnimationDuration == 0 else {
         return
       }
 
-      for view in subviews {
-        for layer in [view.layer] + view.subviews.map(\.layer) {
-          layer.removeAnimation(forKey: "position")
-          layer.removeAnimation(forKey: "bounds.size")
-        }
+      let moving = subviews + subviews.flatMap(\.subviews)
+      for view in moving {
+        view.layer.removeAnimation(forKey: "position")
+        view.layer.removeAnimation(forKey: "bounds.size")
       }
     }
   }
@@ -108,6 +108,7 @@ extension ComposerContainer {
       guard self?.measuredHeight == height else {
         return
       }
+
       self?.inset?.wrappedValue = height
     }
   }

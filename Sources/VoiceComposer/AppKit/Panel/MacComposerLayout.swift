@@ -48,7 +48,11 @@
       super.viewDidChangeEffectiveAppearance()
       updateColors()
     }
+  }
 
+  // MARK: - Colors
+
+  extension PanelCard {
     private func updateColors() {
       effectiveAppearance.performAsCurrentDrawingAppearance {
         let background: NSColor = isPlayer ? playerColor : .textBackgroundColor

@@ -60,7 +60,11 @@ struct InkBitmap {
     let narrow = blurred(by: [1], scale: scale)
     return wide + narrow + [image]
   }
+}
 
+// MARK: - Blur
+
+extension InkBitmap {
   private func blurred(by radii: [CGFloat], scale: CGFloat) -> [CGImage] {
     guard let input = Self.context(for: frame.size, scale: scale) else {
       return []

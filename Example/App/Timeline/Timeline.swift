@@ -33,7 +33,9 @@ struct Timeline: View {
       .scrollDismissesKeyboard(.interactively)
       .accessibilityIdentifier("demo.timeline")
       .task(id: document.entries.last?.id) {
-        guard let last = document.entries.last else { return }
+        guard let last = document.entries.last else {
+          return
+        }
 
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
           scroll.scrollTo(last.id, anchor: .bottom)

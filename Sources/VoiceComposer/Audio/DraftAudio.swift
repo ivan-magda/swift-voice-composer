@@ -104,6 +104,7 @@ final class DraftAudio {
       guard capture === take else {
         throw take.access.stopError
       }
+
       pause()
       throw failure(error, fallback: .recordingFailed)
     }
@@ -262,6 +263,7 @@ extension DraftAudio {
       guard playback === attempt else {
         throw attempt.access.stopError
       }
+
       stopPlayback()
       throw failure(error, fallback: .playbackFailed)
     }

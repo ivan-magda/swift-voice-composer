@@ -34,6 +34,24 @@
       }
     }
 
+    func stop() {
+      clock.stop()
+      target?.alpha = 1
+      if let outline, target?.layer.mask === outline {
+        target?.layer.mask = nil
+      }
+      outline = nil
+      target = nil
+      origin = nil
+      shape?.removeFromSuperview()
+      shape = nil
+      start = nil
+    }
+  }
+
+  // MARK: - Flight
+
+  extension ComposerDrop {
     private func tick(_ flight: DropFlight, at timestamp: CFTimeInterval) {
       guard let source = origin, let destination = target, !destination.isHidden,
         destination.window != nil, !UIAccessibility.isReduceMotionEnabled
@@ -52,20 +70,6 @@
       } else {
         sample(flight, from: source, to: destination, elapsed: elapsed)
       }
-    }
-
-    func stop() {
-      clock.stop()
-      target?.alpha = 1
-      if let outline, target?.layer.mask === outline {
-        target?.layer.mask = nil
-      }
-      outline = nil
-      target = nil
-      origin = nil
-      shape?.removeFromSuperview()
-      shape = nil
-      start = nil
     }
   }
 

@@ -113,8 +113,8 @@
     }
 
     func updateBorder() {
-      let contrast = traitCollection.accessibilityContrast == .high
-      layer.borderWidth = reviewing ? 0 : contrast ? 1.5 : 0.5
+      let outline: CGFloat = traitCollection.accessibilityContrast == .high ? 1.5 : 0.5
+      layer.borderWidth = reviewing ? 0 : outline
       layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
     }
 

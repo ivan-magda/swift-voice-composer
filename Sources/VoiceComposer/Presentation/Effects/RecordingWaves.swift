@@ -30,6 +30,7 @@ final class RecordingWaves {
       stop()
       return
     }
+
     guard active || clock.isRunning else {
       return
     }
@@ -46,11 +47,15 @@ final class RecordingWaves {
 
     envelope.update(level: CGFloat(level), active: active)
     clock.start(in: surface) { [weak self, weak button, weak surface] now in
-      guard let self else { return }
+      guard let self else {
+        return
+      }
+
       guard let button, let surface, canDraw(button, surface) else {
         stop()
         return
       }
+
       advance(now, button: button)
     }
   }
@@ -76,7 +81,9 @@ extension RecordingWaves {
   }
 
   private func canDraw(_ button: MotionView, _ surface: MotionView) -> Bool {
-    guard let window = surface.window, !reduced else { return false }
+    guard let window = surface.window, !reduced else {
+      return false
+    }
     #if os(macOS)
       return !button.isHiddenOrHasHiddenAncestor && window.occlusionState.contains(.visible)
     #else
@@ -187,7 +194,11 @@ private struct RadialWave {
     }
     return outline(points)
   }
+}
 
+// MARK: - Outline
+
+extension RadialWave {
   private func amplitude(_ index: Int, at cycle: CGFloat) -> CGFloat {
     0.96 + 0.055 * sin(CGFloat(index) * 4.12 + cycle * 2.37)
       + 0.028 * cos(CGFloat(index) * 1.32 - cycle * 3.1)

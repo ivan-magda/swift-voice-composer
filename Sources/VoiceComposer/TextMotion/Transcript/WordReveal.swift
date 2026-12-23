@@ -47,6 +47,7 @@ struct WordReveal {
       guard let birth = births[origin], now < birth + Self.focus + Self.cooling else {
         return nil
       }
+
       return Arrival(range: range, birth: birth)
     }
   }

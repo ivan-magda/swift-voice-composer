@@ -96,7 +96,11 @@
         copy.removeFromSuperview()
       }
     }
+  }
 
+  // MARK: - Fade
+
+  extension Departures {
     private func fade(_ copy: NSView, rises: Bool, shrinks: Bool) {
       guard let layer = copy.layer else {
         copy.removeFromSuperview()

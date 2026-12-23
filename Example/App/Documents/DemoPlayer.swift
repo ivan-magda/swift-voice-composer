@@ -13,7 +13,9 @@ final class DemoPlayer: NSObject, ObservableObject {
   func toggle(_ recording: DemoRecording) {
     let shouldPlay = playing != recording.url
     stop()
-    guard shouldPlay else { return }
+    guard shouldPlay else {
+      return
+    }
 
     do {
       #if !os(macOS)
@@ -45,14 +47,18 @@ final class DemoPlayer: NSObject, ObservableObject {
 
 extension DemoPlayer: AVAudioPlayerDelegate {
   func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-    guard player === self.player else { return }
+    guard player === self.player else {
+      return
+    }
 
     stop()
     failed = !flag
   }
 
   func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
-    guard player === self.player else { return }
+    guard player === self.player else {
+      return
+    }
 
     stop()
     failed = true

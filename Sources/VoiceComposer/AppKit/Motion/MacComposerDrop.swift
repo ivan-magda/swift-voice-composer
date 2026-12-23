@@ -62,7 +62,11 @@
       source = nil
       isHidden = true
     }
+  }
 
+  // MARK: - Flight
+
+  extension ComposerDrop {
     private func render(at time: CFTimeInterval) {
       guard let source, let destination, !destination.isHidden, window != nil,
         !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,

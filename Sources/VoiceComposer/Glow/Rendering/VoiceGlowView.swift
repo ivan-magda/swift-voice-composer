@@ -180,7 +180,9 @@ extension VoiceGlowView {
 
   private func render(at timestamp: CFTimeInterval, reduced: Bool) {
     #if os(macOS)
-      guard let layer else { return }
+      guard let layer else {
+        return
+      }
     #endif
     // A single still frame has no motion to follow, so it takes the final size.
     let size = reduced ? bounds.size : layer.presentation()?.bounds.size ?? bounds.size
@@ -255,7 +257,9 @@ extension VoiceGlowView {
     #else
       var current: UIView? = self
       while let view = current {
-        if view.isHidden || view.alpha < 0.01 { return false }
+        if view.isHidden || view.alpha < 0.01 {
+          return false
+        }
         current = view.superview
       }
       return window.bounds.intersects(convert(bounds, to: window))

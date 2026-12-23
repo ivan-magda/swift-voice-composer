@@ -46,9 +46,11 @@ enum PlaybackEnd {
   case failed(VoiceComposerError)
 
   init(_ error: any Error) {
-    self =
-      error is CancellationError
-      ? .interrupted : .failed(error as? VoiceComposerError ?? .playbackFailed)
+    if error is CancellationError {
+      self = .interrupted
+    } else {
+      self = .failed(error as? VoiceComposerError ?? .playbackFailed)
+    }
   }
 }
 

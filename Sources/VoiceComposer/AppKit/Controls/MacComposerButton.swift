@@ -161,7 +161,11 @@
       }
       return copy
     }
+  }
 
+  // MARK: - Press response
+
+  extension ComposerButton {
     private func resetResponse() {
       hovering = false
       layer?.removeAnimation(forKey: "composerPress")
@@ -174,7 +178,8 @@
       }
 
       let from = layer.presentation()?.transform.m11 ?? layer.transform.m11
-      let target: CGFloat = pressed ? 0.91 : (hovering ? 1.036 : 1)
+      let rest: CGFloat = hovering ? 1.036 : 1
+      let target = pressed ? 0.91 : rest
       let values = rebound ? [from, target + 0.045, target] : [from, target]
       let transforms = values.map { layer.centeredScale($0) }
       CATransaction.begin()
@@ -250,6 +255,7 @@
       capture.isHidden = state.stage == .editing
       let label: ComposerLabel
       let symbol: String?
+      var tint: NSColor? = state.configuration.theme.mainColor
       switch state.stage {
       case .preparing:
         label = .cancel
@@ -258,10 +264,12 @@
       case .recording:
         label = .pause
         symbol = nil
+        tint = .systemRed
         capture.isEnabled = true
       case .reviewing, .finishing:
         label = .resume
         symbol = nil
+        tint = nil
         capture.isEnabled = state.canResume
       default:
         label = .start
@@ -274,8 +282,7 @@
         symbol,
         label: label.title,
         title: state.mode == .audioOnly && state.stage == .idle ? label.title : "",
-        tint: state.stage == .recording
-          ? .systemRed : state.showsPlayer ? nil : state.configuration.theme.mainColor
+        tint: tint
       )
     }
 

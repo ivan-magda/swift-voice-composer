@@ -83,6 +83,7 @@ struct TextGeometry {
   func word(in rect: CGRect) -> InkBitmap? {
     let box = rect.integral
     let middle = rect.midY - origin.y
+
     // Empty room around the glyphs, so a blurred word spreads instead of ending at its box.
     return InkBitmap.render(box.insetBy(dx: -6, dy: -6), scale: scale) { context in
       context.clip(to: box)
@@ -137,7 +138,8 @@ struct TextGeometry {
       return []
     }
 
-    return text.indices.filter { String(text[$0]).hasColorGlyphs }.flatMap { index in
+    let emoji = text.indices.filter { String(text[$0]).hasColorGlyphs }
+    return emoji.flatMap { index in
       let range = NSRange(index...index, in: text)
       return textRange(range).map(rectangles) ?? []
     }

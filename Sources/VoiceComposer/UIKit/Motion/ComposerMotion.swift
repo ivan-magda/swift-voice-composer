@@ -40,7 +40,10 @@
         controlPoint1: CGPoint(x: 0.25, y: 0.2),
         controlPoint2: CGPoint(x: 0.15, y: 1)
       ) { [weak self] in
-        guard let self else { return }
+        guard let self else {
+          return
+        }
+
         self.setNeedsLayout()
         self.layoutIfNeeded()
       }

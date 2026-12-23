@@ -67,6 +67,7 @@ final class TranscriptMotion {
       guard !Task.isCancelled else {
         return
       }
+
       self?.sweepEpoch = nil
       self?.requestLayout()
     }
@@ -85,8 +86,10 @@ final class TranscriptMotion {
 
     let restoringOriginal = !transcript && !listening && !provisional
     let improved = restoringOriginal && words != previous
+
     let now = CACurrentMediaTime()
     let old = improved ? InkDeparture(field, revealing: plan, at: now) : nil
+
     if !transcript {
       let entrance = plan.notBefore
       cancel()
@@ -122,16 +125,20 @@ final class TranscriptMotion {
     }
 
     let now = CACurrentMediaTime()
-    let returns = (returning || suggestionID != nil) && !value.isEmpty && field.plainText != value
+    let replaces = !value.isEmpty && field.plainText != value
+    let returns = replaces && (returning || suggestionID != nil)
     let old = returns ? InkDeparture(field, revealing: plan, at: now) : nil
+
     cancel()
     field.replaceValue(value)
+
     if let old {
       departure = old
       cooling = value
       plan.refocus(value, at: now + 0.12)
       scheduleSettlement()
     }
+
     requestLayout()
   }
 
@@ -185,6 +192,7 @@ final class TranscriptMotion {
       guard !Task.isCancelled, let self else {
         return
       }
+
       let notify = onVisible
       onVisible = nil
       readiness = nil
@@ -204,18 +212,6 @@ final class TranscriptMotion {
     completion()
   }
 
-  /// The words can be read, so the panel returns to work while their color cools.
-  private func concludeSuggestion() {
-    let notify = completion
-    completion = nil
-    suggestionID = nil
-    cooling = field?.plainText
-    field?.hideInsertionPoint(false)
-    scheduleSettlement()
-    requestLayout()
-    notify?()
-  }
-
   func cancel() {
     readiness?.cancel()
     readiness = nil
@@ -233,6 +229,22 @@ final class TranscriptMotion {
     plan = WordReveal()
     clearOverlay()
     field?.hideInsertionPoint(false)
+  }
+}
+
+// MARK: - Suggestion
+
+extension TranscriptMotion {
+  /// The words can be read, so the panel returns to work while their color cools.
+  private func concludeSuggestion() {
+    let notify = completion
+    completion = nil
+    suggestionID = nil
+    cooling = field?.plainText
+    field?.hideInsertionPoint(false)
+    scheduleSettlement()
+    requestLayout()
+    notify?()
   }
 }
 
@@ -307,6 +319,7 @@ extension TranscriptMotion {
     guard overlay != nil else {
       return
     }
+
     overlay?.removeFromSuperlayer()
     overlay = nil
     drawnViewport = nil
@@ -361,7 +374,8 @@ extension TranscriptMotion {
       return
     }
 
-    let covered = InkWords(plan: plan, text: field.plainText, geometry: geometry).paint(in: parent)
+    let words = InkWords(plan: plan, text: field.plainText, geometry: geometry)
+    let covered = words.paint(in: parent)
     guard !covered.isEmpty else {
       return
     }

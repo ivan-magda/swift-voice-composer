@@ -25,7 +25,10 @@ final class DustRenderer {
 
   /// Compile once while recording, without making the transition wait on Metal.
   static func prepare() {
-    guard !didRequestPipeline else { return }
+    guard !didRequestPipeline else {
+      return
+    }
+
     didRequestPipeline = true
     Task {
       pipeline = await Pipeline.compile()
@@ -68,10 +71,14 @@ final class DustRenderer {
       request = frame
       return idle
     }
-    guard submit else { return }
+    guard submit else {
+      return
+    }
 
     worker.async { [weak self, pending, shader, surface, presented] in
-      guard self != nil else { return }
+      guard self != nil else {
+        return
+      }
 
       let drawable = surface.layer.nextDrawable()
       let latest = pending.withLock { request in
@@ -86,7 +93,10 @@ final class DustRenderer {
 
       if !presented {
         buffer.addCompletedHandler { [weak self] command in
-          guard command.status == .completed else { return }
+          guard command.status == .completed else {
+            return
+          }
+
           Task { @MainActor in
             self?.presented = true
           }
@@ -169,7 +179,9 @@ extension DustRenderer {
       texture: any MTLTexture,
       into drawable: any CAMetalDrawable
     ) -> (any MTLCommandBuffer)? {
-      guard let buffer = queue.makeCommandBuffer() else { return nil }
+      guard let buffer = queue.makeCommandBuffer() else {
+        return nil
+      }
 
       let pass = MTLRenderPassDescriptor()
       pass.colorAttachments[0].texture = drawable.texture

@@ -121,7 +121,8 @@ struct GlowEnvelope {
       time: timeInSweep,
       once: processingSince == nil
     )
-    let sweep = processingSince == nil ? (paused == nil ? 0 : 0.35) : processing
+    let rest = paused == nil ? 0 : 0.35
+    let sweep = processingSince == nil ? rest : processing
 
     return GlowFrame(
       field: SIMD4(Float(size.width), Float(size.height), Float(edge.radius), Float(Self.margin)),

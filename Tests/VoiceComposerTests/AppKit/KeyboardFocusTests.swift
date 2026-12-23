@@ -54,6 +54,7 @@
       // given
       let fixture = try ComposerWindow()
       fixture.window.isReleasedWhenClosed = false
+
       fixture.bar.text = "hello "
       fixture.surface.field.setMarkedText(
         "nihon",

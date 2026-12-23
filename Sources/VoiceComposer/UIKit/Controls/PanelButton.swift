@@ -153,7 +153,11 @@
       glyph.showMicrophone(state.showsPlayer, animated: changing && isPresentedInPanel)
       lastStage = state.stage
     }
+  }
 
+  // MARK: - Cooling
+
+  extension CaptureButton {
     /// The new style applies at once. The recording red cools down over it, below the glyph.
     /// Pressed glass is larger than the button by an unknown amount, so the red has no hard edge.
     private func coolDown() {

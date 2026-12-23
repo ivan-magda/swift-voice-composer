@@ -147,7 +147,9 @@ final class DemoDocument: ObservableObject {
     }
 
     func toggleInput() {
-      guard session.phase == .idle, !session.hasDraft else { return }
+      guard session.phase == .idle, !session.hasDraft else {
+        return
+      }
 
       usesSample.toggle()
       session = usesSample ? makeDemoSession() : VoiceComposerSession()

@@ -77,14 +77,18 @@ extension AudioCaptureTests {
       return nil
     }
 
-    // then
-    await #expect(throws: CancellationError.self) {
-      // when
-      try await audio.play(from: 0, management: interrupting) { _ in
-      } onEnd: { _ in
-        Issue.record("Playback has not started")
-      }
+    // when
+    let failure = await #expect(throws: (any Error).self) {
+      try await audio.play(
+        from: 0,
+        management: interrupting,
+        onProgress: { _ in },
+        onEnd: { _ in Issue.record("Playback has not started") }
+      )
     }
+
+    // then
+    #expect(failure is CancellationError)
   }
 
   @Test

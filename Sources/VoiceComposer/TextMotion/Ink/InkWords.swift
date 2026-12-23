@@ -28,6 +28,7 @@ struct InkWords {
         }
 
         covered.append(rect)
+
         if colored {
           InkLayers.picture(word, born: arrival.birth, in: parent)
         } else {
@@ -35,9 +36,14 @@ struct InkWords {
         }
       }
     }
+
     return covered
   }
+}
 
+// MARK: - Ink
+
+extension InkWords {
   private func paint(
     _ word: InkBitmap,
     _ arrival: WordReveal.Arrival,

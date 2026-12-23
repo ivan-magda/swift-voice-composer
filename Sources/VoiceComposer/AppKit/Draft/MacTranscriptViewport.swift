@@ -57,7 +57,11 @@
         ScrollFade.slide(lines, by: distance)
       }
     }
+  }
 
+  // MARK: - Edge fade
+
+  extension TranscriptViewport {
     @objc private func updateFade() {
       guard let layer else {
         return

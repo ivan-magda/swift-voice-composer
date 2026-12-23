@@ -42,6 +42,7 @@ final class SegmentWriter {
     guard maximumFrames > 0 else {
       throw VoiceComposerError.recordingLimitReached
     }
+
     guard sampleRate > 0, sampleRate.isFinite,
       let inputFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)
     else {
@@ -67,6 +68,7 @@ final class SegmentWriter {
       guard let converter = AVAudioConverter(from: inputFormat, to: file.processingFormat) else {
         throw VoiceComposerError.audioInputUnavailable
       }
+
       self.converter = converter
     }
   }
@@ -96,6 +98,7 @@ final class SegmentWriter {
     guard let converter, !reachedLimit else {
       return []
     }
+
     return try convert(nil, using: converter)
   }
 
@@ -133,6 +136,7 @@ extension SegmentWriter {
     else {
       throw VoiceComposerError.recordingFailed
     }
+
     return buffer
   }
 

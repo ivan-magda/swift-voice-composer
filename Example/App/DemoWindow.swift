@@ -46,11 +46,16 @@ struct DemoWindow: View {
         }
         #if DEBUG
           .task {
-            guard startSample else { return }
+            guard startSample else {
+              return
+            }
+
             startSample = false
 
             await Task.yield()
-            guard !Task.isCancelled, document.usesSample else { return }
+            guard !Task.isCancelled, document.usesSample else {
+              return
+            }
 
             startDemoRecording(document.session)
           }

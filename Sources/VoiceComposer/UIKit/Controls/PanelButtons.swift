@@ -229,7 +229,8 @@
       style.cornerStyle = .capsule
       style.image = symbol.isEmpty ? nil : UIImage(systemName: symbol)
       let font = UIFont.preferredFont(forTextStyle: title == nil ? .body : .footnote)
-      let symbolSize = min(title != nil ? 17 : plain ? 14 : 22, font.pointSize)
+      let bareSize: CGFloat = plain ? 14 : 22
+      let symbolSize = min(title == nil ? bareSize : 17, font.pointSize)
       style.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
         pointSize: symbolSize,
         weight: .semibold

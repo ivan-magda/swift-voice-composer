@@ -56,6 +56,7 @@ struct MicrophoneInput: Sendable {
     guard let samples = try await chunks.first(where: { _ in true }) else {
       throw CancellationError()
     }
+
     return samples
   }
 

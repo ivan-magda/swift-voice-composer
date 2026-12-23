@@ -160,7 +160,11 @@ struct Waveform {
     let separator = Locale.current.decimalSeparator ?? "."
     return time(seconds) + separator + String(Int(max(0, seconds) * 10) % 10)
   }
+}
 
+// MARK: - Interpolation
+
+extension Waveform {
   /// A short phrase has fewer samples than columns. Interpolate instead of drawing steps.
   private static func stretched(_ samples: [Float], columns: Int) -> [CGFloat] {
     (0..<columns).map { column in

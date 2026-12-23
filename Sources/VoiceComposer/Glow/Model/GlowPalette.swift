@@ -61,7 +61,11 @@ struct GlowPalette {
       wake: Self.color(at: 0.25, in: ring)
     )
   }
+}
 
+// MARK: - Ring
+
+extension GlowPalette {
   private static func color(
     at turn: CGFloat,
     in ring: [SIMD4<Float>],

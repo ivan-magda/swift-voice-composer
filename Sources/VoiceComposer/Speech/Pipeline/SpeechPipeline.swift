@@ -56,7 +56,9 @@ final class SpeechPipeline: Sendable {
   }
 
   func append(_ samples: [Float]) {
-    guard !samples.isEmpty else { return }
+    guard !samples.isEmpty else {
+      return
+    }
 
     // A slow download may fill the queue. Never certify a transcript after dropping input.
     if case .dropped = input.yield(samples) {
@@ -88,7 +90,9 @@ actor SpeechProgress {
   }
 
   func update(_ text: String) {
-    guard self.text != text else { return }
+    guard self.text != text else {
+      return
+    }
 
     self.text = text
     output.yield(.partial(text))

@@ -31,7 +31,9 @@ final class WaveformParticles {
       DustRenderer.prepare()
     }
 
-    guard picture != nil else { return }
+    guard picture != nil else {
+      return
+    }
 
     let newTake = recording || state.stage == .preparing
     if state.voice == nil || newTake || reducedMotion {
@@ -51,7 +53,10 @@ final class WaveformParticles {
     }
 
     if canvas == nil {
-      guard install(in: surface, returning: returning) else { return }
+      guard install(in: surface, returning: returning) else {
+        return
+      }
+
       timeline = DustTimeline(
         duration: renderer == nil ? 0.21 : 0.61,
         returning: returning
@@ -66,11 +71,16 @@ final class WaveformParticles {
     }
 
     reanchor(in: surface)
-    guard !clock.isRunning else { return }
+    guard !clock.isRunning else {
+      return
+    }
 
     draw(in: surface)
     clock.start(in: surface, framesPerSecond: 120) { [weak self, weak surface] timestamp in
-      guard let self else { return }
+      guard let self else {
+        return
+      }
+
       guard let surface, visible(surface), !reducedMotion else {
         cancel()
         return
@@ -85,7 +95,9 @@ final class WaveformParticles {
   }
 
   func reanchor(in surface: ComposerSurface) {
-    guard canvas != nil else { return }
+    guard canvas != nil else {
+      return
+    }
 
     if timeline.returning {
       let player = surface.dustSource
@@ -100,7 +112,9 @@ final class WaveformParticles {
 extension WaveformParticles {
   private func install(in surface: ComposerSurface, returning: Bool) -> Bool {
     let source = surface.dustSource
-    guard source.bounds.width >= 1, source.bounds.height >= 1 else { return false }
+    guard source.bounds.width >= 1, source.bounds.height >= 1 else {
+      return false
+    }
 
     anchor = source.convert(source.bounds, to: surface)
     surfaceBounds = surface.bounds
@@ -108,7 +122,9 @@ extension WaveformParticles {
       picture = surface.snapshotPlayer()
     }
 
-    guard let picture, let parent = surface.dustParent else { return false }
+    guard let picture, let parent = surface.dustParent else {
+      return false
+    }
 
     let stage = CALayer()
     stage.bounds.size = anchor.size
@@ -161,7 +177,9 @@ extension WaveformParticles {
     if let renderer {
       // The two exact endpoints are a static snapshot and an empty layer.
       // Allocate a drawable only once the display link advances into the sweep.
-      guard timeline.position > 0 && timeline.position < timeline.duration else { return }
+      guard timeline.position > 0 && timeline.position < timeline.duration else {
+        return
+      }
 
       renderer.draw(at: timeline.position)
       if renderer.presented {
@@ -216,14 +234,19 @@ extension WaveformParticles {
   }
 
   private func visible(_ surface: ComposerSurface) -> Bool {
-    guard let window = surface.window else { return false }
+    guard let window = surface.window else {
+      return false
+    }
 
     #if os(macOS)
       return window.occlusionState.contains(.visible) && !surface.isHiddenOrHasHiddenAncestor
     #else
       var ancestor: UIView? = surface
       while let view = ancestor {
-        guard !view.isHidden, view.alpha > 0.01 else { return false }
+        guard !view.isHidden, view.alpha > 0.01 else {
+          return false
+        }
+
         ancestor = view.superview
       }
       return window.bounds.intersects(surface.convert(surface.bounds, to: window))

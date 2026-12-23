@@ -124,6 +124,7 @@ struct ComposerStateTests {
       Issue.record("Expected the player to start")
       return
     }
+
     state.send(.action(.player(.playbackStarted(player))))
 
     // when

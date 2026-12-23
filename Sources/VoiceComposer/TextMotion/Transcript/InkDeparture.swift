@@ -20,7 +20,11 @@ struct InkDeparture {
 
     // Words that have not arrived yet were never seen and must not flash on their way out.
     let now = CACurrentMediaTime()
-    let unseen = plan.arrivals.filter { $0.birth > now }.compactMap { geometry.textRange($0.range) }
+    let unseen =
+      plan.arrivals
+      .filter { $0.birth > now }
+      .compactMap { geometry.textRange($0.range) }
+
     // The panel can change outside a layout pass, where text would take a default appearance.
     var bitmap: InkBitmap?
     #if os(macOS)
@@ -32,6 +36,7 @@ struct InkDeparture {
         bitmap = geometry.bitmap()
       }
     #endif
+
     guard let bitmap else {
       return nil
     }

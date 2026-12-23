@@ -178,6 +178,7 @@ extension AudioAccess {
     guard let answer else {
       throw CancellationError()
     }
+
     return answer
   }
 

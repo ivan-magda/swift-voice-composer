@@ -218,7 +218,11 @@
       add(fade, forKey: "composerEntrance")
       CATransaction.commit()
     }
+  }
 
+  // MARK: - Orbit
+
+  extension SubmissionRim {
     private func orbit() {
       let head = CABasicAnimation(keyPath: "strokeEnd")
       head.fromValue = 0.17

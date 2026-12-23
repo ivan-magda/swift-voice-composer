@@ -12,6 +12,7 @@
     }
 
     private let visible: Set<UIView>
+    /// Buttons that stay on screen but turn into another control.
     private let replaced: Set<UIView>
     private let departures: [Departure]
 
@@ -21,14 +22,17 @@
 
       // With direct actions the same button sends audio, then the edited text.
       let next = surface.state
-      let changesMeaning = previous.usesDirectActions && previous.showsPlayer != next.showsPlayer
+      var replaced: Set<UIView> = []
+      if previous.usesDirectActions && previous.showsPlayer != next.showsPlayer {
+        replaced.insert(surface.actions.submit)
+      }
+
       // Without text the same button is a whole row at rest and a circle while recording.
-      let changesShape =
-        next.mode == .audioOnly && (previous.stage == .idle) != (next.stage == .idle)
-      replaced = Set(
-        (changesMeaning ? [surface.actions.submit] : [])
-          + (changesShape ? [surface.actions.capture] : [])
-      )
+      let startsOrEnds = (previous.stage == .idle) != (next.stage == .idle)
+      if next.mode == .audioOnly && startsOrEnds {
+        replaced.insert(surface.actions.capture)
+      }
+      self.replaced = replaced
 
       // Neither a spoken word nor a keystroke removes a control.
       let leaves =
@@ -204,8 +208,8 @@
           delay = returns ? 0.20 : 0.08
         }
 
-        let row = control === actions.capture && surface.state.stage == .idle
-        let wide = control === surface.status || control === surface.picker || row
+        let isRow = control === actions.capture && surface.state.stage == .idle
+        let wide = isRow || control === surface.status || control === surface.picker
         control.layer.add(.appearance(after: delay), forKey: "composerEntrance")
         control.layer.add(
           .arrival(of: "transform.scale", from: wide ? 0.94 : 0.6, after: delay),
@@ -245,8 +249,8 @@
           copy.layoutIfNeeded()
         }
 
-        let row = view === surface.actions.capture && previous.stage == .idle
-        let whole = clears || view === surface.track || row
+        let isRow = view === surface.actions.capture && previous.stage == .idle
+        let whole = isRow || clears || view === surface.track
         UIView.animate(
           // The field lands where the timeline was.
           withDuration: clears ? 0.24 : 0.16,

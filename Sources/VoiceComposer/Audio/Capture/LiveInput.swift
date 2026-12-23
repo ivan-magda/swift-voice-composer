@@ -73,6 +73,7 @@ struct LiveInput: Sendable {
       guard state.cutoff == nil, !state.active else {
         throw CancellationError()
       }
+
       state.active = true
     }
 
@@ -161,7 +162,11 @@ private struct PacketReader {
       return .recordingFailed
     }
   }
+}
 
+// MARK: - Batches
+
+extension PacketReader {
   private mutating func append(
     _ packet: VCInputPacket,
     samples: [Float],
@@ -196,6 +201,7 @@ private struct PacketReader {
     guard case .enqueued = output.yield(pending) else {
       throw VoiceComposerError.recordingFailed
     }
+
     pending.removeAll(keepingCapacity: false)
   }
 }
