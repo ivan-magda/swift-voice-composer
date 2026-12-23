@@ -17,6 +17,7 @@ public enum SubmissionMode: Sendable, Equatable {
 
 /// What the buttons that confirm a result show. VoiceOver always reads the full action.
 public enum SubmitButtonStyle: Sendable, Equatable {
+  /// On the Mac, where both buttons share a row, the secondary one keeps its title.
   case iconOnly
 
   /// Adds a short title where it fits.
@@ -65,7 +66,7 @@ public struct AudioSessionGrant: Sendable {
   }
 }
 
-/// Options for a composer. The default offers both formats with text selected.
+/// Options for a composer. The default offers both formats, with text as the primary one.
 public struct VoiceComposerConfiguration: Sendable {
   public var submissionMode: SubmissionMode = .textAndAudio(primary: .text)
   public var submitButtonStyle: SubmitButtonStyle = .iconOnly

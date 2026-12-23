@@ -32,17 +32,7 @@
       defer { NSGraphicsContext.restoreGraphicsState() }
       NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
 
-      let font = ComposerButton.playbackFont
-      track.drawIgnited(
-        in: playback.bounds,
-        digits: NSAttributedString(
-          string: buttons.play.title.trimmingCharacters(in: .whitespaces),
-          attributes: [.font: font, .foregroundColor: NSColor.white]
-        ),
-        // Playback stops before the player leaves.
-        symbol: NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)?
-          .withSymbolConfiguration(.init(paletteColors: [.white]))
-      )
+      track.drawIgnited(in: playback.bounds, over: buttons.play)
       return context.makeImage()
     }
   }

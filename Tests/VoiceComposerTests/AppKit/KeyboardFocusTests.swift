@@ -88,28 +88,6 @@
       play.performClick(nil)
       #expect(fixture.session.state.playback == .stopped)
     }
-  }
-
-  // MARK: - Host
-
-  extension KeyboardFocusTests {
-    private func addDocument(to fixture: ComposerWindow) -> NSTextView {
-      let document = NSTextView(usingTextLayoutManager: true)
-      document.frame = NSRect(x: 0, y: 500, width: 200, height: 50)
-      fixture.content.addSubview(document)
-      fixture.window.recalculateKeyViewLoop()
-      return document
-    }
-  }
-
-  /// Keeps the submission pending until the test decides.
-  private final class Receiver: VoiceComposerViewDelegate {
-    func voiceComposerView(
-      _ view: VoiceComposerView,
-      submit output: VoiceComposerOutput
-    ) async throws {
-      try await Task.sleep(for: .seconds(60))
-    }
 
     @Test(arguments: [MessageFormat.text, .audio])
     func returnSendsAFormatOnlyWhileThePanelHasTheFocus(format: MessageFormat) throws {
@@ -120,7 +98,11 @@
       let document = NSTextView(usingTextLayoutManager: true)
       fixture.content.addSubview(document)
       try fixture.review()
-      let event = try returnKey(format == .text ? .command : [.command, .option])
+      let event = try key(
+        "\r",
+        code: 36,
+        modifiers: format == .text ? .command : [.command, .option]
+      )
 
       // when
       fixture.window.makeFirstResponder(document)
@@ -151,7 +133,9 @@
 
       // when
       fixture.surface.buttons.capture.performClick(nil)
-      let handled = fixture.surface.performKeyEquivalent(with: try returnKey(.command))
+      let handled = fixture.surface.performKeyEquivalent(
+        with: try key("\r", code: 36, modifiers: .command)
+      )
 
       // then
       #expect(handled)
@@ -159,21 +143,62 @@
     }
 
     @Test
-    func escapeStopsListeningAndKeepsTheRecording() throws {
+    func escapeStopsARecordingStartedFromTheField() throws {
       // given
       let fixture = try ComposerWindow()
+      fixture.window.makeFirstResponder(fixture.surface.field)
       fixture.surface.buttons.capture.performClick(nil)
       try #require(fixture.session.phase == .recording)
 
       // when
-      fixture.surface.buttons.capture.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+      fixture.window.sendEvent(try key("\u{1B}", code: 53))
 
       // then
-      #expect(fixture.session.hasDraft)
       #expect(fixture.session.phase == .reviewing)
     }
 
-    private func returnKey(_ modifiers: NSEvent.ModifierFlags) throws -> NSEvent {
+    @Test
+    func escapeLeavesAPausedRecordingToTheHost() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let host = CancelTarget()
+      let cancel = NSButton(title: "Cancel", target: host, action: #selector(CancelTarget.cancel))
+      cancel.keyEquivalent = "\u{1B}"
+      fixture.content.addSubview(cancel)
+      let escape = try key("\u{1B}", code: 53)
+
+      // when
+      fixture.surface.buttons.capture.performClick(nil)
+      fixture.window.sendEvent(escape)
+      let whileRecording = host.count
+      try #require(fixture.session.phase == .reviewing)
+
+      fixture.window.makeFirstResponder(fixture.surface.buttons.play)
+      fixture.window.sendEvent(escape)
+
+      // then
+      #expect(whileRecording == 0)
+      #expect(host.count == 1)
+      #expect(fixture.session.hasDraft)
+    }
+  }
+
+  // MARK: - Host
+
+  extension KeyboardFocusTests {
+    private func addDocument(to fixture: ComposerWindow) -> NSTextView {
+      let document = NSTextView(usingTextLayoutManager: true)
+      document.frame = NSRect(x: 0, y: 500, width: 200, height: 50)
+      fixture.content.addSubview(document)
+      fixture.window.recalculateKeyViewLoop()
+      return document
+    }
+
+    private func key(
+      _ characters: String,
+      code: UInt16,
+      modifiers: NSEvent.ModifierFlags = []
+    ) throws -> NSEvent {
       try #require(
         NSEvent.keyEvent(
           with: .keyDown,
@@ -182,12 +207,31 @@
           timestamp: 0,
           windowNumber: 0,
           context: nil,
-          characters: "\r",
-          charactersIgnoringModifiers: "\r",
+          characters: characters,
+          charactersIgnoringModifiers: characters,
           isARepeat: false,
-          keyCode: 36
+          keyCode: code
         )
       )
+    }
+  }
+
+  /// Keeps the submission pending until the test decides.
+  private final class Receiver: VoiceComposerViewDelegate {
+    func voiceComposerView(
+      _ view: VoiceComposerView,
+      submit output: VoiceComposerOutput
+    ) async throws {
+      try await Task.sleep(for: .seconds(60))
+    }
+  }
+
+  @MainActor
+  private final class CancelTarget: NSObject {
+    private(set) var count = 0
+
+    @objc func cancel() {
+      count += 1
     }
   }
 #endif

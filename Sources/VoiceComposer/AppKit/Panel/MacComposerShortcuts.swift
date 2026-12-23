@@ -25,14 +25,15 @@
       return true
     }
 
-    /// Escape stops listening and never discards what was said.
-    override func cancelOperation(_ sender: Any?) {
-      switch state.stage {
-      case .preparing, .recording:
-        capture()
-      default:
-        nextResponder?.tryToPerform(#selector(cancelOperation(_:)), with: sender)
+    /// Escape stops listening and never discards what was said. At any other time the key goes
+    /// on to the window, where it can press the Cancel button of the host.
+    override func keyDown(with event: NSEvent) {
+      guard event.keyCode == 53, [.preparing, .recording].contains(state.stage) else {
+        super.keyDown(with: event)
+        return
       }
+
+      capture()
     }
 
     /// Clicking a button does not focus it on the Mac, so a take started with the pointer

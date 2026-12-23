@@ -92,7 +92,8 @@
     }
 
     /// The player in the light of the theme. On the pale card it would fall apart unseen.
-    func drawIgnited(in rect: NSRect, digits: NSAttributedString, symbol: NSImage?) {
+    /// The symbol and the digits stand where the play button shows them.
+    func drawIgnited(in rect: NSRect, over play: ComposerButton) {
       let palette = theme.palette(for: self)
       let colors = (0...6).compactMap { NSColor(cgColor: palette.bar(at: CGFloat($0) / 6)) }
       let capsule = NSBezierPath(
@@ -108,9 +109,20 @@
         NSBezierPath(roundedRect: place, xRadius: 1.25, yRadius: 1.25).fill()
       }
 
-      let middle = rect.midY
-      symbol?.draw(in: NSRect(x: 11, y: middle - 5, width: 9, height: 10))
-      digits.draw(at: NSPoint(x: 25, y: middle - digits.size().height / 2))
+      guard let cell = play.cell as? NSButtonCell else {
+        return
+      }
+
+      // Playback stops before the player leaves.
+      let symbol = ComposerButton.playbackSymbol("play.fill", color: .white)
+      symbol?.draw(in: cell.imageRect(forBounds: play.frame))
+
+      let digits = NSAttributedString(
+        string: play.title,
+        attributes: [.font: ComposerButton.playbackFont, .foregroundColor: NSColor.white]
+      )
+      let title = cell.titleRect(forBounds: play.frame)
+      digits.draw(at: NSPoint(x: title.minX, y: title.midY - digits.size().height / 2))
     }
 
     func disperse(in overlay: ComposerSurface, returning: Bool) {

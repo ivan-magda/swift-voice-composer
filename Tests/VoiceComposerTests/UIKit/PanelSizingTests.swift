@@ -71,6 +71,28 @@
       #expect(buttons.allSatisfy { ($0.configuration?.title != nil) == fits })
     }
 
+    /// Losing the titles in the middle of a take would wrap the words again.
+    @Test func titlesDoNotDependOnTheElapsedTime() throws {
+      // given
+      let surface = makeSurface(width: 375)
+      var state = ComposerState()
+      state.configuration.submitButtonStyle = .titleAndIcon
+      state.configuration.maximumRecordingDuration = 900
+      _ = try state.record()
+
+      // when
+      let columns = [599.0, 601].map { duration in
+        state.voice?.duration = duration
+        surface.display(state)
+        surface.setNeedsLayout()
+        surface.layoutIfNeeded()
+        return surface.field.textContainer.size.width
+      }
+
+      // then
+      #expect(columns[0] == columns[1])
+    }
+
     @Test func aWideAccessoryKeepsItsContentWidth() {
       // given
       let panel = VoiceComposerView(overlayContainer: UIView())

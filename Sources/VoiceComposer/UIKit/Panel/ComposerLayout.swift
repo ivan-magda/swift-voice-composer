@@ -270,7 +270,11 @@
     /// What a titled button would leave for the waveform beside it.
     private var titledTimelineWidth: CGFloat {
       let ends = Metrics.control + Metrics.toolGap + Metrics.gap + Metrics.action
-      return track.timelineWidth(in: rowWidth - ends, beside: titledWidth)
+      return track.timelineWidth(
+        in: rowWidth - ends,
+        beside: titledWidth,
+        limit: state.configuration.maximumRecordingDuration
+      )
     }
 
     /// The buttons inside the card and the player.

@@ -22,7 +22,7 @@ On the Mac the words, the player and the buttons share one card:
 Open [VoiceComposerDemo.xcodeproj](Example/VoiceComposerDemo.xcodeproj). Choose **VoiceComposerDemo** for iPhone or iPad, or **VoiceComposerDemoMac** for Mac. In Debug, the **Sample** input needs neither microphone access nor a downloaded model. Switch to **Use microphone** for live input.
 
 1. Tap the microphone once. The live text grows above the waveform. Tap **Pause** when you're done.
-2. Play, scrub or add another take. Audio can be ready before the last words arrive. The arrow in the card sends the words, the one in the player sends the recording. The filled one is the primary format, text by default.
+2. Play, scrub or add another take. Audio can be ready before the last words arrive. On iPhone and iPad, the arrow in the card sends the words and the one in the player sends the recording. On the Mac, the second button has a title. The filled one is the primary format, text by default.
 3. Tap a word to edit, or request an enhancement. **Restore recording** brings back the original words and audio until your first committed edit. After that, only text remains, even if you undo the edit. **Undo enhancement** restores the text before the most recent suggestion without bringing back discarded audio.
 4. Confirm the result. A failed handoff keeps the draft available for a new attempt.
 
@@ -127,7 +127,7 @@ Set `VoiceComposerConfiguration.submissionMode` before starting the draft.
 | `.textOnly` | Dictate or type. Audio stays local to review. |
 | `.audioOnly` | Record and play without an editor, speech permission or enhancement. |
 
-Use `submitAction = .save` for notes. The default is `.send`. Set `submitButtonStyle = .titleAndIcon` to add short titles where they fit. A draft keeps the formats it started with. Changing the configuration can't silently add an output to that draft.
+Use `submitAction = .save` for notes. The default is `.send`. Set `submitButtonStyle = .titleAndIcon` to add short titles where they fit. On the Mac, the secondary button always has one. A draft keeps the formats it started with. Changing the configuration can't silently add an output to that draft.
 
 ### Theme
 

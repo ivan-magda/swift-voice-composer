@@ -188,6 +188,10 @@
   extension RecordingTrack {
     /// The digits change during playback, but the badge keeps room for the whole duration.
     private var clockWidth: CGFloat {
+      clockWidth(for: duration)
+    }
+
+    private func clockWidth(for duration: TimeInterval) -> CGFloat {
       let digits = Waveform.time(duration) as NSString
       return ceil(digits.size(withAttributes: [.font: clock.font as Any]).width)
     }
@@ -199,8 +203,14 @@
       return CGRect(x: start, y: 0, width: max(1, end - start), height: bounds.height)
     }
 
-    func timelineWidth(in width: CGFloat, beside button: CGFloat) -> CGFloat {
-      width - Self.playWidth - clockWidth - 12 - button - 2 * PanelMetrics.actionInset - 4
+    /// Counts on the longest take the host allows, so the answer holds while the time grows.
+    func timelineWidth(
+      in width: CGFloat,
+      beside button: CGFloat,
+      limit: TimeInterval
+    ) -> CGFloat {
+      let clock = clockWidth(for: min(limit, 5999))
+      return width - Self.playWidth - clock - 12 - button - 2 * PanelMetrics.actionInset - 4
     }
 
     private func positionClocks() {

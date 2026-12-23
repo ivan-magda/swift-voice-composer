@@ -172,12 +172,6 @@
         return
       }
 
-      if event.keyCode == 53 {
-        // A button has no meaning for Escape. The panel does.
-        doCommand(by: #selector(cancelOperation(_:)))
-        return
-      }
-
       super.keyDown(with: event)
     }
 
@@ -189,8 +183,9 @@
       }
 
       if toolTip != label.title {
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        image = Self.playbackSymbol(symbol)
         imagePosition = .imageLeading
+        imageHugsTitle = true
         isBordered = false
         contentTintColor = .labelColor
         font = Self.playbackFont
@@ -201,6 +196,26 @@
       // A narrow space keeps the symbol away from the digits.
       title = "\u{2009}" + time
       setAccessibilityValue(time)
+    }
+
+    /// Play and pause differ in width. On a common canvas they don't move the digits.
+    static func playbackSymbol(_ name: String, color: NSColor = .black) -> NSImage? {
+      let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(.init(paletteColors: [color]))
+      guard let symbol else {
+        return nil
+      }
+
+      let canvas = NSImage(size: NSSize(width: 14, height: 16), flipped: false) { rect in
+        let origin = NSPoint(
+          x: rect.midX - symbol.size.width / 2,
+          y: rect.midY - symbol.size.height / 2
+        )
+        symbol.draw(in: NSRect(origin: origin, size: symbol.size))
+        return true
+      }
+      canvas.isTemplate = color == .black
+      return canvas
     }
 
     /// Looks the same for the length of a fade, but has no action and no identity.
@@ -218,6 +233,7 @@
       copy.font = font
       copy.image = keepsSymbol ? image : nil
       copy.imagePosition = imagePosition
+      copy.imageHugsTitle = imageHugsTitle
       copy.isEnabled = isEnabled
       copy.setAccessibilityElement(false)
       copy.frame = frame
