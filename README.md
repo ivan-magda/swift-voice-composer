@@ -9,9 +9,13 @@ MessagesList()
 
 ![Dictation, enhancement and the return to the recording on an iPhone](docs/demos/voice-composer.webp)
 
+On the Mac the words, the player and the buttons share one card:
+
+![The Mac panel while recording and while playing the paused draft](docs/demos/mac-panel.png)
+
 [Watch the video](docs/demos/voice-composer.mp4) · [Run the sample app](Example/README.md)
 
-**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See [Tested systems](#tested-systems) for what has been run and what still needs a device. The video was recorded on an iPhone 15 Pro Max with the sample's synthesized speech and scripted enhancement.
+**Pre-release.** The package targets iOS and iPadOS 16+ and native macOS 13+. The Mac Catalyst build is experimental. See [Tested systems](#tested-systems) for what has been run and what still needs a device. The video was recorded in the iOS simulator with the sample's synthesized speech and scripted enhancement.
 
 ## Try it locally
 
@@ -21,6 +25,8 @@ Open [VoiceComposerDemo.xcodeproj](Example/VoiceComposerDemo.xcodeproj). Choose 
 2. Play, scrub or add another take. Audio can be ready before the last words arrive. The arrow in the card sends the words, the one in the player sends the recording. The filled one is the primary format, text by default.
 3. Tap a word to edit, or request an enhancement. **Restore recording** brings back the original words and audio until your first committed edit. After that, only text remains, even if you undo the edit. **Undo enhancement** restores the text before the most recent suggestion without bringing back discarded audio.
 4. Confirm the result. A failed handoff keeps the draft available for a new attempt.
+
+On a Mac, or an iPad with a keyboard, ⌘↩ sends the primary format and ⌥⌘↩ the other one. Space plays the recording. Escape stops recording and keeps the draft. These keys work while the panel has the focus, so they never take over your app's own shortcuts.
 
 Typing works without a microphone. Return inserts a newline. Nothing is submitted by releasing a button, pausing, timing out or finishing an animation.
 
@@ -87,6 +93,8 @@ composer.leadingView = attachButton
 bottomStack.addArrangedSubview(composer)
 ```
 
+On the Mac, `leadingView` and `trailingView` stand inside the card. Use controls without a background, up to 28 points tall. On iOS they stand beside the field.
+
 The delegate is weak. Implement `voiceComposerView(_:submit:)` to accept the result. The optional `voiceComposerViewDidChangeText(_:)` and `voiceComposerView(_:didEncounter:)` report editable text changes and component errors. Read and set `composer.text` for the ordinary draft. You can also pass `configuration:` and `session:` to the initializer.
 
 ## Accept a result
@@ -138,7 +146,7 @@ configuration.theme = VoiceComposerTheme(
 )
 ```
 
-`tint` colors the main actions, the player and the caret. White symbols sit on it, so keep the contrast at 4.5:1 or higher. `glow` lists up to eight colors that flow around the card and through new words and the live waveform. Leave it empty to derive the light from the main color. Recording stays red in every theme. You can change the theme while a draft is open.
+`tint` colors the primary action, the played part of the waveform and the caret. White symbols sit on it, so keep the contrast at 4.5:1 or higher. `glow` lists up to eight colors that flow around the card and through new words and the live waveform. Leave it empty to derive the light from the main color. Recording stays red in every theme. You can change the theme while a draft is open.
 
 ### Speech and enhancement
 
@@ -188,7 +196,7 @@ Use a fresh token per request. A cancelled request can complete after a new one.
 | --- | --- | --- |
 | iPhone, iOS 26.5 simulator | Unit and UI tests, large type, Reduce Motion, both appearances | |
 | iPhone 15 Pro Max, iOS 27.3 | UI tests, live dictation, playback and scrubbing, animation hitches and energy use, an automated accessibility audit. By hand: a phone call during a recording and dictation in airplane mode | Bluetooth, VoiceOver |
-| iPad, iPadOS 26.5 simulator | Unit tests. UI scenarios ran on an earlier build | A real device, a floating keyboard |
+| iPad, iPadOS 26.5 simulator | Unit tests, sending from the player. UI scenarios ran on an earlier build | A real device, a floating keyboard, Return and Escape on a hardware keyboard |
 | Mac, macOS 27.3 | Unit tests, native build of the demo | A changing input device, sleep, VoiceOver |
 | iOS 18.6 simulator and macOS 15 | Unit tests in CI | The panel on screen, live recording and the older speech path |
 | iOS 16–17 and macOS 13–14 | Builds with these deployment targets | Everything at run time |
