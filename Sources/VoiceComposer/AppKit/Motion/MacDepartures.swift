@@ -61,13 +61,14 @@
           continue
         }
 
-        if clears {
-          // The placeholder waits until the sent words have left its line.
+        let isPlayer = departure.view === surface.playback
+        if clears || (isPlayer && surface.state.stage == .idle) {
+          // The placeholder waits until the sent words or the player have left its line.
           surface.field.layer?.introduce(after: 0.16, scale: 1)
         }
 
         addSubview(departure.copy)
-        let whole = clears || departure.view === surface.playback
+        let whole = clears || isPlayer
         fade(departure.copy, rises: accepted, shrinks: !whole)
       }
 

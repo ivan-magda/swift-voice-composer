@@ -78,6 +78,16 @@
         arriving.append((view.playback, 0.2))
       }
 
+      if previous.stage == .idle && state.stage == .editing {
+        // The microphone has no surface of its own to turn into the main button.
+        arriving.append((buttons.submitText, 0))
+      }
+
+      if previous.stage == .editing && state.stage == .idle {
+        // The symbol of the main button first takes off from the same place.
+        arriving.append((buttons.capture, 0.12))
+      }
+
       let hidRemoval = !previous.showsTrack || previous.isDelayed
       if state.stage == .recording && previous.stage != .recording && hidRemoval {
         arriving.append((buttons.remove, 0.13))

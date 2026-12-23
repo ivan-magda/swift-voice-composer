@@ -135,6 +135,27 @@
       #expect(hit?.isDescendant(of: departures) != true)
     }
 
+    /// The button stands on the card, so a layer beside the card ends up behind it.
+    @Test
+    func theAcceptedSymbolFliesOverTheCard() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      let receiver = Receiver()
+      fixture.bar.delegate = receiver
+      try fixture.review()
+      surface.buttons.submitText.performClick(nil)
+      let attempt = try #require(fixture.session.state.submission)
+
+      // when
+      fixture.session.send(.submitted(id: attempt, result: .accepted))
+
+      // then
+      let flight = surface.layer?.sublayers?.first { $0.animation(forKey: "accepted") != nil }
+      let card = try #require(surface.bubble.layer)
+      #expect(try #require(flight).zPosition > card.zPosition)
+    }
+
     @Test
     func aPanelThatReturnsDoesNotReplayWhatItMissed() throws {
       // given

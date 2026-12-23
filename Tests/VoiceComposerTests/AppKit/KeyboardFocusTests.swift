@@ -217,7 +217,7 @@
   }
 
   /// Keeps the submission pending until the test decides.
-  private final class Receiver: VoiceComposerViewDelegate {
+  final class Receiver: VoiceComposerViewDelegate {
     func voiceComposerView(
       _ view: VoiceComposerView,
       submit output: VoiceComposerOutput

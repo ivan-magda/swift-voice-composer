@@ -241,8 +241,8 @@
 
         // The pale player only uncovers its burning picture, which the particles carry away.
         let isPlayer = view === surface.track || view === surface.actions.play
-        if clears {
-          // The placeholder waits until the sent words have left its line.
+        if clears || (view === surface.track && surface.state.stage == .idle) {
+          // The placeholder waits until the sent words or the player have left its line.
           surface.placeholder.layer.add(.appearance(after: 0.16), forKey: "composerEntrance")
         }
 
