@@ -20,7 +20,7 @@
         )
       } else if let status = state.status, previous.status != status {
         UIAccessibility.post(notification: .announcement, argument: status.title)
-      } else if previous.voice?.recognition.isPending == true && state.canEdit {
+      } else if previous.voice?.awaitingPresentation == true && state.canEdit {
         UIAccessibility.post(notification: .announcement, argument: ComposerLabel.edit.title)
       }
     }
