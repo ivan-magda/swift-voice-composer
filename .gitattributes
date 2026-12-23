@@ -17,3 +17,5 @@
 /docs/demos/iphone-*.mp4 export-ignore
 /docs/demos/simulator-* export-ignore
 /docs/demos/voice-composer-ios.mp4 export-ignore
+/docs/demos/voice-composer.mp4 export-ignore
+/docs/demos/voice-composer.webp export-ignore
