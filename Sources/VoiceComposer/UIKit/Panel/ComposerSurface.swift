@@ -242,14 +242,10 @@
 
       focusAfterLayout = enteringEditor && state.editor.request == nil
 
-      let input: ComposerLabel =
-        state.configuration.submitAction == .save ? .notePlaceholder : .placeholder
       field.accessibilityLabel =
         state.voice?.recognition.isPending == true
-        ? ComposerLabel.partial.title : input.title
-      let prompt: ComposerLabel =
-        state.isOpening ? .preparing : recording ? .listening : input
-      placeholder.text = prompt.title
+        ? ComposerLabel.partial.title : state.inputLabel.title
+      placeholder.text = state.prompt.title
       if state.isOpening && !previous.isOpening && presented {
         placeholder.layer.add(.appearance(after: 0.25), forKey: "composerPreparing")
       }

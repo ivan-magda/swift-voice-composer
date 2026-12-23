@@ -57,6 +57,19 @@ extension ComposerState {
     }
   }
 
+  var inputLabel: ComposerLabel {
+    configuration.submitAction == .save ? .notePlaceholder : .placeholder
+  }
+
+  /// What the empty field says.
+  var prompt: ComposerLabel {
+    if isOpening {
+      return .preparing
+    }
+
+    return stage == .recording ? .listening : inputLabel
+  }
+
   var status: ComposerLabel? {
     if submission != nil {
       return configuration.submitAction == .save ? .saving : .sending

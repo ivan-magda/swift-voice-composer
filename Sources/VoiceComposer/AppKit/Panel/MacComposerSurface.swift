@@ -308,13 +308,11 @@
 
       field.isTranscript = recording
       bubble.isHidden = state.mode == .audioOnly
-      let placeholder: ComposerLabel =
-        state.configuration.submitAction == .save ? .notePlaceholder : .placeholder
-      let prompt: ComposerLabel =
-        state.isOpening ? .preparing : recording ? .listening : placeholder
-      field.placeholder = prompt.title
+      field.placeholder = state.prompt.title
       let provisional = state.voice?.recognition.isPending == true
-      field.setAccessibilityLabel(provisional ? ComposerLabel.partial.title : placeholder.title)
+      field.setAccessibilityLabel(
+        provisional ? ComposerLabel.partial.title : state.inputLabel.title
+      )
       field.setAccessibilityHelp(state.canEdit ? ComposerLabel.edit.title : state.status?.title)
 
       if recording {

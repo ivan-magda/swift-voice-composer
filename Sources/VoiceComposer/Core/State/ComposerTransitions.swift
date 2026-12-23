@@ -309,7 +309,8 @@ extension ComposerState {
 
     if text.isBlank {
       // A nonempty prefix from earlier takes says nothing about this take.
-      return markIncomplete(.recognitionFailed)
+      // Silence is not a failure, so the panel only says that it heard no words.
+      return markIncomplete(nil)
     }
 
     voice?.fragment = text
@@ -319,7 +320,7 @@ extension ComposerState {
     return []
   }
 
-  private mutating func markIncomplete(_ error: VoiceComposerError) -> [ComposerEffect] {
+  private mutating func markIncomplete(_ error: VoiceComposerError?) -> [ComposerEffect] {
     voice?.recognition = .incomplete
     voice?.missingWords = true
     return report(error)

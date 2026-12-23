@@ -24,6 +24,23 @@ struct DraftIntegrityTests {
     #expect(state.canPlay)
   }
 
+  @Test func aSilentTakeSaysThatNoWordsWereHeard() throws {
+    // given
+    var state = ComposerState()
+    let take = try state.record()
+    state.stop(take)
+    state.readyAudio(take)
+
+    // when
+    let effects = state.transition(.recognized(take, .final("")))
+
+    // then
+    #expect(effects.isEmpty)
+    #expect(state.status == .noSpeech)
+    #expect(state.prompt == .placeholder)
+    #expect(state.canEdit)
+  }
+
   @Test func aTakeWithoutTranscriptionRequiresManualReview() throws {
     // given
     var state = ComposerState()
