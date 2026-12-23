@@ -18,12 +18,7 @@
         return
       }
 
-      if let movement, movement.state == .active {
-        movement.stopAnimation(false)
-        movement.finishAnimation(at: .current)
-      }
-      movement = nil
-
+      stopMovement()
       if UIAccessibility.isReduceMotionEnabled {
         guard stageChanged || transition.changesControls(in: self) else {
           return
@@ -49,6 +44,15 @@
       }
       movement = animator
       animator.startAnimation()
+    }
+
+    /// Leaves every control where it is on screen, ready for the next movement.
+    private func stopMovement() {
+      if let movement, movement.state == .active {
+        movement.stopAnimation(false)
+        movement.finishAnimation(at: .current)
+      }
+      movement = nil
     }
 
     func settle() {
@@ -83,6 +87,8 @@
     /// Measuring the next arrangement also lays out the host, which would then jump to its
     /// final place. It has to start moving with the keyboard first.
     func dismissKeyboard() {
+      // Stopping later would write back places from before the bottom edge moved.
+      stopMovement()
       keyboardTiming = nil
       field.resignFirstResponder()
       guard let keyboardTiming, let superview else {

@@ -87,6 +87,43 @@
       withExtendedLifetime(window) {}
     }
 
+    @Test func controlsStopWhereTheyAreBeforeTheKeyboardLeaves() throws {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      let surface = ComposerSurface(frame: window.bounds)
+      window.addSubview(surface)
+      var state = ComposerState()
+      _ = try state.review()
+      surface.display(state)
+      surface.layoutIfNeeded()
+      surface.display(ComposerState())
+      try #require(surface.movement?.state == .active)
+
+      // when
+      surface.dismissKeyboard()
+
+      // then
+      #expect(surface.movement == nil)
+      withExtendedLifetime(window) {}
+    }
+
+    @Test func theWashReachesTheEdgeOfAFloatingSheet() {
+      // given
+      let window = SafeAreaWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      let sheet = SafeAreaView(frame: CGRect(x: 8, y: 300, width: 374, height: 392))
+      let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 374, height: 358))
+      window.addSubview(sheet)
+      sheet.addSubview(surface)
+
+      // when
+      surface.display(ComposerState())
+      surface.layoutIfNeeded()
+
+      // then
+      #expect(surface.convert(surface.backdrop.frame, to: sheet).maxY == sheet.bounds.maxY)
+      withExtendedLifetime(window) {}
+    }
+
     @Test func theWashGrowsTogetherWithTheCard() throws {
       // given
       let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
@@ -165,6 +202,18 @@
       #expect(button.frame.maxX == row.maxX)
       #expect(button.layer.animation(forKey: "position") == nil)
       withExtendedLifetime(window) {}
+    }
+  }
+
+  private final class SafeAreaWindow: UIWindow {
+    override var safeAreaInsets: UIEdgeInsets {
+      UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 0)
+    }
+  }
+
+  private final class SafeAreaView: UIView {
+    override var safeAreaInsets: UIEdgeInsets {
+      UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 0)
     }
   }
 #endif

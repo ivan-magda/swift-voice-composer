@@ -289,14 +289,21 @@
 
     /// The strip under a panel that rests on the bottom safe area. The document would show
     /// through it. Under the keyboard or the host's own content there is nothing to cover.
+    /// A sheet can float above the edge of the window, so its own safe area counts first.
     private var marginBelow: CGFloat {
-      guard let window else {
-        return 0
-      }
+      let largest = window?.safeAreaInsets.bottom ?? 0
+      var ancestor = superview
+      while let host = ancestor {
+        let inset = host.safeAreaInsets.bottom
+        let edge = convert(CGPoint(x: 0, y: bounds.maxY), to: host).y
+        let margin = host.bounds.maxY - edge
+        if inset > 0 && inset <= largest && (0...inset + 0.5).contains(margin) {
+          return margin
+        }
 
-      let edge = convert(CGPoint(x: 0, y: bounds.maxY), to: window).y
-      let margin = window.bounds.maxY - edge
-      return (0...window.safeAreaInsets.bottom + 0.5).contains(margin) ? margin : 0
+        ancestor = host.superview
+      }
+      return 0
     }
 
     private func layoutUtilities(above top: CGFloat, bounds: CGRect) {
