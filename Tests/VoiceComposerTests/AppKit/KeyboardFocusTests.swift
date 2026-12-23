@@ -110,5 +110,84 @@
     ) async throws {
       try await Task.sleep(for: .seconds(60))
     }
+
+    @Test(arguments: [MessageFormat.text, .audio])
+    func returnSendsAFormatOnlyWhileThePanelHasTheFocus(format: MessageFormat) throws {
+      // given
+      let fixture = try ComposerWindow()
+      let receiver = Receiver()
+      fixture.bar.delegate = receiver
+      let document = NSTextView(usingTextLayoutManager: true)
+      fixture.content.addSubview(document)
+      try fixture.review()
+      let event = try returnKey(format == .text ? .command : [.command, .option])
+
+      // when
+      fixture.window.makeFirstResponder(document)
+      let whileElsewhere = fixture.surface.performKeyEquivalent(with: event)
+      #expect(!whileElsewhere)
+      #expect(fixture.session.phase == .reviewing)
+
+      fixture.window.makeFirstResponder(fixture.surface.buttons.play)
+      let inThePanel = fixture.surface.performKeyEquivalent(with: event)
+
+      // then
+      #expect(inThePanel)
+      #expect(fixture.session.phase == .submitting)
+      let buttons = fixture.surface.buttons
+      let button = format == .text ? buttons.submitText : buttons.submitAudio
+      #expect(button.layer?.sublayers?.contains { $0 is CAShapeLayer } == true)
+    }
+
+    @Test
+    func anEarlyReturnIsKeptFromTheHost() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let receiver = Receiver()
+      fixture.bar.delegate = receiver
+      let document = NSTextView(usingTextLayoutManager: true)
+      fixture.content.addSubview(document)
+      fixture.window.makeFirstResponder(document)
+
+      // when
+      fixture.surface.buttons.capture.performClick(nil)
+      let handled = fixture.surface.performKeyEquivalent(with: try returnKey(.command))
+
+      // then
+      #expect(handled)
+      #expect(fixture.session.phase == .recording)
+    }
+
+    @Test
+    func escapeStopsListeningAndKeepsTheRecording() throws {
+      // given
+      let fixture = try ComposerWindow()
+      fixture.surface.buttons.capture.performClick(nil)
+      try #require(fixture.session.phase == .recording)
+
+      // when
+      fixture.surface.buttons.capture.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+
+      // then
+      #expect(fixture.session.hasDraft)
+      #expect(fixture.session.phase == .reviewing)
+    }
+
+    private func returnKey(_ modifiers: NSEvent.ModifierFlags) throws -> NSEvent {
+      try #require(
+        NSEvent.keyEvent(
+          with: .keyDown,
+          location: .zero,
+          modifierFlags: modifiers,
+          timestamp: 0,
+          windowNumber: 0,
+          context: nil,
+          characters: "\r",
+          charactersIgnoringModifiers: "\r",
+          isARepeat: false,
+          keyCode: 36
+        )
+      )
+    }
   }
 #endif

@@ -336,7 +336,7 @@
   }
 
   @MainActor
-  private struct PanelFixture {
+  struct PanelFixture {
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 660))
     let media = MediaScript()
     let session: VoiceComposerSession

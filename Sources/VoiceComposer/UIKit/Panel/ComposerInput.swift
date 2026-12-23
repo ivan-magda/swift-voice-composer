@@ -44,6 +44,7 @@
 
     @objc func startRecording() {
       owner?.act(.capture(.start))
+      takeFocus()
     }
 
     func openEditor(at offset: Int) {
@@ -70,6 +71,7 @@
         owner.confirm(.audio)
       case .restore:
         owner.act(.editor(.returnToRecording))
+        takeFocus()
       case .undoEnhancement:
         owner.act(.editor(.undoEnhancement))
       case .enhance:
@@ -86,7 +88,7 @@
       case .recording:
         owner.act(.capture(.pause))
       case .idle, .reviewing:
-        owner.act(.capture(.start))
+        startRecording()
       default:
         return
       }

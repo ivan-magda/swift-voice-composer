@@ -54,6 +54,7 @@
     }
 
     @objc func startRecording() {
+      takeFocus()
       owner?.act(.capture(.start))
     }
 

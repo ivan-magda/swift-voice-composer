@@ -113,6 +113,7 @@
       }
 
       updateControls(from: previous)
+      releaseFocusIfIdle()
       if previous.stage != state.stage {
         drop.stop()
       }

@@ -24,9 +24,6 @@
     var presented = false
     /// A control of the panel had focus when it was disabled or hidden.
     var returnsFocus = false
-    /// A spoken draft keeps the row below its words until it leaves, even after the first edit
-    /// retires the recording. Otherwise the card would jump under the first key.
-    private(set) var hasActionRow = false
     /// Without text the whole field starts a recording, not only its microphone.
     private let startClick = NSClickGestureRecognizer()
     private var backdropTop: CGFloat = 0
@@ -99,12 +96,6 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
-      if next.stage == .idle {
-        hasActionRow = false
-      } else if next.showsRecorder || next.voice != nil {
-        hasActionRow = true
-      }
-
       field.theme = next.configuration.theme
 
       glow.update(next)
@@ -209,6 +200,7 @@
 
       playback.addSubview(buttons.play)
       buttons.capture.onPress = { [weak self] in
+        self?.takeFocus()
         self?.capture()
       }
 
