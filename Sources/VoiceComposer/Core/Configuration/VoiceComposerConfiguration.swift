@@ -74,7 +74,10 @@ public struct VoiceComposerConfiguration: Sendable {
   public var submissionMode: SubmissionMode = .textAndAudio(.formatPicker(defaultFormat: .text))
   public var submitAction: SubmitAction = .send
   public var textEnhancement: TextEnhancement = .automatic
-  /// The language of dictation. The system limits how many speech locales an app may reserve.
+  /// The language of dictation. The panel doesn't detect it, and people often speak a language
+  /// other than their device's. Let them choose when that can happen.
+  ///
+  /// The system limits how many speech locales an app may reserve.
   /// At that limit, a new language replaces another one, which may have to download again later.
   public var locale: Locale = .current
 
