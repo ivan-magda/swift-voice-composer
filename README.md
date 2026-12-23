@@ -182,7 +182,7 @@ Use a fresh token per request. A cancelled request can complete after a new one.
 | System | Checked so far | Not checked yet |
 | --- | --- | --- |
 | iPhone, iOS 26.5 simulator and iOS 27.3 device | Unit and UI tests, large type, Reduce Motion, both appearances. Live recording and export ran on an earlier build | Offline speech, calls, Bluetooth, VoiceOver, 120 Hz frame pacing |
-| iPad, iPadOS 26.5 simulator | Unit tests. UI scenarios ran on an earlier build | A real device, two windows, a floating keyboard |
+| iPad, iPadOS 26.5 simulator | Unit tests. UI scenarios ran on an earlier build | A real device, a floating keyboard |
 | Mac, macOS 27.3 | Unit tests, native build of the demo | A changing input device, sleep, VoiceOver |
 | iOS 16–18 and macOS 13–15 | Builds with these deployment targets | Everything at run time, including the older speech path |
 | Mac Catalyst | Release build | Run-time support is not claimed |
