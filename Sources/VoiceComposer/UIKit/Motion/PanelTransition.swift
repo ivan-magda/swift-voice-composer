@@ -70,7 +70,6 @@
       let persistent = controls.filter { visible.contains($0) && !replaced.contains($0) }
       let origins = (Self.anchors(of: surface) + persistent).map { ($0, $0.frame) }
       let field = surface.bubble.frame
-      let track = surface.track.frame
 
       // The keyboard should slide in with the animated pass that follows this measurement.
       let focuses = surface.focusAfterLayout
@@ -93,14 +92,6 @@
           // The idle field itself becomes the timeline. The card is a new object above it.
           surface.track.frame = field
           return
-        }
-
-        if !visible.contains(actions.play) && visible.contains(surface.track) {
-          // The glyph sits beside the capsule's digits, which are already in place.
-          actions.play.frame = actions.play.frame.offsetBy(
-            dx: track.minX - surface.track.frame.minX,
-            dy: track.minY - surface.track.frame.minY
-          )
         }
 
         for (view, frame) in origins where !view.isHidden {

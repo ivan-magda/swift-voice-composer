@@ -100,9 +100,9 @@
       let start = actions.remove.isHidden ? row.minX : remove.maxX + Metrics.toolGap
       let end = stacked ? row.maxX : capture.minX - gap
       let trackEnd = inline && state.showsPlayer ? action.minX - gap : end
-      track.frame = CGRect(x: start, y: trackY, width: max(0, trackEnd - start), height: row.height)
-      actions.play.frame = track.playArea.offsetBy(dx: start, dy: trackY)
-      actions.play.tintColor = .white
+      placeTrack(
+        CGRect(x: start, y: trackY, width: max(0, trackEnd - start), height: row.height)
+      )
 
       owner?.resize(to: stacked ? Metrics.bar + Metrics.row : Metrics.bar)
       guard !bubble.isHidden else {
@@ -110,6 +110,16 @@
       }
 
       return layoutCard(in: row, above: trackY, inline: inline, single: single)
+    }
+
+    private func placeTrack(_ frame: CGRect) {
+      let origin = track.frame.origin
+      track.frame = frame
+      UIView.performWithoutAnimation {
+        // The digits take their final place in the capsule at once, and so does the glyph.
+        actions.play.frame = track.playArea.offsetBy(dx: origin.x, dy: origin.y)
+      }
+      actions.play.frame = track.playArea.offsetBy(dx: frame.minX, dy: frame.minY)
     }
 
     private func layoutCard(

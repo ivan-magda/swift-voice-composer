@@ -19,6 +19,11 @@ extension ComposerState {
     stage == .finishing || stage == .reviewing
   }
 
+  /// The finished take stays readable while the next one prepares, together with its symbol.
+  var showsPlaySymbol: Bool {
+    showsPlayer || stage == .preparing && voice != nil
+  }
+
   var showsPicker: Bool {
     showsPlayer && selection != nil
   }

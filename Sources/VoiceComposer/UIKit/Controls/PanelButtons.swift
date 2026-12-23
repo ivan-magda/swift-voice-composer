@@ -135,7 +135,7 @@
       remove.isHidden = !state.showsTrack
       remove.isEnabled = state.submission == nil && state.stage != .preparing
       remove.apply("trash", label: ComposerLabel.delete.title)
-      play.isHidden = !state.showsPlayer
+      play.isHidden = !state.showsPlaySymbol
       play.isEnabled = state.offersPlayback
 
       let label: ComposerLabel = state.isPlaying ? .stop : .play
@@ -255,6 +255,13 @@
         }
       }
 
+      if plain {
+        // The symbol lies on the tinted player, where the system's disabled gray disappears.
+        style.imageColorTransformer = UIConfigurationColorTransformer { [weak self] _ in
+          self?.isEnabled == false ? .white.withAlphaComponent(0.5) : .white
+        }
+      }
+
       if recording {
         style.baseBackgroundColor = .systemRed
       }
@@ -265,7 +272,7 @@
 
     private func exchange(for style: UIButton.Configuration) {
       let animated = isPresentedInPanel && !isHidden && !UIAccessibility.isReduceMotionEnabled
-      let changesSymbol = configuration?.image != style.image
+      let previousImage = configuration?.image
       let changesTitle = configuration?.title != style.title
       if animated, changesTitle, style.title != nil, configuration?.title != nil,
         let button = self as? PanelButton
@@ -279,7 +286,10 @@
         layoutIfNeeded()
       }
 
-      if animated && changesSymbol {
+      if animated && previousImage == nil {
+        // The image view still holds a symbol from before the button went without one.
+        imageView?.layer.add(.appearance(duration: 0.18), forKey: "composerSymbol")
+      } else if animated && previousImage != style.image {
         // The previous symbol stays under the new one, so a quick change never leaves a gap.
         let exchange = CATransition()
         exchange.type = .fade

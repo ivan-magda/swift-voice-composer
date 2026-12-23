@@ -25,5 +25,22 @@
       #expect(field.contentOffset.y == 0)
       withExtendedLifetime(window) {}
     }
+
+    @Test func theFinishedTakeKeepsItsSymbolWhileTheNextOnePrepares() throws {
+      // given
+      let surface = ComposerSurface(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+      var state = ComposerState()
+      _ = try state.review()
+      surface.display(state)
+
+      // when
+      state.send(.action(.capture(.start)))
+      surface.display(state)
+
+      // then
+      #expect(state.stage == .preparing)
+      #expect(!surface.actions.play.isHidden)
+      #expect(!surface.actions.play.isEnabled)
+    }
   }
 #endif
