@@ -31,17 +31,6 @@
       fatalError("Use init(frame:)")
     }
 
-    /// The bars leave room for the play button in the middle.
-    var badgeWidth: CGFloat {
-      get { waveform.badgeWidth }
-      set {
-        if waveform.badgeWidth != newValue {
-          waveform.badgeWidth = newValue
-          needsDisplay = true
-        }
-      }
-    }
-
     override func mouseDown(with event: NSEvent) {
       dragging = true
       defer { dragging = false }
@@ -56,6 +45,7 @@
       let changedMode = waveform.reviewing != state.showsPlayer
 
       theme = state.configuration.theme
+      waveform.tint = theme.mainColor
       updateLive(state, samples: samples, duration: duration)
 
       if changedMode || levels.count != samples.count {
@@ -99,6 +89,28 @@
       if window == nil {
         clock.stop()
       }
+    }
+
+    /// The player in the light of the theme. On the pale card it would fall apart unseen.
+    func drawIgnited(in rect: NSRect, digits: NSAttributedString, symbol: NSImage?) {
+      let palette = theme.palette(for: self)
+      let colors = (0...6).compactMap { NSColor(cgColor: palette.bar(at: CGFloat($0) / 6)) }
+      let capsule = NSBezierPath(
+        roundedRect: rect,
+        xRadius: rect.height / 2,
+        yRadius: rect.height / 2
+      )
+      NSGradient(colors: colors)?.draw(in: capsule, angle: 0)
+
+      NSColor.white.setFill()
+      for bar in waveform.bars(in: bounds) {
+        let place = bar.offsetBy(dx: frame.minX, dy: frame.minY)
+        NSBezierPath(roundedRect: place, xRadius: 1.25, yRadius: 1.25).fill()
+      }
+
+      let middle = rect.midY
+      symbol?.draw(in: NSRect(x: 11, y: middle - 5, width: 9, height: 10))
+      digits.draw(at: NSPoint(x: 25, y: middle - digits.size().height / 2))
     }
 
     func disperse(in overlay: ComposerSurface, returning: Bool) {
@@ -189,7 +201,7 @@
   private final class WaveformCell: NSSliderCell {
     var heights: [CGFloat] = []
     var reviewing = false
-    var badgeWidth: CGFloat = 78
+    var tint = NSColor.controlAccentColor
 
     func bars(in bounds: NSRect) -> [NSRect] {
       heights.enumerated().map { index, peak in
@@ -209,35 +221,24 @@
       }
 
       let fraction = doubleValue / maxValue
-      let unplayed = NSColor.white.withAlphaComponent(0.52)
+      let unplayed = NSColor.labelColor.withAlphaComponent(0.3)
 
       for bar in bars(in: bounds) {
-        // The center badge has a translucent native bezel. Keep the waveform
-        // clear of its play icon and digits, especially over long silence.
-        if reviewing && abs(bar.midX - bounds.midX) < badgeWidth / 2 - 3 {
-          continue
-        }
-
         let played = bar.midX <= fraction * bounds.width
-        (played ? .white : unplayed).setFill()
+        (played ? tint : unplayed).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.25, yRadius: 1.25).fill()
       }
     }
 
     override func drawKnob(_ knobRect: NSRect) {
-      guard reviewing, let bounds = controlView?.bounds else {
+      // An untouched recording needs no mark at its start.
+      guard reviewing, doubleValue > minValue, let bounds = controlView?.bounds else {
         return
       }
 
-      let behindBadge = abs(knobRect.midX - bounds.midX) < badgeWidth / 2 - 3
-      let thumb = NSRect(
-        x: knobRect.midX - 1.5,
-        y: behindBadge ? bounds.midY + 9 : bounds.midY - 11,
-        width: 3,
-        height: behindBadge ? 3 : 22
-      )
+      let thumb = NSRect(x: knobRect.midX - 1, y: bounds.midY - 9, width: 2, height: 18)
 
-      NSColor.white.setFill()
+      tint.setFill()
       NSBezierPath(roundedRect: thumb, xRadius: 1.5, yRadius: 1.5).fill()
     }
   }

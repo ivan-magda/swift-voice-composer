@@ -100,11 +100,8 @@
       let next = surface.state
       var views: [NSView] = [surface.status]
 
-      // Particles carry the player into the editor.
-      let crumbles = previous.showsPlayer && next.canReturn
-      if !crumbles {
-        views.append(surface.playback)
-      }
+      // The pale player only uncovers its burning picture, which the particles carry away.
+      views.append(surface.playback)
 
       let clears = next.stage == .idle && previous.stage != .idle && !surface.field.string.isEmpty
       if clears {

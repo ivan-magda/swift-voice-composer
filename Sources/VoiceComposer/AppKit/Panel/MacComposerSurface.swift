@@ -7,11 +7,13 @@
     let buttons = ComposerButtons()
     let glow = VoiceGlowView(frame: .zero)
     private let motion = ComposerMotion()
-    private let waves = RecordingWaves()
+    private let ripples = RecordingWaves()
+    /// The ripples of the button spread over the card, below its other buttons.
+    let waves = PanelBackground(frame: .zero)
     let field = TranscriptField(usingTextLayoutManager: true)
     private(set) lazy var scroll = TranscriptViewport(field: field)
     let bubble = PanelCard()
-    let playback = PanelCard()
+    let playback = PanelGroup()
     let track = RecordingTrack()
     let time = NSTextField(labelWithString: "")
     let status = NSTextField(wrappingLabelWithString: "")
@@ -22,6 +24,9 @@
     var presented = false
     /// A control of the panel had focus when it was disabled or hidden.
     var returnsFocus = false
+    /// A spoken draft keeps the row below its words until it leaves, even after the first edit
+    /// retires the recording. Otherwise the card would jump under the first key.
+    private(set) var hasActionRow = false
     /// Without text the whole field starts a recording, not only its microphone.
     private let startClick = NSClickGestureRecognizer()
     private var backdropTop: CGFloat = 0
@@ -33,8 +38,8 @@
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
-      configurePlayer()
       configureText()
+      configurePlayer()
       configureStatus()
       configureButtons()
       addSubview(motion.departures)
@@ -50,7 +55,7 @@
       super.viewDidMoveToWindow()
       if window == nil {
         motion.stop()
-        waves.stop()
+        ripples.stop()
         track.cancelParticles()
       }
     }
@@ -94,13 +99,18 @@
     func display(_ next: ComposerState) {
       let previous = state
       state = next
+      if next.stage == .idle {
+        hasActionRow = false
+      } else if next.showsRecorder || next.voice != nil {
+        hasActionRow = true
+      }
 
       field.theme = next.configuration.theme
 
       glow.update(next)
-      waves.update(
+      ripples.update(
         around: buttons.capture,
-        in: self,
+        in: waves,
         level: next.voice?.loudness ?? 0,
         active: next.stage == .recording
       )
@@ -180,6 +190,8 @@
     }
 
     private func configurePlayer() {
+      playback.wantsLayer = true
+      addSubview(waves)
       addSubview(playback)
       track.target = self
       track.action = #selector(seek)
@@ -195,8 +207,6 @@
         addSubview(button)
       }
 
-      // The player is tinted in both appearances, so its controls stay white like the waveform.
-      buttons.play.appearance = NSAppearance(named: .darkAqua)
       playback.addSubview(buttons.play)
       buttons.capture.onPress = { [weak self] in
         self?.capture()
@@ -247,7 +257,7 @@
   extension ComposerSurface {
     private func updateBackdrop() {
       let controls = subviews.filter { view in
-        !view.isHidden && view !== motion.drop && view !== motion.departures
+        !view.isHidden && ![motion.drop, motion.departures, waves].contains(view)
       }
       let top = controls.map(\.frame.minY).min() ?? bounds.maxY
 
@@ -299,8 +309,6 @@
       playback.isHidden = !visible
       track.isHidden = !visible
 
-      playback.playerColor = state.configuration.theme.mainColor
-      playback.isPlayer = state.showsPlayer
       updatePlayer()
 
       buttons.update(
@@ -328,7 +336,7 @@
       }
 
       field.isTranscript = recording
-      bubble.isHidden = !state.showsCard
+      scroll.isHidden = !state.showsCard
       startClick.isEnabled = state.mode == .audioOnly && state.canStart
       field.setAccessibilityElement(state.mode != .audioOnly)
 

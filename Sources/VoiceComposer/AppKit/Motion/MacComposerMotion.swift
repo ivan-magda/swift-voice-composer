@@ -9,6 +9,8 @@
     private var nextDrop: DropFlight?
     private var duration: TimeInterval = 0
     private var arriving: [(NSView, TimeInterval)] = []
+    /// A control that is already on screen does not arrive again.
+    private var visible: Set<NSView> = []
 
     func prepare(from previous: ComposerState, in view: ComposerSurface) {
       let state = view.state
@@ -18,6 +20,7 @@
       }
 
       departures.prepare(in: view, from: previous)
+      visible = Set(view.buttons.all.filter { !$0.isHidden })
       if previous.stage != state.stage {
         drop.stop()
         nextDrop = nil
@@ -34,6 +37,10 @@
         || previous.editor.reveal?.id != state.editor.reveal?.id
 
       let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      if !reduced && previous.isOpening && state.stage == .recording && state.mode != .audioOnly {
+        nextDrop = .card
+      }
+
       if previous.stage != state.stage || heightChange {
         duration = reduced ? 0 : 0.45
       }
@@ -42,9 +49,6 @@
         duration = reduced ? 0 : 0.55
       }
 
-      if !reduced && previous.isOpening && state.stage == .recording {
-        nextDrop = .card
-      }
     }
 
     func controlsChanged(from previous: ComposerState, in view: ComposerSurface) {
@@ -68,6 +72,11 @@
         }
       }
 
+      if previous.isOpening && state.stage == .recording {
+        // The invitation to speak first rises out of the way of the timeline.
+        arriving.append((view.playback, 0.2))
+      }
+
       let hidRemoval = !previous.showsTrack || previous.isDelayed
       if state.stage == .recording && previous.stage != .recording && hidRemoval {
         arriving.append((buttons.remove, 0.13))
@@ -85,19 +94,12 @@
       }
 
       toolsChanged(from: previous, in: view)
+      arriving.removeAll { visible.contains($0.0) }
     }
 
     func layout(_ view: ComposerSurface) {
       let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-      var field: NSRect?
-      if nextDrop == .card && !view.bubble.frame.isEmpty {
-        // The idle field itself becomes the timeline. The card is a new object above it.
-        field = view.bubble.frame
-        view.bubble.frame = .zero
-        view.scroll.frame = .zero
-      }
-
-      view.arrange(duration: reduced ? 0 : duration, timelineStart: field)
+      view.arrange(duration: reduced ? 0 : duration)
       duration = 0
 
       submission.align()
@@ -106,18 +108,25 @@
       if reduced {
         drop.stop()
       } else if let nextDrop {
+        let palette = view.state.configuration.theme.palette(for: view)
         switch nextDrop {
         case .card:
-          drop.rise(.card, from: view.playback, into: view.bubble)
+          drop.rise(.card, from: view.buttons.capture, into: view.scroll, palette: palette)
         case .enhancement:
-          drop.rise(.enhancement, from: view.bubble, into: view.buttons.enhance)
+          drop.rise(
+            .enhancement,
+            from: view.bubble,
+            into: view.buttons.enhance,
+            palette: palette
+          )
         }
       }
 
       nextDrop = nil
 
       for (control, delay) in arriving where !control.isHidden {
-        control.layer?.introduce(after: delay, scale: control === view.status ? 1 : 0.82)
+        let scales = control !== view.status && control !== view.playback
+        control.layer?.introduce(after: delay, scale: scales ? 0.82 : 1)
       }
 
       arriving.removeAll(keepingCapacity: true)

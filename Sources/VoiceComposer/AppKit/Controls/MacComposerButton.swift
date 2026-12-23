@@ -5,7 +5,18 @@
   final class ComposerButton: NSButton {
     static let playbackFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
 
+    enum Style: Equatable {
+      /// Stands on its own above the card.
+      case standalone
+      /// Carries the accent of the theme or the red of the recording.
+      case prominent(NSColor)
+      /// Stands on the card and shows its edge only under the pointer.
+      case quiet
+      case outlined
+    }
+
     var onPress: (() -> Void)?
+    private var style: Style?
     private var pointer: NSTrackingArea?
     private var hovering = false
 
@@ -73,11 +84,13 @@
 
     override func mouseEntered(with event: NSEvent) {
       hovering = true
+      updateHighlight()
       respond(pressed: false)
     }
 
     override func mouseExited(with event: NSEvent) {
       hovering = false
+      updateHighlight()
       respond(pressed: false)
     }
 
@@ -91,25 +104,55 @@
       _ symbol: String?,
       label: String,
       title: String = "",
-      tint: NSColor? = nil
+      style: Style = .standalone
     ) {
-      guard toolTip != label || self.title != title || bezelColor != tint else {
+      guard toolTip != label || self.title != title || self.style != style else {
         return
       }
 
-      if #available(macOS 26, *), !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-        bezelStyle = .glass
-        tintProminence = tint == nil ? .none : .primary
-      } else {
-        bezelStyle = .flexiblePush
-      }
-
-      bezelColor = tint
+      self.style = style
+      applyBezel(style)
       self.title = title
       image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
       imagePosition = title.isEmpty ? .imageOnly : .imageLeading
       toolTip = label
       setAccessibilityLabel(label)
+    }
+
+    private func applyBezel(_ style: Style) {
+      isBordered = style != .quiet
+      contentTintColor = isBordered ? nil : .labelColor
+      updateHighlight()
+
+      var tint: NSColor?
+      if case .prominent(let color) = style {
+        tint = color
+      }
+
+      let glass = !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+      if style == .outlined {
+        bezelStyle = .accessoryBarAction
+      } else if #available(macOS 26, *), glass {
+        bezelStyle = .glass
+      } else {
+        bezelStyle = .flexiblePush
+      }
+
+      if #available(macOS 26, *) {
+        tintProminence = tint == nil ? .none : .primary
+      }
+
+      bezelColor = tint
+    }
+
+    /// A borderless button on the card shows its extent under the pointer.
+    private func updateHighlight() {
+      let highlighted = hovering && isEnabled && !isBordered
+      layer?.cornerRadius = bounds.height / 2
+      effectiveAppearance.performAsCurrentDrawingAppearance {
+        let fill = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+        layer?.backgroundColor = highlighted ? fill : nil
+      }
     }
 
     override func keyDown(with event: NSEvent) {
@@ -127,20 +170,22 @@
     func displayPlayback(_ state: ComposerState, time: String) {
       let symbol = state.isPlaying ? "pause.fill" : "play.fill"
       let label: ComposerLabel = state.isPlaying ? .stop : .play
-      guard toolTip != label.title || title != time else {
+      guard toolTip != label.title || title != "\u{2009}" + time else {
         return
       }
 
       if toolTip != label.title {
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         imagePosition = .imageLeading
-        bezelStyle = .accessoryBarAction
+        isBordered = false
+        contentTintColor = .labelColor
         font = Self.playbackFont
         toolTip = label.title
         setAccessibilityLabel(label.title)
       }
 
-      title = time
+      // A narrow space keeps the symbol away from the digits.
+      title = "\u{2009}" + time
       setAccessibilityValue(time)
     }
 
@@ -149,6 +194,8 @@
       let copy = ComposerButton(identifier: "departing")
       copy.bezelStyle = bezelStyle
       copy.bezelColor = bezelColor
+      copy.isBordered = isBordered
+      copy.contentTintColor = contentTintColor
       if #available(macOS 26, *) {
         copy.tintProminence = tintProminence
       }
@@ -174,6 +221,7 @@
   extension ComposerButton {
     private func resetResponse() {
       hovering = false
+      updateHighlight()
       layer?.removeAnimation(forKey: "composerPress")
       layer?.transform = CATransform3DIdentity
     }
@@ -223,7 +271,6 @@
     let undoEnhancement = ComposerButton(identifier: "undoEnhancement")
     let enhance = ComposerButton(identifier: "enhance")
     let edit = ComposerButton(identifier: "review")
-    private(set) var showsTitles = false
 
     init() {
       glyph.frame = capture.bounds
@@ -233,7 +280,7 @@
     /// Room for the whole duration, so the digits can change during playback.
     func playWidth(for duration: TimeInterval) -> CGFloat {
       let digits = Waveform.time(duration) as NSString
-      return ceil(digits.size(withAttributes: [.font: ComposerButton.playbackFont]).width) + 52
+      return ceil(digits.size(withAttributes: [.font: ComposerButton.playbackFont]).width) + 34
     }
 
     func layoutGlyph() {
@@ -249,7 +296,7 @@
       updateEditing(state, offersEnhancement: offersEnhancement)
       updateSubmission(state, hasDelegate: hasDelegate)
 
-      remove.configure("trash", label: ComposerLabel.delete.title)
+      remove.configure("trash", label: ComposerLabel.delete.title, style: .quiet)
       remove.isHidden = !state.showsTrack || (state.stage == .preparing && state.isDelayed)
       remove.isEnabled = state.submission == nil
 
@@ -266,28 +313,27 @@
 
       let offer = state.captureOffer
       let symbol: String?
-      var tint: NSColor? = state.configuration.theme.mainColor
+      let style: ComposerButton.Style
 
       switch offer {
       case .cancel:
         symbol = "xmark"
+        style = .quiet
       case .pause:
         symbol = nil
-        tint = .systemRed
+        style = .prominent(.systemRed)
       case .resume:
         symbol = nil
-        tint = nil
+        style = .quiet
       default:
         symbol = "mic.fill"
+        // Beside a text field the microphone is one of two ways in. Alone it is the only one.
+        style = state.mode == .audioOnly ? .prominent(state.configuration.theme.mainColor) : .quiet
       }
 
       capture.isEnabled = state.canCapture
       glyph.update(state)
-      capture.configure(
-        symbol,
-        label: offer.title,
-        tint: tint
-      )
+      capture.configure(symbol, label: offer.title, style: style)
     }
 
     private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
@@ -316,22 +362,28 @@
     }
 
     private func updateSubmission(_ state: ComposerState, hasDelegate: Bool) {
-      showsTitles = state.configuration.submitButtonStyle == .titleAndIcon
+      let style = state.configuration.submitButtonStyle
 
       for (button, format) in [(submitText, MessageFormat.text), (submitAudio, .audio)] {
-        let control = state.submitControl(for: format)
-        button.isHidden = control == nil || !(state.showsPlayer || state.stage == .editing)
-
-        guard let control else {
+        guard let control = state.submitControl(for: format) else {
+          button.isHidden = true
           continue
         }
 
+        // The main button waits in its place while a take is recorded, so the row never shifts.
+        let ready = state.showsPlayer || state.stage == .editing
+        button.isHidden = !(ready || (control.isPrimary && state.showsRecorder))
         button.isEnabled = hasDelegate && control.isEnabled
+
+        // In one row the place no longer tells what the second button sends.
+        let titled = !control.isPrimary || style == .titleAndIcon
         button.configure(
           control.symbol,
           label: control.label,
-          title: showsTitles ? control.title : "",
-          tint: state.configuration.theme.mainColor
+          title: titled ? "\u{2009}" + control.title : "",
+          style: control.isPrimary
+            ? .prominent(state.configuration.theme.mainColor)
+            : .outlined
         )
       }
     }

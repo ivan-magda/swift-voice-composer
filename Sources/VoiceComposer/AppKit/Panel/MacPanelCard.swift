@@ -4,26 +4,6 @@
   final class PanelCard: NSView {
     override var isFlipped: Bool { true }
 
-    var playerColor = NSColor.controlAccentColor {
-      didSet {
-        if oldValue != playerColor {
-          updateColors()
-        }
-      }
-    }
-
-    var isPlayer = false {
-      didSet {
-        guard oldValue != isPlayer else {
-          return
-        }
-
-        let previous = layer?.presentation()?.backgroundColor ?? layer?.backgroundColor
-        updateColors()
-        fadeColor(from: previous)
-      }
-    }
-
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
@@ -51,24 +31,34 @@
   extension PanelCard {
     private func updateColors() {
       effectiveAppearance.performAsCurrentDrawingAppearance {
-        let background: NSColor = isPlayer ? playerColor : .textBackgroundColor
-        layer?.backgroundColor = background.cgColor
+        layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
         layer?.borderColor = NSColor.separatorColor.cgColor
         layer?.borderWidth =
           NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.5 : 0.75
       }
     }
+  }
 
-    private func fadeColor(from previous: CGColor?) {
-      guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-        return
-      }
+  /// A transparent group inside the card, laid out from its top.
+  class PanelGroup: NSView {
+    override var isFlipped: Bool { true }
+  }
 
-      let fade = CABasicAnimation(keyPath: "backgroundColor")
-      fade.fromValue = previous
-      fade.toValue = layer?.backgroundColor
-      fade.duration = 0.27
-      layer?.add(fade, forKey: "playerTint")
+  /// Draws between the card and its buttons, and never takes a click.
+  class PanelBackground: PanelGroup {
+    override init(frame: NSRect) {
+      super.init(frame: frame)
+      wantsLayer = true
+      setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+      fatalError("Use init(frame:)")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+      nil
     }
   }
 #endif

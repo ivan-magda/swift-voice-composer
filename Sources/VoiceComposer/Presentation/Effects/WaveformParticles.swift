@@ -210,6 +210,8 @@ extension WaveformParticles {
     hold.fromValue = 0
     hold.toValue = 0
     hold.duration = timeline.duration
+    // The layer may be shown a frame before the animation begins.
+    hold.fillMode = .both
 
     for layer in concealed {
       layer.add(hold, forKey: Self.concealment)
@@ -244,12 +246,23 @@ extension WaveformParticles {
     fade.fromValue = 0
     fade.toValue = 1
     fade.duration = 0.26
+    fade.fillMode = .backwards
+
+    let decay = CABasicAnimation(keyPath: "opacity")
+    decay.fromValue = 1
+    decay.toValue = 0
+    decay.duration = 0.32
+    // It holds its light while the player comes back over it.
+    decay.timingFunction = CAMediaTimingFunction(name: .easeIn)
 
     CATransaction.begin()
+    CATransaction.setDisableActions(true)
     CATransaction.setCompletionBlock { [weak still] in
       still?.removeFromSuperlayer()
     }
 
+    still.opacity = 0
+    still.add(decay, forKey: "voiceComposer.cooling")
     for layer in concealed {
       layer.add(fade, forKey: "voiceComposer.cooling")
     }

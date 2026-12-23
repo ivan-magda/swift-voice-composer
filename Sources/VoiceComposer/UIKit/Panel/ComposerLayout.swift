@@ -268,7 +268,7 @@
 
     /// The buttons inside the card and the player.
     private var submitSize: CGSize {
-      let height = Metrics.control - 2 * Metrics.actionInset
+      let height = Metrics.innerControl
       return CGSize(width: showsSubmitTitles ? titledWidth : height, height: height)
     }
 

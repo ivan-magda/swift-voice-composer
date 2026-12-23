@@ -8,12 +8,42 @@
     var playerLayers: [CALayer] { [playback.layer].compactMap { $0 } }
 
     func snapshotPlayer() -> CGImage? {
-      guard let buffer = playback.bitmapImageRepForCachingDisplay(in: playback.bounds) else {
+      let scale = window?.backingScaleFactor ?? 2
+      let size = playback.bounds.size
+      guard
+        let context = CGContext(
+          data: nil,
+          width: Int(ceil(size.width * scale)),
+          height: Int(ceil(size.height * scale)),
+          bitsPerComponent: 8,
+          bytesPerRow: 0,
+          space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+        )
+      else {
         return nil
       }
 
-      playback.cacheDisplay(in: playback.bounds, to: buffer)
-      return buffer.cgImage
+      // The player counts from its top, like the rest of the panel.
+      context.translateBy(x: 0, y: size.height * scale)
+      context.scaleBy(x: scale, y: -scale)
+
+      NSGraphicsContext.saveGraphicsState()
+      defer { NSGraphicsContext.restoreGraphicsState() }
+      NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+
+      let font = ComposerButton.playbackFont
+      track.drawIgnited(
+        in: playback.bounds,
+        digits: NSAttributedString(
+          string: buttons.play.title.trimmingCharacters(in: .whitespaces),
+          attributes: [.font: font, .foregroundColor: NSColor.white]
+        ),
+        // Playback stops before the player leaves.
+        symbol: NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)?
+          .withSymbolConfiguration(.init(paletteColors: [.white]))
+      )
+      return context.makeImage()
     }
   }
 #else
@@ -33,7 +63,7 @@
       let renderer = UIGraphicsImageRenderer(bounds: track.bounds, format: format)
 
       return renderer.image { context in
-        track.drawIgnited(in: context.cgContext, symbol: actions.play.configuration?.image)
+        track.drawIgnited(in: context.cgContext, symbol: UIImage(systemName: "play.fill"))
       }.cgImage
     }
   }
