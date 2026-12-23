@@ -48,7 +48,7 @@ One modifier adds recording, live transcription, playback, editing and the trans
 
 ## What people can do
 
-- **Send either format.** After a pause, one button sends the words and another sends the voice. You choose the primary one, or allow a single format.
+- **Send either format.** After a pause, one button sends the words and another sends the voice. You choose the primary one, or allow a single format. [See the modes side by side](docs/Guide.md#choose-a-workflow).
 - **Check before sending.** Play the recording, scrub it, add another take, tap a word to edit. Releasing a button or pausing never sends anything.
 - **Go back.** Restore the recording after an enhancement. If your app rejects a result, the draft stays in the panel.
 - **Type.** The same field works without a microphone.
@@ -57,13 +57,22 @@ One modifier adds recording, live transcription, playback, editing and the trans
 
 The words, the player and the buttons share one card, built with AppKit. <kbd>⌘</kbd> <kbd>Return</kbd> sends the primary format, <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>Return</kbd> the other one.
 
-![The Mac panel while recording and while playing the paused draft](docs/demos/mac-panel.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/demos/mac-dark-poster.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/demos/mac-light-poster.jpg">
+  <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/demos/mac-dark.avif">
+  <source type="image/avif" srcset="docs/demos/mac-light.avif">
+  <img src="docs/demos/mac-light-poster.jpg" width="100%" alt="The Mac panel: one card holds the live words, the recording and the buttons. Enhance cleans up the sentence and Command-Return sends it.">
+</picture>
 
 ## Themes
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/demos/themes-dark.png">
-  <img alt="The intelligence, aurora, sunset and accent themes while recording" src="docs/demos/themes-light.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/demos/themes-dark-poster.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/demos/themes-light-poster.jpg">
+  <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/demos/themes-dark.avif">
+  <source type="image/avif" srcset="docs/demos/themes-light.avif">
+  <img src="docs/demos/themes-light-poster.jpg" width="100%" alt="Four panels record the same words in the intelligence, aurora, sunset and accent themes">
 </picture>
 
 The panel follows your app's accent color. Pick a built-in theme or [bring your own colors](docs/Guide.md#themes):

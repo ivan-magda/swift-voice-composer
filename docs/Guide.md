@@ -107,7 +107,23 @@ Set `VoiceComposerConfiguration.submissionMode` before starting the draft.
 | `.textOnly` | Dictate or type. Audio stays local to review. |
 | `.audioOnly` | Record and play without an editor, speech permission or enhancement. |
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="demos/modes-dark-poster.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="demos/modes-light-poster.jpg">
+  <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="demos/modes-dark.avif">
+  <source type="image/avif" srcset="demos/modes-light.avif">
+  <img src="demos/modes-light-poster.jpg" width="100%" alt="Four panels record and pause the same words, one for each submission mode">
+</picture>
+
 Use `submitAction = .save` for notes. The default is `.send`. Set `submitButtonStyle = .titleAndIcon` to add short titles where they fit. On the Mac, the secondary button always has one. A draft keeps the formats it started with. Changing the configuration can't silently add an output to that draft.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="demos/buttons-dark-poster.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="demos/buttons-light-poster.jpg">
+  <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="demos/buttons-dark.avif">
+  <source type="image/avif" srcset="demos/buttons-light.avif">
+  <img src="demos/buttons-light-poster.jpg" width="100%" alt="Four panels after a pause: icons or titles on the buttons, with arrows to send or checkmarks to save">
+</picture>
 
 ## Themes
 
