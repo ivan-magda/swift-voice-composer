@@ -133,6 +133,8 @@
       CATransaction.setDisableActions(true)
       face.opacity = visible ? 1 : 0
       CATransaction.commit()
+      // A very short take ends before its digits have finished arriving.
+      face.removeAnimation(forKey: "appear")
       guard animated else {
         return
       }
