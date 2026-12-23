@@ -75,19 +75,12 @@
         arriving.append((buttons.submit, 0.19))
       }
 
-      if !previous.canEdit && state.canEdit {
-        arriving.append((buttons.edit, 0.08))
-        if previous.showsRecorder && previous.submission == nil && !buttons.enhance.isHidden {
-          nextDrop = .enhancement
-        }
+      if previous.submission == nil && state.submission != nil {
+        // The tools above the text first have to leave the line the status takes.
+        arriving.append((view.status, 0.13))
       }
 
-      if previous.phase != .enhancing && state.phase == .enhancing {
-        arriving.append((buttons.enhance, 0.04))
-      }
-      if !previous.canUndoEnhancement && state.canUndoEnhancement {
-        arriving.append((buttons.undoEnhancement, 0.06))
-      }
+      toolsChanged(from: previous, in: view)
     }
 
     func layout(_ view: ComposerSurface) {
@@ -129,6 +122,28 @@
       drop.stop()
       submission.cancel()
       departures.stop()
+    }
+  }
+
+  // MARK: - Tools above the text
+
+  extension ComposerMotion {
+    private func toolsChanged(from previous: ComposerState, in view: ComposerSurface) {
+      let buttons = view.buttons
+      let state = view.state
+      if !previous.canEdit && state.canEdit {
+        arriving.append((buttons.edit, 0.08))
+        if previous.showsRecorder && previous.submission == nil && !buttons.enhance.isHidden {
+          nextDrop = .enhancement
+        }
+      }
+
+      if previous.phase != .enhancing && state.phase == .enhancing {
+        arriving.append((buttons.enhance, 0.04))
+      }
+      if !previous.canUndoEnhancement && state.canUndoEnhancement {
+        arriving.append((buttons.undoEnhancement, 0.06))
+      }
     }
   }
 
