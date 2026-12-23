@@ -5,6 +5,7 @@
   /// The card is uncovered by the drop's own outline, so there is never a second edge.
   @MainActor
   final class ComposerDrop {
+    private static let shadow: Float = 0.1
     private let clock = ComposerDisplayLink()
     private weak var target: UIView?
     private weak var origin: UIView?
@@ -82,6 +83,9 @@
       shell.layer.borderWidth = 0.5
       shell.layer.borderColor = UIColor.separator.cgColor
       shell.layer.cornerCurve = .continuous
+      shell.layer.shadowOpacity = Self.shadow
+      shell.layer.shadowRadius = 7
+      shell.layer.shadowOffset = CGSize(width: 0, height: 2)
       shell.isUserInteractionEnabled = false
       shell.accessibilityElementsHidden = true
       return shell
@@ -124,6 +128,10 @@
         shape.layer.cornerRadius = radius
 
         if flight == .card {
+          // The card brings a shadow of its own.
+          shape.layer.shadowOpacity = Self.shadow * Float(1 - sample.reveal)
+          shape.layer.shadowPath =
+            UIBezierPath(roundedRect: shape.bounds, cornerRadius: radius).cgPath
           destination.alpha = sample.spread
           uncover(destination, by: sample.rect, radius: radius, bloom: sample.reveal)
           return
