@@ -107,7 +107,7 @@ extension ComposerState {
         return .restricted
       }
 
-      return canReturn && phase != .enhancing ? .warning : nil
+      return explainsEditing && canReturn && phase != .enhancing ? .warning : nil
     default:
       return nil
     }

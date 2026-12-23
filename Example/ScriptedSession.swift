@@ -6,7 +6,7 @@
 
   @MainActor
   func makeDemoSession() -> VoiceComposerSession {
-    VoiceComposerSession(media: ScriptedMedia())
+    VoiceComposerSession(media: ScriptedMedia(), defaults: .standard)
   }
 
   @MainActor

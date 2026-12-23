@@ -108,6 +108,8 @@ struct ComposerState {
   var pendingStart: UUID?
   var delayedStart: UUID?
   var editor = EditorState()
+  /// The person has yet to learn that an edit retires the recording.
+  var explainsEditing = true
   var playback = PlaybackState.stopped
   var position: TimeInterval = 0
   var submission: UUID?

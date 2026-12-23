@@ -23,7 +23,7 @@ Open [VoiceComposerDemo.xcodeproj](Example/VoiceComposerDemo.xcodeproj). Choose 
 
 1. Tap the microphone once. The live text grows above the waveform. Tap **Pause** when you're done.
 2. Play, scrub or add another take. Audio can be ready before the last words arrive. On iPhone and iPad, the arrow in the card sends the words and the one in the player sends the recording. On the Mac, the second button has a title. The filled one is the primary format, text by default.
-3. Tap a word to edit, or request an enhancement. **Restore recording** brings back the original words and audio until your first committed edit. After that, only text remains, even if you undo the edit. **Undo enhancement** restores the text before the most recent suggestion without bringing back discarded audio.
+3. Tap a word to edit, or request an enhancement. **Restore recording** brings back the original words and audio until your first committed edit. After that, only text remains, even if you undo the edit. The panel explains this once per person and remembers it in `UserDefaults.standard`. **Undo enhancement** restores the text before the most recent suggestion without bringing back discarded audio.
 4. Confirm the result. A failed handoff keeps the draft available for a new attempt.
 
 On a Mac, or an iPad with a keyboard, ⌘↩ sends the primary format and ⌥⌘↩ the other one. Space plays the recording. Escape stops recording and keeps the draft. These keys work while the panel has the focus, so they never take over your app's own shortcuts.

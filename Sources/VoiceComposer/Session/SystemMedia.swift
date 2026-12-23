@@ -4,7 +4,7 @@ extension AudioExport: RecordingLease {}
 
 extension VoiceComposerSession {
   public convenience init() {
-    self.init(media: SystemMedia())
+    self.init(media: SystemMedia(), defaults: .standard)
   }
 }
 

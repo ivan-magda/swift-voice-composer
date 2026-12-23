@@ -97,6 +97,39 @@ struct VoiceComposerSessionTests {
     #expect(session.state.offersPlayback)
     #expect(session.state.canSubmit(.audio))
   }
+
+  @Test func theLossOfTheRecordingIsExplainedOnce() throws {
+    // given
+    let name = "VoiceComposerSessionTests.explanation"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defaults.removePersistentDomain(forName: name)
+    defer { defaults.removePersistentDomain(forName: name) }
+
+    // when
+    let first = try statusesInTheEditor(defaults: defaults)
+    let next = try statusesInTheEditor(defaults: defaults)
+
+    // then
+    #expect(first == [.warning, .warning])
+    #expect(next == [nil, nil])
+  }
+
+  /// Right after the editor opens and after another event during the same visit.
+  private func statusesInTheEditor(defaults: UserDefaults) throws -> [ComposerLabel?] {
+    let session = VoiceComposerSession(media: MediaScript(), defaults: defaults)
+    let panel = Panel()
+    session.attach(panel, configuration: .init())
+    session.send(.action(.capture(.start)))
+    let id = try #require(session.state.voice?.attempt)
+    session.pause()
+    session.send(.recognized(attempt: id, update: .final("At seven.")))
+    session.send(.transcriptVisible(attempt: id))
+
+    session.send(.action(.editor(.openEditor(offset: 0))))
+    let opened = session.state.status
+    session.send(.configure(.init()))
+    return [opened, session.state.status]
+  }
 }
 
 // MARK: - Scripted services
