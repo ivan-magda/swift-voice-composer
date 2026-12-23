@@ -2,8 +2,11 @@
   import UIKit
 
   extension UIColor {
-    /// The field, the card and the recording capsule read as one material.
-    static let composerSurface = UIColor.secondarySystemGroupedBackground
+    /// The field, the card and the recording capsule read as one material. A translucent sheet
+    /// thins out system background colors, but the document must not show through the card.
+    static let composerSurface = UIColor { traits in
+      UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits)
+    }
   }
 
   extension CAAnimation {

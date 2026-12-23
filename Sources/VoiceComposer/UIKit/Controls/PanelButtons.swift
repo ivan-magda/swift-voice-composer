@@ -204,6 +204,15 @@
     }
   }
 
+  extension UIImage {
+    /// On the tinted player the system's disabled gray disappears, and a translucent sheet
+    /// darkens every symbol that it may color itself.
+    fileprivate func onPlayer(enabled: Bool) -> UIImage {
+      let color = UIColor.white.withAlphaComponent(enabled ? 1 : 0.5)
+      return withTintColor(color, renderingMode: .alwaysOriginal)
+    }
+  }
+
   extension UIButton {
     fileprivate func apply(
       _ symbol: String,
@@ -249,9 +258,10 @@
       }
 
       if plain {
-        // The symbol lies on the tinted player, where the system's disabled gray disappears.
-        style.imageColorTransformer = UIConfigurationColorTransformer { [weak self] _ in
-          self?.isEnabled == false ? .white.withAlphaComponent(0.5) : .white
+        style.image = style.image?.onPlayer(enabled: isEnabled)
+        configurationUpdateHandler = { button in
+          let image = button.configuration?.image
+          button.configuration?.image = image?.onPlayer(enabled: button.isEnabled)
         }
       }
 

@@ -124,14 +124,19 @@
       animated: Bool,
       leaving: TimeInterval = 0.14
     ) {
-      guard face.opacity != (visible ? 1 : 0) else {
+      let target: Float = visible ? 1 : 0
+      guard face.opacity != target else {
         return
       }
 
       let previous = face.presentation()?.opacity ?? face.opacity
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      face.opacity = visible ? 1 : 0
+      if let view = face.delegate as? UIView {
+        // A translucent sheet restores the opacity of a label from its alpha.
+        view.alpha = CGFloat(target)
+      }
+      face.opacity = target
       CATransaction.commit()
       // A very short take ends before its digits have finished arriving.
       face.removeAnimation(forKey: "appear")
@@ -141,7 +146,7 @@
 
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = previous
-      fade.toValue = face.opacity
+      fade.toValue = target
       fade.duration = visible ? 0.24 : leaving
       face.add(fade, forKey: "face")
     }
