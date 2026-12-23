@@ -14,11 +14,22 @@
     }
 
     private var followTail = false
+    private var holdsBeginning = false
     private lazy var transcriptTap: UITapGestureRecognizer = {
       let recognizer = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
       addGestureRecognizer(recognizer)
       return recognizer
     }()
+
+    /// A focused text view scrolls to its caret some time after the text changes. The words
+    /// of an improvement arrive from the first line, so only the user may leave it then.
+    override var contentOffset: CGPoint {
+      get { super.contentOffset }
+      set {
+        let scrolls = isDragging || isDecelerating
+        super.contentOffset = holdsBeginning && !scrolls ? .zero : newValue
+      }
+    }
 
     var animatesInk: Bool {
       window != nil && window?.windowScene?.activationState != .background
@@ -101,9 +112,15 @@
     }
 
     func showEditor(_ value: String, selection: NSRange, returning: Bool) {
+      let replaces = text != value
       motion.showEditor(value, returning: returning)
       if selectedRange != selection, NSMaxRange(selection) <= value.utf16.count {
         selectedRange = selection
+      }
+
+      // Scrolling to the caret alone would cut the last line at the edge of the card.
+      if replaces && isFirstResponder && selection.location == value.utf16.count {
+        followTail = true
       }
     }
 
@@ -112,7 +129,8 @@
     }
 
     func showBeginning() {
-      setContentOffset(.zero, animated: false)
+      holdsBeginning = true
+      contentOffset = .zero
     }
 
     func scheduleLayout() {
@@ -120,6 +138,7 @@
     }
 
     func hideInsertionPoint(_ hide: Bool) {
+      holdsBeginning = holdsBeginning && hide
       // Clearing the override returns the field to the panel's color, even after it changed.
       tintColor = hide ? .clear : nil
     }

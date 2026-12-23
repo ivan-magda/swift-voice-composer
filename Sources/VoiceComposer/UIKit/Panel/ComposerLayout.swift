@@ -231,9 +231,9 @@
         placeholder.frame = bubble.bounds.insetBy(dx: field.textContainerInset.left, dy: 0)
       }
 
-      if state.showsRecorder && !field.isDragging && !field.isDecelerating {
+      if !field.isDragging && !field.isDecelerating {
         let distance = field.followTailIfNeeded()
-        if distance > 0 && field.animatesInk {
+        if state.showsRecorder && distance > 0 && field.animatesInk {
           viewport.slide(by: distance)
         }
       }

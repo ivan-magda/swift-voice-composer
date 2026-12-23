@@ -20,6 +20,8 @@
       // when
       field.showSuggestion(Suggestion(id: UUID(), text: improved)) {}
       field.layoutIfNeeded()
+      // UIKit asks to scroll to the caret of a focused field after the text has changed.
+      field.setContentOffset(CGPoint(x: 0, y: 97), animated: false)
 
       // then
       #expect(field.contentOffset.y == 0)
