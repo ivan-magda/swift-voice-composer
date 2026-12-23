@@ -125,7 +125,7 @@
       motion.prepare(previous, in: self)
       let hadFocus = containsFocus
       updateControls()
-      updateField()
+      updateField(previous)
       if hadFocus && !containsFocus {
         returnsFocus = true
       }
@@ -293,7 +293,7 @@
       status.textColor = state.notice == nil ? .secondaryLabelColor : .labelColor
     }
 
-    private func updateField() {
+    private func updateField(_ previous: ComposerState) {
       if field.hasMarkedText() && !state.editor.isComposing {
         field.unmarkText()
       }
@@ -325,7 +325,11 @@
           self?.owner?.act(.editor(.revealed(suggestion.id)))
         }
       } else if !field.hasMarkedText() && !state.editor.isComposing {
-        field.display(state.editor.text, selection: state.editor.selection)
+        field.display(
+          state.editor.text,
+          selection: state.editor.selection,
+          returning: previous.canUndoEnhancement && !state.canUndoEnhancement
+        )
       }
     }
 

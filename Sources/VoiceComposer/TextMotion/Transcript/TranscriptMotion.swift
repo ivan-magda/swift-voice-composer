@@ -29,7 +29,7 @@ final class TranscriptMotion {
   private var plan = WordReveal()
   private var sweepEpoch: CFTimeInterval?
   private var lastUpdate: CFTimeInterval = 0
-  private var departure: (image: InkBitmap, time: TimeInterval)?
+  private var departure: InkDeparture?
   private var suggestionID: UUID?
   private var completion: (() -> Void)?
   /// Accepted words whose color has not settled yet.
@@ -84,8 +84,9 @@ final class TranscriptMotion {
     }
 
     let restoringOriginal = !transcript && !listening && !provisional
-    let improved = restoringOriginal && words != previous && field.animatesInk
-    let old = improved ? TextGeometry(field)?.bitmap() : nil
+    let improved = restoringOriginal && words != previous
+    let now = CACurrentMediaTime()
+    let old = improved ? InkDeparture(field, revealing: plan, at: now) : nil
     if !transcript {
       let entrance = plan.notBefore
       cancel()
@@ -96,9 +97,9 @@ final class TranscriptMotion {
     onVisible = nil
     transcript = true
     self.provisional = provisional
-    lastUpdate = CACurrentMediaTime()
+    lastUpdate = now
     if let old {
-      departure = (old, lastUpdate)
+      departure = old
       plan.refocus(words, at: lastUpdate + 0.12)
     } else if !restoringOriginal {
       plan.transcribe(words, replacing: previous, provisional: provisional, at: lastUpdate)
@@ -109,17 +110,29 @@ final class TranscriptMotion {
     requestLayout()
   }
 
-  func showEditor(_ value: String) {
+  /// Earlier text comes back softly after an improvement is undone or cancelled.
+  func showEditor(_ value: String, returning: Bool) {
     guard let field else {
       return
     }
 
     let stale = cooling != nil && cooling != value
-    if transcript || suggestionID != nil || stale || field.plainText != value {
-      cancel()
-      field.replaceValue(value)
-      requestLayout()
+    guard transcript || suggestionID != nil || stale || field.plainText != value else {
+      return
     }
+
+    let now = CACurrentMediaTime()
+    let returns = (returning || suggestionID != nil) && !value.isEmpty && field.plainText != value
+    let old = returns ? InkDeparture(field, revealing: plan, at: now) : nil
+    cancel()
+    field.replaceValue(value)
+    if let old {
+      departure = old
+      cooling = value
+      plan.refocus(value, at: now + 0.12)
+      scheduleSettlement()
+    }
+    requestLayout()
   }
 
   func showSuggestion(_ suggestion: Suggestion, completion: @escaping () -> Void) {
@@ -129,15 +142,14 @@ final class TranscriptMotion {
 
     let now = CACurrentMediaTime()
     let departureStart = max(now, (processingSince ?? now - 1) + 0.48)
-    let old = field.animatesInk ? TextGeometry(field)?.bitmap() : nil
+    let old = InkDeparture(field, revealing: plan, at: departureStart)
     cancel()
-    if let old {
-      departure = (old, departureStart)
-    }
+    departure = old
 
     suggestionID = suggestion.id
     self.completion = completion
     field.replaceValue(suggestion.text)
+    field.showBeginning()
     field.hideInsertionPoint(true)
     plan.rewrite(suggestion.text, at: departureStart + 0.16)
 
@@ -254,9 +266,7 @@ extension TranscriptMotion {
     overlay = parent
 
     let palette = geometry.palette()
-    if let departure, departure.time + WordReveal.dissolve > CACurrentMediaTime() {
-      InkLayers.dissolve(departure.image, in: parent, ink: palette.ink, at: departure.time)
-    }
+    departure?.draw(in: parent, over: geometry.viewport, ink: palette.ink)
 
     let sweep = suggestionID == nil ? processingSince ?? sweepEpoch : nil
     if !plan.arrivals.isEmpty || sweep != nil, let bitmap = geometry.bitmap() {
@@ -275,7 +285,7 @@ extension TranscriptMotion {
     if plan.arrivals.isEmpty, let range = plan.provisionalRange,
       let word = geometry.textRange(range)
     {
-      fadeProvisional(geometry.rectangles(for: word), in: backing)
+      cutout = InkLayers.fade(geometry.rectangles(for: word), in: backing)
     }
 
     if listening && transcript, let caret = geometry.caret(), caret.intersects(geometry.viewport) {
@@ -348,17 +358,6 @@ extension TranscriptMotion {
 // MARK: - Word masks
 
 extension TranscriptMotion {
-  private func fadeProvisional(_ rects: [CGRect], in backing: CALayer) {
-    guard !rects.isEmpty else {
-      return
-    }
-
-    let mask = InkLayers.cutout(of: rects, in: backing.bounds)
-    mask.backgroundColor = CGColor(gray: 0, alpha: 0.58)
-    backing.mask = mask
-    cutout = mask
-  }
-
   private func paintWords(
     in parent: CALayer,
     geometry: TextGeometry,

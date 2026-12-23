@@ -1,0 +1,29 @@
+#if canImport(UIKit)
+  import Testing
+  import UIKit
+
+  @testable import VoiceComposer
+
+  /// What the eye already follows must not vanish while the panel changes.
+  @MainActor
+  struct PanelContinuityTests {
+    @Test func aLongImprovementStartsFromItsFirstLine() {
+      // given
+      let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+      let field = TranscriptField(frame: CGRect(x: 0, y: 0, width: 300, height: 88))
+      window.addSubview(field)
+      field.showTranscript(String(repeating: "By the station ", count: 60), provisional: false)
+      field.layoutIfNeeded()
+      field.setContentOffset(CGPoint(x: 0, y: 300), animated: false)
+      let improved = String(repeating: "At the station ", count: 60)
+
+      // when
+      field.showSuggestion(Suggestion(id: UUID(), text: improved)) {}
+      field.layoutIfNeeded()
+
+      // then
+      #expect(field.contentOffset.y == 0)
+      withExtendedLifetime(window) {}
+    }
+  }
+#endif

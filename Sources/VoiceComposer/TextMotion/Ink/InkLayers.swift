@@ -103,6 +103,18 @@ enum InkLayers {
     old.add(group, forKey: "dissolve")
   }
 
+  /// Dims words that may still change.
+  static func fade(_ rects: [CGRect], in backing: CALayer) -> CAShapeLayer? {
+    guard !rects.isEmpty else {
+      return nil
+    }
+
+    let mask = cutout(of: rects, in: backing.bounds)
+    mask.backgroundColor = CGColor(gray: 0, alpha: 0.58)
+    backing.mask = mask
+    return mask
+  }
+
   /// Hides parts of the real text while their animated copies are on screen.
   static func cutout(
     of rects: [CGRect],

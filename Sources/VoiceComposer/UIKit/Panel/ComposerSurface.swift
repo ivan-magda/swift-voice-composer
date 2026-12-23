@@ -233,7 +233,11 @@
           provisional: state.voice?.recognition.isPending == true
         )
       } else if field.markedTextRange == nil && !state.editor.isComposing {
-        field.showEditor(state.editor.text, selection: state.editor.selection)
+        field.showEditor(
+          state.editor.text,
+          selection: state.editor.selection,
+          returning: previous.canUndoEnhancement && !state.canUndoEnhancement
+        )
       }
 
       focusAfterLayout = enteringEditor && state.editor.request == nil

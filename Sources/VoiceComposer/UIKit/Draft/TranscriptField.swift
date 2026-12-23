@@ -100,8 +100,8 @@
       return end - start
     }
 
-    func showEditor(_ value: String, selection: NSRange) {
-      motion.showEditor(value)
+    func showEditor(_ value: String, selection: NSRange, returning: Bool) {
+      motion.showEditor(value, returning: returning)
       if selectedRange != selection, NSMaxRange(selection) <= value.utf16.count {
         selectedRange = selection
       }
@@ -109,6 +109,10 @@
 
     func showSuggestion(_ suggestion: Suggestion, completion: @escaping () -> Void) {
       motion.showSuggestion(suggestion, completion: completion)
+    }
+
+    func showBeginning() {
+      setContentOffset(.zero, animated: false)
     }
 
     func scheduleLayout() {

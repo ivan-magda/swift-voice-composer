@@ -42,6 +42,28 @@ struct InkBitmap {
     return Self(image: crop, frame: area, scale: scale)
   }
 
+  func moved(from start: CGPoint, to end: CGPoint) -> Self {
+    let place = frame.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
+    return Self(image: image, frame: place, scale: scale)
+  }
+
+  func erasing(_ rects: [CGRect]) -> Self {
+    guard !rects.isEmpty, let context = Self.context(for: frame.size, scale: scale) else {
+      return self
+    }
+
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    context.translateBy(x: 0, y: CGFloat(context.height))
+    context.scaleBy(x: scale, y: -scale)
+    context.translateBy(x: -frame.minX, y: -frame.minY)
+    rects.forEach(context.clear)
+    guard let image = context.makeImage() else {
+      return self
+    }
+
+    return Self(image: image, frame: frame, scale: scale)
+  }
+
   /// Empty room around the glyphs, so a blurred word spreads instead of ending at its box.
   func padded(by margin: CGFloat) -> Self {
     let area = frame.insetBy(dx: -margin, dy: -margin)

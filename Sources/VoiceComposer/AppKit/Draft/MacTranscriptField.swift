@@ -148,8 +148,8 @@
       return max(PanelMetrics.control, used + textContainerInset.height * 2)
     }
 
-    func display(_ text: String, selection: NSRange) {
-      motion.showEditor(text)
+    func display(_ text: String, selection: NSRange, returning: Bool) {
+      motion.showEditor(text, returning: returning)
 
       if selectedRange() != selection, NSMaxRange(selection) <= text.utf16.count {
         setSelectedRange(selection)
@@ -162,6 +162,10 @@
 
     func displaySuggestion(_ suggestion: Suggestion, completion: @escaping () -> Void) {
       motion.showSuggestion(suggestion, completion: completion)
+    }
+
+    func showBeginning() {
+      scroll(.zero)
     }
 
     func scheduleLayout() {
