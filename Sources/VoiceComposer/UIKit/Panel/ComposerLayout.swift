@@ -266,18 +266,18 @@
       let height = bounds.maxY - edge + (edge < reserved ? 64 : 12)
       let frame = CGRect(x: 0, y: bounds.maxY - height, width: bounds.width, height: height)
       let settled = backdrop.frame.width == frame.width && backdrop.frame.maxY == frame.maxY
-      let background = UIColor.systemBackground
-      let opacity: CGFloat = UIAccessibility.isReduceTransparencyEnabled ? 1 : 0.96
-      CATransaction.begin()
-      CATransaction.setDisableActions(!settled || UIAccessibility.isReduceMotionEnabled)
-      CATransaction.setAnimationDuration(0.3)
-      backdrop.frame = frame
-      backdrop.colors = [
-        background.withAlphaComponent(0).cgColor,
-        background.withAlphaComponent(opacity).cgColor,
-        background.cgColor,
-      ]
-      CATransaction.commit()
+      backdrop.updateColors()
+
+      guard settled, UIView.inheritedAnimationDuration == 0,
+        !UIAccessibility.isReduceMotionEnabled
+      else {
+        backdrop.frame = frame
+        return
+      }
+
+      UIView.animate(withDuration: 0.3) {
+        self.backdrop.frame = frame
+      }
     }
 
     private func layoutUtilities(above top: CGFloat, bounds: CGRect) {

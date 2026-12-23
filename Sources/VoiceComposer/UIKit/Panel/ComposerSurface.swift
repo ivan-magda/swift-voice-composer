@@ -16,7 +16,7 @@
     let track = RecordingTrack()
     let waves = RecordingWaves()
     let drop = ComposerDrop()
-    let backdrop = CAGradientLayer()
+    let backdrop = PanelBackdrop()
     let status = InsetLabel()
     let actions = PanelButtons()
     let picker = UISegmentedControl(items: [ComposerLabel.text.title, ComposerLabel.audio.title])
@@ -31,8 +31,7 @@
     override init(frame: CGRect) {
       super.init(frame: frame)
       backgroundColor = .clear
-      backdrop.locations = [0, 0.38, 1]
-      layer.addSublayer(backdrop)
+      addSubview(backdrop)
       configureField()
       configureActions()
       configureAccessibility()
