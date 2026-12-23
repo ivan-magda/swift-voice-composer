@@ -29,6 +29,7 @@
       #expect(digits.maxX < surface.track.playBubble.frame.maxX + surface.track.frame.minX)
     }
 
+    @available(iOS 17, *)
     @Test func aNewTextSizeMakesRoomInTheFinishedWaveform() throws {
       // given
       let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
@@ -79,6 +80,7 @@
       #expect(stack.frame.maxX < surface.bubble.frame.minX)
     }
 
+    @available(iOS 17, *)
     @Test(arguments: [240.0, 320, 390])
     func secondaryActionsStayInsideANarrowPanel(_ width: CGFloat) {
       // given

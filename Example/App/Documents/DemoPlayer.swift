@@ -45,7 +45,7 @@ final class DemoPlayer: NSObject, ObservableObject {
 
 // MARK: - Playback Events
 
-extension DemoPlayer: AVAudioPlayerDelegate {
+extension DemoPlayer: @MainActor AVAudioPlayerDelegate {
   func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
     guard player === self.player else {
       return
