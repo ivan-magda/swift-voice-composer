@@ -39,18 +39,15 @@ final class SystemMedia: ComposerMedia {
 
     starting = Task { [weak self, audio] in
       do {
-        let recognizer = try await Self.prepareSpeech(configuration)
+        let recognizer = try await Self.prepareSpeech(configuration) { [weak self] failure in
+          self?.emit?(.action(.capture(.unavailable(id, failure))))
+        }
         try Task.checkCancellation()
         guard self != nil else {
           recognizer?.cancel()
           return
         }
 
-        if recognizer == nil && configuration.submissionMode != .audioOnly {
-          self?.emit?(.action(.capture(.unavailable(id))))
-        }
-
-        try Task.checkCancellation()
         try await audio.start(
           maximumDuration: configuration.maximumRecordingDuration,
           management: configuration.audioSessionManagement,
@@ -137,8 +134,10 @@ final class SystemMedia: ComposerMedia {
 // MARK: - Capture and transcription
 
 extension SystemMedia {
+  /// Voice can still be recorded without recognition, so only the text mode fails here.
   private static func prepareSpeech(
-    _ configuration: VoiceComposerConfiguration
+    _ configuration: VoiceComposerConfiguration,
+    onUnavailable: (VoiceComposerError) -> Void
   ) async throws -> SpeechPipeline? {
     guard configuration.submissionMode != .audioOnly else {
       return nil
@@ -148,15 +147,14 @@ extension SystemMedia {
       return try await AppleSpeech.prepare(locale: configuration.locale)
     } catch {
       try Task.checkCancellation()
-      guard configuration.submissionMode == .textOnly else {
-        return nil
+      let denied = error as? SpeechFailure == .accessDenied
+      let failure: VoiceComposerError = denied ? .recognitionAccessDenied : .recognitionUnavailable
+      guard configuration.submissionMode != .textOnly else {
+        throw failure
       }
 
-      if case SpeechFailure.accessDenied = error {
-        throw VoiceComposerError.recognitionAccessDenied
-      }
-
-      throw VoiceComposerError.recognitionUnavailable
+      onUnavailable(failure)
+      return nil
     }
   }
 
