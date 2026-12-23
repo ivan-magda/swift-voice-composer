@@ -71,11 +71,17 @@ extension AppleEnhancement {
   ) async throws -> String {
     let session = LanguageModelSession(
       model: SystemLanguageModel(guardrails: .permissiveContentTransformations),
-      instructions: instructions(for: locale)
-        + "\nThe dictation is inside <transcript> tags. Reply with its text only, without tags."
+      instructions: """
+        \(instructions(for: locale))
+        The dictation is inside <transcript> tags. Reply with its text only, without tags.
+        """
     )
     let response = try await session.respond(
-      to: "<transcript>\n\(text)\n</transcript>",
+      to: """
+        <transcript>
+        \(text)
+        </transcript>
+        """,
       options: GenerationOptions(temperature: 0)
     )
 
