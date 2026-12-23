@@ -15,4 +15,4 @@ Known limits:
 
 - iOS 16–18 and macOS 13–15 are built but haven't been run.
 - Mac Catalyst builds, but run-time support is not claimed.
-- Calls and Bluetooth headsets during a recording, offline speech and a full VoiceOver pass still need a device check.
+- Bluetooth headsets and a full VoiceOver pass still need a device check.
