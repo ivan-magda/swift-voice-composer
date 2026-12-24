@@ -1,4 +1,5 @@
 enum SpeechEvent: Equatable, Sendable {
+  case downloadingModel
   case ready
   case partial(String)
   case final(String)
@@ -83,6 +84,11 @@ actor SpeechProgress {
 
   init(output: AsyncStream<SpeechEvent>.Continuation) {
     self.output = output
+  }
+
+  /// Lasts until the recognizer is ready.
+  func downloadingModel() {
+    output.yield(.downloadingModel)
   }
 
   func ready() {

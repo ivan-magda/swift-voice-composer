@@ -20,9 +20,7 @@ final class SystemMedia: ComposerMedia {
   private let audio = DraftAudio()
   private var starting: Task<Void, Never>?
   private var playing: Task<Void, Never>?
-  private var speech: SpeechPipeline?
-  private var results: Task<Void, Never>?
-  private var timeout: Task<Void, Never>?
+  private var recognition: RecognitionAttempt?
 
   isolated deinit {
     discard()
@@ -174,9 +172,10 @@ extension SystemMedia {
     let fallback: RecognitionState = mode == .audioOnly ? .disabled : .incomplete
     let initial: RecognitionState = recognizer == nil ? fallback : .preparing
 
-    speech = recognizer
     if let recognizer {
-      listen(to: recognizer.events, id: id)
+      recognition = RecognitionAttempt(speech: recognizer) { [weak self] update in
+        self?.emit?(.recognized(attempt: id, update: update))
+      }
     }
 
     emit?(.action(.capture(.started(attempt: id, recognition: initial))))
@@ -188,60 +187,16 @@ extension SystemMedia {
       emit?(.action(.capture(.progress(attempt: id, duration: duration, level: level))))
     case .stopped(let duration, let complete, let error):
       // Close input only after the audio writer has delivered its final PCM batch.
-      if let speech {
-        speech.finish()
-        scheduleTimeout(id: id)
-      }
+      recognition?.finish()
 
       emit?(.action(.capture(.stopped(attempt: id))))
       emit?(.audioReady(attempt: id, duration: duration, complete: complete, error: error))
     }
   }
 
-  private func listen(to events: AsyncStream<SpeechEvent>, id: UUID) {
-    results = Task { [weak self] in
-      for await event in events {
-        guard !Task.isCancelled else {
-          break
-        }
-
-        switch event {
-        case .ready:
-          self?.emit?(.recognized(attempt: id, update: .ready))
-        case .partial(let text):
-          self?.emit?(.recognized(attempt: id, update: .partial(text)))
-        case .final(let text):
-          self?.cancelRecognition()
-          self?.emit?(.recognized(attempt: id, update: .final(text)))
-          return
-        case .failed(let text):
-          self?.cancelRecognition()
-          self?.emit?(.recognized(attempt: id, update: .failed(text)))
-          return
-        }
-      }
-    }
-  }
-
-  private func scheduleTimeout(id: UUID) {
-    timeout = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(8))
-      guard !Task.isCancelled else {
-        return
-      }
-
-      self?.cancelRecognition()
-      self?.emit?(.recognized(attempt: id, update: .timedOut))
-    }
-  }
-
   private func cancelRecognition() {
-    timeout?.cancel()
-    results?.cancel()
-    speech?.cancel()
-    timeout = nil
-    results = nil
-    speech = nil
+    recognition?.cancel()
+    recognition = nil
   }
 }
 

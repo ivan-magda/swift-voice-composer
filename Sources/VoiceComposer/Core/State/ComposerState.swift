@@ -69,6 +69,8 @@ struct VoiceDraft {
   var missingWords = false
   var awaitingPresentation = false
   var recognition = RecognitionState.disabled
+  /// Outlasts the recording when a short take ends before the download does.
+  var awaitsModel = false
 
   /// Readings of one packet arrive together. The light should answer the loudest of them.
   var loudness: Float {
