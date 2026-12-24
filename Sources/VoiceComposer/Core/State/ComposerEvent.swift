@@ -71,6 +71,7 @@ enum EditorEvent {
 }
 
 enum RecognitionUpdate {
+  case downloadingModel
   case ready
   case partial(String)
   case final(String)
