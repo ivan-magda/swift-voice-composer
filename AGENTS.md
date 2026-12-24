@@ -4,8 +4,8 @@ VoiceComposer is an open-source Swift package for iOS and iPadOS 16+ and macOS 1
 
 ## Read before changing
 
-- Any feature, API or behavior → the relevant sections of `docs/VoiceComposer-PRD.md`.
-- Motion and transitions → PRD section 3 and `docs/reference/README.md`.
+- Structure, state or data flow → `docs/Architecture.md`.
+- Public API or behavior → the relevant sections of `docs/Guide.md`. Update them and `CHANGELOG.md` with the change.
 - Panel look or behavior → check the counterpart in `UIKit/` and `AppKit/` (`ComposerLayout.swift` and `MacComposerLayout.swift`). Change both unless the difference is specific to one platform.
 - Apple APIs → read the docs as Markdown through [Sosumi](https://sosumi.ai/#http): replace `developer.apple.com` with `sosumi.ai` in the URL, as in [SpeechAnalyzer](https://sosumi.ai/documentation/speech/speechanalyzer). Check availability against the installed SDK; fall back to Apple's site if a page is missing.
 
@@ -19,7 +19,7 @@ VoiceComposer is an open-source Swift package for iOS and iPadOS 16+ and macOS 1
 - Swift 6 language mode. Nonisolated async functions run on the caller's actor (`NonisolatedNonsendingByDefault`); mark work that must leave it `@concurrent`.
 - Apple swift-format owns layout (2 spaces, 100 columns); SwiftLint owns correctness and idiom. Fix the code rather than disabling a rule.
 - Group private helpers in extensions under `// MARK: - <Group Name>`, with `private` on each member, not on the extension.
-- Code, comments and public docs are in English; `docs/` research is in Russian.
+- Code, comments and docs are in English.
 - Tests use Swift Testing with `// given`, `// when`, `// then`. Test transitions with a scripted recognizer and controlled time, not real speech or sleeps.
 
 ## Code readability
@@ -34,6 +34,8 @@ Readability is a requirement for every change, including tests, previews and com
 - Keep the repository's swift-format and SwiftLint rules. Check that the code still reads naturally after `make format`. A clean lint result alone does not establish readability.
 
 ## Skills
+
+Use these agent skills if you have them:
 
 - `uikit-expert` for the panel, `swiftui-expert-skill` for the wrapper, `swift-concurrency` for isolation and cancellation, `mobile-design-ios` for appearance (its iOS 26 advice needs an iOS 16 fallback).
 - `pragmatic-testing` before touching tests, then `swift-testing-expert`; `swiftui-pro` for SwiftUI review.

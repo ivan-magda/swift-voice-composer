@@ -35,7 +35,7 @@ struct AudioFileTests {
       #expect((43...45).contains(risingCrossings(in: samples[6000..<8400])))
       #expect((87...89).contains(risingCrossings(in: samples[30_000..<32_400])))
 
-      // One millisecond per window, using the threshold in docs/experiments/audio.
+      // One millisecond per window. Quieter than this threshold would be an audible gap.
       for offset in stride(from: 23_040, to: 24_960, by: 24) {
         let samples = samples[offset..<(offset + 24)]
         let power = samples.reduce(Float.zero) { $0 + $1 * $1 } / 24

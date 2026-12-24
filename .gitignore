@@ -68,3 +68,16 @@ DerivedData/
 # macOS and agents
 .DS_Store
 .claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Local notes, research and recordings
+/HANDOFF.md
+/PLAN.md
+/docs/README.md
+/docs/Verification.md
+/docs/VoiceComposer-PRD.md
+/docs/experiments/
+/docs/history/
+/docs/reference/
+/docs/reviews/
