@@ -47,7 +47,7 @@ The modifier adds a panel at the bottom of your view. It handles recording, live
 | | iOS 26, macOS 26 and later | Older systems |
 | --- | --- | --- |
 | **Transcription** | SpeechAnalyzer | SFSpeechRecognizer, on-device only |
-| **Proofreading** (the Enhance button) | Foundation Models, where Apple Intelligence is available | Your own function |
+| **Proofreading** (the Enhance button) | Foundation Models, where [Apple Intelligence is available](https://support.apple.com/121115) | Your own function |
 
 - **No server fallback.** If the device can't transcribe a language, the panel says so and keeps the recording. The system may download a speech model the first time.
 - **The built-in Enhance only proofreads.** It fixes punctuation and capital letters and removes ums and repeats. If the model adds words, reorders them or changes a digit, the panel keeps your original text.
