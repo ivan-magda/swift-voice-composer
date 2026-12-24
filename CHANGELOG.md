@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-beta.1 (unreleased)
+## 1.0.0 (unreleased)
 
 The first public version.
 

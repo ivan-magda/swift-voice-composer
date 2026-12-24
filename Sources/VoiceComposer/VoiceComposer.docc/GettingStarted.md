@@ -8,7 +8,7 @@ You need Xcode 26 or later. In Xcode, choose **File > Add Package Dependencies**
 
 ```swift
 dependencies: [
-  .package(url: "https://github.com/ivan-magda/swift-voice-composer", branch: "main"),
+  .package(url: "https://github.com/ivan-magda/swift-voice-composer", from: "1.0.0"),
 ],
 targets: [
   .target(name: "MyApp", dependencies: [

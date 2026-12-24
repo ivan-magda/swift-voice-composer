@@ -55,13 +55,13 @@ The modifier adds a panel at the bottom of your view. It handles recording, live
 
 ## Get started
 
-**Pre-release.** The API can change before 1.0, and the [changelog](CHANGELOG.md) lists what changed. You need Xcode 26 or later.
+You need Xcode 26 or later. The [changelog](CHANGELOG.md) lists what changed in each version.
 
-1. In Xcode, choose **File → Add Package Dependencies** and enter `https://github.com/ivan-magda/swift-voice-composer`. Select the `main` branch. In a `Package.swift`, add:
+1. In Xcode, choose **File → Add Package Dependencies** and enter `https://github.com/ivan-magda/swift-voice-composer`. In a `Package.swift`, add:
 
    ```swift
    // In the package dependencies:
-   .package(url: "https://github.com/ivan-magda/swift-voice-composer", branch: "main")
+   .package(url: "https://github.com/ivan-magda/swift-voice-composer", from: "1.0.0")
 
    // In your target's dependencies:
    .product(name: "VoiceComposer", package: "swift-voice-composer")
