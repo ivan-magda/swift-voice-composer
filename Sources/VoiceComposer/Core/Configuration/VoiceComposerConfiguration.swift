@@ -1,92 +1,205 @@
 import Foundation
 
-/// Which representation to deliver after confirmation.
+/// The form in which the user sends a draft.
 public enum MessageFormat: Sendable, Equatable {
+  /// The typed text or the transcript.
   case text
+
+  /// The recording as an audio file.
   case audio
 }
 
-/// The outputs the receiving application accepts.
+/// The formats your app accepts.
+///
+/// A draft keeps the mode it started with. If you change the mode while a draft is open, formats
+/// you remove become unavailable at once, and formats you add apply to the next draft.
 public enum SubmissionMode: Sendable, Equatable {
+  /// The user types or dictates and sends text. They can play the recording but not send it.
   case textOnly
+
+  /// The user records and sends audio.
+  ///
+  /// The panel has no text field, transcription or enhancement, and doesn't ask for
+  /// speech recognition access.
   case audioOnly
 
-  /// The user sends either one. The primary format gets the prominent button.
+  /// The user sends either format. The primary one gets the prominent button.
+  ///
+  /// Editing the transcript removes the recording, so only text can be sent after that.
   case textAndAudio(primary: MessageFormat = .text)
 }
 
-/// What the buttons that confirm a result show. VoiceOver always reads the full action.
+/// What the submit buttons show.
+///
+/// VoiceOver reads the full action in either style.
 public enum SubmitButtonStyle: Sendable, Equatable {
-  /// On the Mac, where both buttons share a row, the secondary one keeps its title.
+  /// Shows only a symbol.
+  ///
+  /// On the Mac, the secondary button still has a title, because both buttons share a row.
   case iconOnly
 
-  /// Adds a short title where it fits.
+  /// Adds a short title, such as "Text" or "Audio".
+  ///
+  /// On iOS, the titles disappear when the panel is too narrow or the text size is one of the
+  /// accessibility sizes.
   case titleAndIcon
 }
 
-/// Describes what the app will do with the result.
+/// What your app does with the result, as described to the user.
+///
+/// This changes only labels and symbols. Your submission handler does the work.
 public enum SubmitAction: Sendable, Equatable {
+  /// Shows an arrow and message wording, such as "Send text".
   case send
+
+  /// Shows a checkmark and note wording, such as "Save text".
   case save
 }
 
-/// Enhancement is always user-initiated. A custom implementation gets only text and locale.
+/// How the Enhance button improves the text.
+///
+/// Enhancement runs only when the user asks for it, and they can undo it. If it fails, the panel
+/// keeps the original text and reports ``VoiceComposerError/enhancementFailed``.
 public enum TextEnhancement: Sendable {
-  /// Offer the on-device Apple model where available.
+  /// Proofreads with the on-device Apple model.
+  ///
+  /// The button appears only on iOS 26, macOS 26 or later, when the model is available and
+  /// supports ``VoiceComposerConfiguration/locale``. The model fixes punctuation and capital
+  /// letters, and removes hesitations and repetitions. A result that adds or reorders words or
+  /// changes a digit counts as a failure.
   case automatic
+
+  /// Hides the button.
   case disabled
+
+  /// Calls your function with the current text and ``VoiceComposerConfiguration/locale``.
+  ///
+  /// The function runs off the main actor unless you isolate it. The panel shows its result
+  /// without checking it for lost or added words. Throwing an error or returning blank text
+  /// counts as a failure.
+  ///
+  /// The task is cancelled when the user cancels, edits the text or discards the draft, and when
+  /// the panel leaves the screen. A result that arrives later is ignored.
   case custom(@Sendable (String, Locale) async throws -> String)
 }
 
+/// What the composer needs the audio session for.
 public enum AudioOperation: Sendable, Equatable {
+  /// Recording a new take.
   case record
+
+  /// Playing back the draft.
   case play
 }
 
-/// Ownership of the shared iOS audio session.
+/// Who sets up the shared audio session for recording and playback.
+///
+/// Only one composer in the app can record or play at a time, whichever option you choose.
 public enum AudioSessionManagement: Sendable {
+  /// The composer activates `AVAudioSession` for each operation and deactivates it afterward.
+  ///
+  /// It uses the `playAndRecord` category for recording and `playback` for playback. It notifies
+  /// other apps on deactivation but doesn't restore your previous category. Native macOS has no
+  /// shared audio session, so there is nothing to set up.
   case automatic
 
-  /// Requests can overlap after cancellation. Count outstanding grants and deactivate
-  /// the shared session only after the last one returns.
-  /// Activate the app's audio session and return a grant, or return nil to deny the operation.
-  /// Call `VoiceComposerSession/revokeAudioAccess()` to interrupt an active operation.
+  /// Your app sets up the audio session.
+  ///
+  /// The composer calls the function on the main actor before each take and each start of
+  /// playback, including after a seek during playback. Activate your session and return a new
+  /// grant, or return `nil` to refuse. A refusal is reported as
+  /// ``VoiceComposerError/audioAccessDenied``.
+  ///
+  /// ```swift
+  /// configuration.audioSessionManagement = .manual { operation in
+  ///   guard let token = await audioCoordinator.acquire(operation) else {
+  ///     return nil
+  ///   }
+  ///
+  ///   return AudioSessionGrant {
+  ///     await audioCoordinator.release(token)
+  ///   }
+  /// }
+  /// ```
+  ///
+  /// Requests can overlap when the user cancels one and starts another. Count the grants and
+  /// deactivate the session only after the last one is released. To take the session back
+  /// during an operation, call ``VoiceComposerSession/revokeAudioAccess()``.
+  ///
+  /// The function is also called on macOS. The system still asks for microphone access separately.
   case manual(@MainActor @Sendable (AudioOperation) async -> AudioSessionGrant?)
 }
 
-/// One use of the host's audio session. Create a new grant for each successful request.
+/// Permission to use your app's audio session for one operation.
+///
+/// Return a new grant for each request to ``AudioSessionManagement/manual(_:)``.
 public struct AudioSessionGrant: Sendable {
   let release: @MainActor @Sendable () async -> Void
 
-  /// Called once when the composer no longer uses this grant, including a late grant
-  /// after cancellation. A newer grant may already be active. Release only this request’s
-  /// resources. A new operation waits for the previous active grant to finish releasing.
+  /// Creates a grant with a function that releases it.
+  ///
+  /// The composer calls the function once, on the main actor, after it stops using audio. It also
+  /// releases a grant that arrives after the operation was cancelled. A newer grant may be active
+  /// by then, so release only what belongs to this one.
+  ///
+  /// The next operation waits until the function returns.
+  ///
+  /// - Parameter onRelease: Releases the resources behind this grant.
   public init(onRelease: @escaping @MainActor @Sendable () async -> Void) {
     self.release = onRelease
   }
 }
 
-/// Options for a composer. The default offers both formats, with text as the primary one.
+/// The options of a composer.
+///
+/// By default, the user can send text or audio, with text as the primary format.
+///
+/// ```swift
+/// var configuration = VoiceComposerConfiguration()
+/// configuration.submitAction = .save
+/// configuration.theme = .intelligence
+/// ```
 public struct VoiceComposerConfiguration: Sendable {
-  public var submissionMode: SubmissionMode = .textAndAudio(primary: .text)
-  public var submitButtonStyle: SubmitButtonStyle = .iconOnly
-  public var submitAction: SubmitAction = .send
-  public var textEnhancement: TextEnhancement = .automatic
-  /// The language of dictation. The panel doesn't detect it, and people often speak a language
-  /// other than their device's. Let them choose when that can happen.
+  /// The formats your app accepts.
   ///
-  /// The system limits how many speech locales an app may reserve.
-  /// At that limit, a new language replaces another one, which may have to download again later.
+  /// Defaults to ``SubmissionMode/textAndAudio(primary:)`` with text as the primary format.
+  public var submissionMode: SubmissionMode = .textAndAudio(primary: .text)
+
+  /// What the submit buttons show. Defaults to ``SubmitButtonStyle/iconOnly``.
+  public var submitButtonStyle: SubmitButtonStyle = .iconOnly
+
+  /// Whether the panel speaks of sending or saving. Defaults to ``SubmitAction/send``.
+  public var submitAction: SubmitAction = .send
+
+  /// How the Enhance button improves the text. Defaults to ``TextEnhancement/automatic``.
+  public var textEnhancement: TextEnhancement = .automatic
+
+  /// The language of dictation and enhancement. Defaults to the current locale.
+  ///
+  /// The panel doesn't detect the spoken language. If people may speak a language other than their
+  /// device's, let them choose it. A change applies from the next take.
+  ///
+  /// The system limits how many speech languages an app can reserve. At the limit, a new language
+  /// replaces another one, which may have to download again later.
   public var locale: Locale = .current
 
-  /// Total recorded seconds, excluding pauses.
+  /// The longest recording in seconds, across all takes and without pauses. Defaults to 300.
+  ///
+  /// At the limit, recording stops and the panel reports
+  /// ``VoiceComposerError/recordingLimitReached``. The user can still send the draft.
+  /// A change applies from the next take.
   public var maximumRecordingDuration: TimeInterval = 300
 
-  /// On native macOS there is no shared AVAudioSession to configure.
+  /// Who sets up the shared audio session. Defaults to ``AudioSessionManagement/automatic``.
+  ///
+  /// A change applies from the next recording or playback.
   public var audioSessionManagement: AudioSessionManagement = .automatic
 
-  /// The panel's light and main color. It can change while a draft is open.
+  /// The colors of the panel. Defaults to ``VoiceComposerTheme/accent``.
+  ///
+  /// You can change the theme while a draft is open.
   public var theme: VoiceComposerTheme = .accent
 
+  /// Creates a configuration with the default options.
   public init() {}
 }

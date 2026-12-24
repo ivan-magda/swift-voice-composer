@@ -3,6 +3,10 @@ import Foundation
 extension AudioExport: RecordingLease {}
 
 extension VoiceComposerSession {
+  /// Creates a session without a draft.
+  ///
+  /// This doesn't ask for microphone or speech recognition access. The system asks when the user
+  /// starts the first take.
   public convenience init() {
     self.init(media: SystemMedia(), defaults: .standard)
   }

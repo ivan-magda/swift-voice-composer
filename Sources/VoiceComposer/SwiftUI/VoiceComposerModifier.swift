@@ -1,15 +1,10 @@
 import SwiftUI
 
 extension View {
-  /// Places a native text and voice input panel at the bottom of this document.
+  /// Adds a panel for text and voice input at the bottom of this view.
   ///
-  /// Apply this to the document's content area, such as a chat's scroll view.
-  /// The panel reserves space for the editor and floats its transcript above it.
-  ///
-  /// Without a session, the draft belongs to this modifier's SwiftUI identity.
-  /// Reusing a detail view and changing only the handler or binding does not
-  /// switch the draft. For multiple conversations, keep one session per
-  /// conversation in each window, outside the replaceable detail view.
+  /// Apply it to the content area of a document, such as the scroll view of a chat. The content
+  /// gets a bottom inset for the bar, and the transcript floats above it.
   ///
   /// ```swift
   /// MessagesList(messages: conversation.messages)
@@ -20,21 +15,32 @@ extension View {
   ///   )
   /// ```
   ///
-  /// Bind to the conversation itself and capture its receiver at confirmation.
-  /// Looking up the current selection inside the handler can route a delayed
-  /// audio export to a different conversation.
+  /// Without a session, the draft lives as long as the identity of this view. If one view shows
+  /// several documents, give each document its own session and binding. Changing only the binding
+  /// or the handler doesn't switch the draft.
+  ///
+  /// The handler is chosen when the user taps the button, and preparing an audio file takes time.
+  /// Capture the document in the handler. If you look up the selected document there, the result
+  /// can go to another one.
   ///
   /// - Parameters:
-  ///   - text: This document's editable draft. Use a separate binding for each document.
-  ///     Interim speech and unaccepted suggestions stay in the panel.
-  ///   - configuration: The permitted formats, submission style, and audio options.
-  ///   - session: A session retained by this document in this window. Pass a different
-  ///     session when switching documents, or omit it for a view-owned draft.
-  ///   - leading: An optional accessory before the editor.
-  ///   - trailing: An optional accessory after the editor.
-  ///   - onError: Receives component errors, excluding errors thrown by `onSubmit`.
-  ///   - onSubmit: Accepts one explicitly confirmed result. Copy an audio file before
-  ///     returning. Throw on failure to keep the draft available for a manual retry.
+  ///   - text: The text the user can edit. A transcript or an enhanced text appears here only after
+  ///     the user edits it. If you change the text while a recording is open, the change waits
+  ///     until that draft is accepted or discarded. Defaults to `nil`, which keeps the text in the
+  ///     panel.
+  ///   - configuration: The options of the panel. You can change them while a draft is open.
+  ///     Defaults to the options of ``VoiceComposerConfiguration/init()``.
+  ///   - session: The draft to show. Defaults to `nil`, which creates a draft for this view.
+  ///   - leading: A control before the text field. It is hidden while the user records or reviews a
+  ///     take, and in ``SubmissionMode/audioOnly``. Defaults to no control.
+  ///   - trailing: A control after the text field, hidden in the same cases. Defaults to no
+  ///     control.
+  ///   - onError: Called on the main actor for problems inside the composer. The panel already
+  ///     shows them to the user. Errors from `onSubmit` aren't included. Defaults to `nil`.
+  ///   - onSubmit: Accepts the result on the main actor. Return after your app has stored or queued
+  ///     it, and the draft is cleared. Throw an error to keep the draft. Copy an audio file before
+  ///     you return, because it is temporary.
+  /// - Returns: This view with the panel at the bottom.
   @preconcurrency @MainActor
   public func voiceComposer<Leading: View, Trailing: View>(
     text: Binding<String>? = nil,

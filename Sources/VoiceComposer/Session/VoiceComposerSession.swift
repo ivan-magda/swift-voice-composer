@@ -1,15 +1,34 @@
 import Combine
 import Foundation
 
-/// The in-memory draft for one document in one window.
+/// The draft of one document in one window.
 ///
-/// Retain the session above views that may be replaced during navigation or resizing.
-/// Reconnecting a panel never resumes capture automatically.
+/// Create a session to keep a draft while its panel goes away, for example during navigation. Store
+/// it above the views that change, and use a separate session for each document and window.
+///
+/// ```swift
+/// @StateObject private var session = VoiceComposerSession()
+/// ```
+///
+/// One panel shows a session at a time. A new panel takes the session over from the previous one.
+/// Recording and playback stop when the panel leaves the screen, and never resume on their own.
+///
+/// The draft lives in memory and in temporary files, so it doesn't survive a relaunch. Use the
+/// session on the main actor.
 @MainActor
 public final class VoiceComposerSession: @MainActor ObservableObject {
+  /// Tells SwiftUI that ``phase`` or ``hasDraft`` has changed.
+  ///
+  /// Despite its name, it sends shortly after the change, when both properties have their new
+  /// values.
   public let objectWillChange = ObservableObjectPublisher()
 
+  /// What the composer is doing now. A new session is ``VoiceComposerPhase/idle``.
   @Published public private(set) var phase: VoiceComposerPhase = .idle
+
+  /// Whether there is something to keep: typed text, a recording or a take that is starting.
+  ///
+  /// It becomes `false` after your app accepts the draft or the user discards it.
   @Published public private(set) var hasDraft = false
 
   private(set) var state = ComposerState()
@@ -27,18 +46,32 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     media.emit = { [weak self] in self?.send($0) }
   }
 
-  /// Stop recording or cancel a pending start, preserving captured material.
+  /// Stops recording and keeps the draft.
+  ///
+  /// If the first take is still starting, this cancels it and leaves no draft. It does nothing when
+  /// the composer isn't recording, and it doesn't stop playback.
   public func pause() {
     send(.action(.capture(.pause)))
   }
 
-  /// Remove the current draft. Ignored while a receiver owns an active submission.
-  /// For a document that is not on screen, also clear the text binding you keep for it.
+  /// Deletes the draft, including its text and recording.
+  ///
+  /// This also stops recording and playback. It does nothing while a draft is being submitted.
+  ///
+  /// A panel on screen clears its text binding too. If the document isn't on screen, clear the
+  /// binding yourself, or the text comes back with the panel. Text that your app set during the
+  /// draft replaces it.
   public func discard() {
     send(.action(.discard))
   }
 
-  /// Withdraw an audio grant. The user must explicitly start the next operation.
+  /// Stops recording and playback so that your app can use audio.
+  ///
+  /// The draft stays, and the panel reports ``VoiceComposerError/audioAccessDenied`` for an active
+  /// operation. A grant from ``AudioSessionManagement/manual(_:)`` is released shortly after this
+  /// method returns, so wait for its release function before you reuse the session.
+  ///
+  /// This doesn't block later requests. The user can start the next operation at once.
   public func revokeAudioAccess() {
     media.revokeAccess()
     pause()

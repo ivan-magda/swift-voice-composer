@@ -1,14 +1,33 @@
 import Foundation
 
-/// Observable lifecycle of a document's composer.
+/// What the composer is doing now.
 public enum VoiceComposerPhase: Equatable, Sendable {
+  /// There is no draft.
   case idle
+
+  /// A take is starting. The system may be asking for permission.
   case preparing
+
+  /// The microphone is recording.
   case recording
+
+  /// Recording has stopped, and the last sound is being saved.
   case finishing
+
+  /// The recording is paused. The user can play it, add to it or send it.
+  ///
+  /// The last words may still be on their way.
   case reviewing
+
+  /// The draft is open as text, typed or transcribed.
   case editing
+
+  /// The text is being enhanced.
   case enhancing
+
+  /// The audio file is being prepared, or your submission handler is running.
+  ///
+  /// The draft can't be changed or discarded until the handler finishes.
   case submitting
 }
 

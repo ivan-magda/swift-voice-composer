@@ -1,0 +1,84 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time: a deploy that started finishes, and only the newest waiting run follows it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      # VoiceComposerView is a UIView on iOS and an NSView on the Mac, and one docbuild sees only
+      # one of them. The site is built from the symbols of both.
+      - name: Build documentation
+        run: |
+          for platform in "iOS Simulator" macOS; do
+            data=".derivedData/${platform%% *}"
+            xcodebuild docbuild \
+              -scheme swift-voice-composer \
+              -destination "generic/platform=$platform" \
+              -derivedDataPath "$data" \
+              -quiet
+
+            mkdir -p "symbols/${platform%% *}"
+            find "$data/Build/Intermediates.noindex" -type d -name symbol-graph \
+              -path '*/VoiceComposer-t.build/*' \
+              -exec cp -R {} "symbols/${platform%% *}/" \;
+          done
+
+          # The repository already has a docs folder, so the site goes to its own one.
+          "$(xcrun --find docc)" convert Sources/VoiceComposer/VoiceComposer.docc \
+            --additional-symbol-graph-dir symbols \
+            --fallback-display-name VoiceComposer \
+            --fallback-bundle-identifier swift-voice-composer.VoiceComposer \
+            --warnings-as-errors \
+            --transform-for-static-hosting \
+            --hosting-base-path swift-voice-composer \
+            --output-dir site
+
+      - name: Add redirect
+        run: |
+          cat > site/index.html << 'HTML'
+          <!DOCTYPE html><html><head>
+            <meta http-equiv="refresh" content="0; url=documentation/voicecomposer/">
+          </head></html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    # GitHub Pages needs a public repository on the free plan. Until then, only the build runs.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only the deploy job publishes to Pages; the build job keeps read-only access.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

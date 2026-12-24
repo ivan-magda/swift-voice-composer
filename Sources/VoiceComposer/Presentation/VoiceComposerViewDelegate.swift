@@ -1,24 +1,54 @@
 import Foundation
 
-/// Receives the result explicitly confirmed by the user.
+/// Receives results, text changes and errors from a composer view.
+///
+/// Only ``voiceComposerView(_:submit:)`` is required. All methods run on the main actor.
 @MainActor
 public protocol VoiceComposerViewDelegate: AnyObject {
-  /// Copy temporary audio before returning. Throw to keep the draft for another attempt.
+  /// Accepts the result that the user chose to send.
+  ///
+  /// Return after your app has stored or queued the result. The draft is then cleared. Throw an
+  /// error if you can't accept it: the draft stays, and the user can try again.
+  ///
+  /// An audio file is temporary, so copy it before you return. The draft is locked while this
+  /// method runs. The view and its delegate stay alive until it finishes, even if the user leaves
+  /// the screen.
+  ///
+  /// - Parameters:
+  ///   - view: The view that shows the draft.
+  ///   - output: The text or the recording, in the format the user chose.
+  /// - Throws: Any error that means the result wasn't accepted. The composer doesn't report it
+  ///   back.
   func voiceComposerView(
     _ view: VoiceComposerView,
     submit output: VoiceComposerOutput
   ) async throws
 
-  /// Called for ordinary text changes, including clearing an accepted text draft.
+  /// Tells you that the user changed ``VoiceComposerView/text``.
+  ///
+  /// It is also called when the text is cleared after you accept or discard a draft. It isn't
+  /// called when you set the text yourself. The default implementation does nothing.
+  ///
+  /// - Parameter view: The view with the new text.
   func voiceComposerViewDidChangeText(_ view: VoiceComposerView)
 
-  /// Reports composer failures only. Errors thrown by the receiver stay in the app.
+  /// Tells you about a problem inside the composer.
+  ///
+  /// The panel already shows a message to the user. Errors that you throw from
+  /// ``voiceComposerView(_:submit:)`` aren't reported here. The default implementation does
+  /// nothing.
+  ///
+  /// - Parameters:
+  ///   - view: The view that reports the error.
+  ///   - error: The problem.
   func voiceComposerView(_ view: VoiceComposerView, didEncounter error: VoiceComposerError)
 }
 
 extension VoiceComposerViewDelegate {
+  /// Does nothing.
   public func voiceComposerViewDidChangeText(_ view: VoiceComposerView) {}
 
+  /// Does nothing.
   public func voiceComposerView(
     _ view: VoiceComposerView,
     didEncounter error: VoiceComposerError
@@ -32,7 +62,16 @@ protocol ComposerSubmissionSource: AnyObject {
 }
 
 extension VoiceComposerView: ComposerObserver {
-  /// The ordinary editable draft. Partial recognition and model suggestions remain private.
+  /// The text the user can edit.
+  ///
+  /// Reading it returns text that the user typed or edited, or that you set. A transcript or an
+  /// enhanced text appears here only after the user edits it.
+  ///
+  /// Setting it replaces typed text. If a recording is open or a draft is being submitted, the new
+  /// text waits until that draft is accepted or discarded. In ``SubmissionMode/audioOnly`` it waits
+  /// until text is allowed. Nothing happens if another view is showing the same session.
+  ///
+  /// Setting it doesn't call the delegate.
   public var text: String {
     get { session.state.syncedText }
     set {

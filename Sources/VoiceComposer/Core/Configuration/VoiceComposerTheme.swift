@@ -1,20 +1,36 @@
 import SwiftUI
 
-/// The panel's color identity: its light, spoken words, waveform and main actions.
+/// The colors of the panel: its light, new words, waveform and main actions.
 ///
-/// Recording stays red and surfaces stay native in every theme.
+/// Use a built-in theme or your own colors. Recording stays red in every theme.
+///
+/// ```swift
+/// configuration.theme = VoiceComposerTheme(
+///   tint: .teal,
+///   glow: [.mint, .cyan, .indigo]
+/// )
+/// ```
 public struct VoiceComposerTheme: Sendable, Equatable {
-  /// The color of the main actions, the player and the caret.
+  /// The color of the main button, the played part of the waveform and the caret.
   ///
-  /// Use a color that stays legible under white symbols. `nil` keeps the host's accent.
+  /// White symbols appear on this color, so choose one with enough contrast. `nil` uses the tint
+  /// color of the surrounding view on iOS and the system accent color on macOS.
   public var tint: Color?
 
-  /// Colors that flow around the card and through new words and the waveform.
+  /// The colors that flow around the card and through new words and the live waveform.
   ///
-  /// The last color meets the first. Up to eight are used. An empty list derives
-  /// the light from the main color.
+  /// The colors form a ring, so the last one blends into the first. Only the first eight are used.
+  /// If the list is empty, the light uses shades of the main color.
   public var glow: [Color]
 
+  /// Creates a theme.
+  ///
+  /// Without arguments, the theme is the same as ``accent``.
+  ///
+  /// - Parameters:
+  ///   - tint: The main color. Defaults to `nil`, which follows the app.
+  ///   - glow: Up to eight colors of the light. Defaults to an empty list, which uses shades of the
+  ///     main color.
   public init(tint: Color? = nil, glow: [Color] = []) {
     self.tint = tint
     self.glow = glow
@@ -24,10 +40,10 @@ public struct VoiceComposerTheme: Sendable, Equatable {
 // MARK: - Built-in themes
 
 extension VoiceComposerTheme {
-  /// Follows the host app's accent color.
+  /// The app's own accent color, with light in its shades.
   public static let accent = VoiceComposerTheme()
 
-  /// The spectrum of Siri with Apple Intelligence: sky, lilac, rose, coral and amber.
+  /// Violet actions with light in blue, lilac, rose, coral and amber.
   public static let intelligence = VoiceComposerTheme(
     tint: Color(red: 0.45, green: 0.35, blue: 0.95),
     glow: [
@@ -42,7 +58,7 @@ extension VoiceComposerTheme {
     ]
   )
 
-  /// Northern lights: mint, turquoise and violet.
+  /// Teal actions with light in mint, turquoise, blue and violet, like the northern lights.
   public static let aurora = VoiceComposerTheme(
     tint: Color(red: 0.02, green: 0.52, blue: 0.47),
     glow: [
@@ -54,7 +70,7 @@ extension VoiceComposerTheme {
     ]
   )
 
-  /// Evening sky: amber, coral, magenta and plum.
+  /// Magenta actions with light in amber, coral, pink and violet, like an evening sky.
   public static let sunset = VoiceComposerTheme(
     tint: Color(red: 0.80, green: 0.22, blue: 0.47),
     glow: [

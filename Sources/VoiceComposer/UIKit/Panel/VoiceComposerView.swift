@@ -1,16 +1,43 @@
 #if canImport(UIKit)
   import UIKit
 
-  /// A self-sizing input bar. Install it below the document, above the keyboard.
-  /// The overlay container must be an ancestor with room for the transcript.
+  /// A bar for text and voice input that sizes itself.
+  ///
+  /// Place it at the bottom of a document. On iOS, keep it above the keyboard. The bar reserves
+  /// space in your layout, and the transcript floats above it in a container that you choose.
+  ///
+  /// ```swift
+  /// let composer = VoiceComposerView(overlayContainer: view)
+  /// composer.delegate = self
+  /// bottomStack.addArrangedSubview(composer)
+  /// ```
+  ///
+  /// The view follows a few rules:
+  /// - Recording and playback stop when the view or one of its ancestors is hidden, and when the
+  ///   view leaves its window. The draft stays in ``session``.
+  /// - On iOS, recording and playback also stop when the app moves to the background. On the Mac,
+  ///   minimizing the window stops only recording.
+  /// - Recording never resumes on its own.
+  ///
+  /// Use the view on the main thread.
   @MainActor
   public final class VoiceComposerView: UIView {
+    /// The object that accepts results.
+    ///
+    /// The view doesn't retain it. Without a delegate, the submit buttons are disabled.
     public weak var delegate: (any VoiceComposerViewDelegate)? {
       didSet { render() }
     }
 
+    /// The draft that this view shows.
+    ///
+    /// It is the session you passed to the initializer, or a new one.
     public let session: VoiceComposerSession
 
+    /// The options of the panel.
+    ///
+    /// You can change them while a draft is open. ``VoiceComposerConfiguration`` describes when
+    /// each option takes effect.
     public var configuration: VoiceComposerConfiguration {
       didSet {
         if session.observer === self {
@@ -19,14 +46,21 @@
       }
     }
 
-    /// Shown before the ordinary field, as wide as its content while the field stays usable.
-    /// Size it with constraints or an intrinsic size. After its content changes size, call
-    /// `setNeedsLayout()` on this view.
+    /// A control before the text field. Defaults to `nil`.
+    ///
+    /// It is as wide as its content, as long as the field keeps enough space. Size it with
+    /// constraints or an intrinsic size, and call `setNeedsLayout()` on the composer when that size
+    /// changes.
+    ///
+    /// The composer hides it while a recording is open and in ``SubmissionMode/audioOnly``. It also
+    /// sets `isHidden` itself, so to remove the control, set this property to `nil`.
     public var leadingView: UIView? {
       didSet { replace(oldValue, with: leadingView) }
     }
 
-    /// Shown between the ordinary field and the main action, sized like `leadingView`.
+    /// A control between the text field and the main button. Defaults to `nil`.
+    ///
+    /// It is sized and hidden like the leading view.
     public var trailingView: UIView? {
       didSet { replace(oldValue, with: trailingView) }
     }
@@ -36,6 +70,17 @@
     private var barHeight: CGFloat = 60
     private var visibilityObservers: [NSKeyValueObservation] = []
 
+    /// Creates a composer view.
+    ///
+    /// Add the view to the container or one of its descendants. The panel appears only if the
+    /// container is an ancestor when the view enters a window.
+    ///
+    /// - Parameters:
+    ///   - overlayContainer: The view that holds the floating transcript. Choose an ancestor that
+    ///     covers the space above the bar. The composer doesn't retain it.
+    ///   - configuration: The options of the panel. Defaults to the options of
+    ///     ``VoiceComposerConfiguration/init()``.
+    ///   - session: The draft to show. Defaults to `nil`, which creates a new one.
     public init(
       overlayContainer: UIView,
       configuration: VoiceComposerConfiguration = .init(),
@@ -49,19 +94,25 @@
       setContentHuggingPriority(.required, for: .vertical)
     }
 
+    /// Not available. Use `init(overlayContainer:configuration:session:)`.
     @available(*, unavailable)
     public required init?(coder: NSCoder) {
       fatalError("Use init(overlayContainer:configuration:session:)")
     }
 
+    /// The height of the bar. It grows with the text in the editor and has no width of its own.
     public override var intrinsicContentSize: CGSize {
       CGSize(width: UIView.noIntrinsicMetric, height: barHeight)
     }
 
+    /// Whether the bar and its floating panel are hidden.
+    ///
+    /// Hiding the view stops recording and playback and keeps the draft.
     public override var isHidden: Bool {
       didSet { updateVisibility() }
     }
 
+    /// Shows the panel in a new window, or stops recording and playback when the view leaves one.
     public override func didMoveToWindow() {
       super.didMoveToWindow()
       visibilityObservers.removeAll()
@@ -76,6 +127,7 @@
       updateVisibility(takeOwnership: true)
     }
 
+    /// Updates the panel for the visibility of the new ancestors.
     public override func didMoveToSuperview() {
       super.didMoveToSuperview()
       if window != nil {
@@ -84,11 +136,15 @@
       }
     }
 
+    /// Lays out the floating panel together with the bar.
     public override func layoutSubviews() {
       super.layoutSubviews()
       surface.setNeedsLayout()
     }
 
+    /// Always returns `false`.
+    ///
+    /// The bar only reserves space. The panel in the overlay container receives the touches.
     public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
       // The transparent sizing view has no controls of its own.
       false
