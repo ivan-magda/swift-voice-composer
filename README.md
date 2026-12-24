@@ -89,6 +89,8 @@ If the closure throws, the draft stays in the panel. In UIKit and AppKit, add `V
 
 The [integration guide](docs/Guide.md) covers [drafts across navigation](docs/Guide.md#swiftui), [UIKit and AppKit](docs/Guide.md#uikit-and-appkit), [dictation languages](docs/Guide.md#speech-and-enhancement) and [apps that manage their own audio session](docs/Guide.md#audio-ownership).
 
+For the full API, read the [documentation](https://ivan-magda.github.io/swift-voice-composer/documentation/voicecomposer/).
+
 ### Try the sample
 
 Open [VoiceComposerDemo.xcodeproj](Example/VoiceComposerDemo.xcodeproj) and run **VoiceComposerDemo** on an iPhone or iPad, or **VoiceComposerDemoMac** on a Mac. Debug builds start with a sample voice, so you don't need a microphone or a speech model. The [sample guide](Example/README.md) lists the launch arguments.
