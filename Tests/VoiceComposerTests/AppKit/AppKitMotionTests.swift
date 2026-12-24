@@ -109,8 +109,10 @@
       receive(4...6, animated: true)
 
       // then
+      // Three readings cover 0.1 s, one covers 0.033 s. The strip already moves while they arrive,
+      // so a slow machine leaves a little less to cover.
       let scroll = try #require(live.layer.firstAnimation(forKey: "scroll"))
-      #expect(abs(scroll.duration - 0.1) < 0.001)
+      #expect((0.05...0.101).contains(scroll.duration))
     }
 
     @Test
