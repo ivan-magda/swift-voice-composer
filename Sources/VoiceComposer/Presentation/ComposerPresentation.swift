@@ -97,7 +97,7 @@ extension ComposerState {
       // The field itself says so before the first take.
       return isDelayed && !isOpening ? .preparing : nil
     case .finishing:
-      return voice?.recognition.isPending == true ? .finishing : .preparingAudio
+      return voice?.recognition.isPending == true ? recognitionStatus : .preparingAudio
     case .recording:
       return isDelayed && voice?.recognition == .preparing ? .loading : nil
     case .reviewing:
@@ -113,6 +113,10 @@ extension ComposerState {
     }
   }
 
+  private var recognitionStatus: ComposerLabel {
+    voice?.awaitsModel == true ? .loading : .finishing
+  }
+
   private var reviewStatus: ComposerLabel? {
     if (primaryFormat == .audio && !allowsAudio) || (primaryFormat == .text && !allowsText) {
       return .restricted
@@ -123,7 +127,7 @@ extension ComposerState {
     }
 
     if voice.recognition.isPending || voice.awaitingPresentation {
-      return .finishing
+      return recognitionStatus
     }
 
     if voice.recognition == .incomplete && allowsText {
