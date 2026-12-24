@@ -38,10 +38,17 @@ jobs:
               -derivedDataPath "$data" \
               -quiet
 
+            # Xcode 27 adds "-t" to the name of the target's build folder.
             mkdir -p "symbols/${platform%% *}"
             find "$data/Build/Intermediates.noindex" -type d -name symbol-graph \
-              -path '*/VoiceComposer-t.build/*' \
+              \( -path '*/VoiceComposer.build/*' -o -path '*/VoiceComposer-t.build/*' \) \
               -exec cp -R {} "symbols/${platform%% *}/" \;
+
+            if ! find "symbols/${platform%% *}" -name 'VoiceComposer.symbols.json' | grep -q .; then
+              echo "::error::No symbol graph for $platform. Found:"
+              find "$data/Build" -name '*.symbols.json'
+              exit 1
+            fi
           done
 
           # The repository already has a docs folder, so the site goes to its own one.
