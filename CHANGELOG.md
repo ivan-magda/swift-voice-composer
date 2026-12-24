@@ -12,9 +12,3 @@ The first public version.
 - Optional text enhancement with Apple Foundation Models or your own function.
 - Four color themes and custom ones.
 - English and Russian controls, Dynamic Type, VoiceOver labels and Reduce Motion.
-
-Known limits:
-
-- On iOS 18 and macOS 15 only unit tests have run. iOS 16–17 and macOS 13–14 are built but haven't been run.
-- Mac Catalyst builds, but run-time support is not claimed.
-- Bluetooth headsets and a full VoiceOver pass still need a device check.
