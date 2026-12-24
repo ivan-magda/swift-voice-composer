@@ -1,8 +1,8 @@
 <h1 align="center">VoiceComposer</h1>
 
 <p align="center">
-  <b>Say it. Fix it. Send it as text or voice.</b><br>
-  A native message panel for iPhone, iPad and Mac. Speech recognition and text cleanup run on the device.
+  <b>A message composer with voice input for Apple platforms.</b><br>
+  Dictate a message and let on-device AI proofread it before you send it.
 </p>
 
 <p align="center">
@@ -20,6 +20,8 @@
 </p>
 
 <p align="center"><sub>The order comes from the first public iPhone call, January 9, 2007. Recorded from the real panel in the iOS simulator, with scripted speech and enhancement.</sub></p>
+
+Talking is faster than typing, but long voice messages are boring to listen to. VoiceComposer turns what you say into text you can edit, and you can still send the recording. Speech recognition runs on the device too.
 
 ```swift
 MessagesList()
