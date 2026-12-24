@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2">
-  <img src="https://img.shields.io/badge/iOS%20%7C%20iPadOS-16%2B-blue" alt="iOS and iPadOS 16 or later">
-  <img src="https://img.shields.io/badge/macOS-13%2B-blue" alt="macOS 13 or later">
+  <a href="https://github.com/ivan-magda/swift-voice-composer/actions/workflows/ci.yml"><img src="https://github.com/ivan-magda/swift-voice-composer/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://swiftpackageindex.com/ivan-magda/swift-voice-composer"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fivan-magda%2Fswift-voice-composer%2Fbadge%3Ftype%3Dswift-versions" alt="Swift versions"></a>
+  <a href="https://swiftpackageindex.com/ivan-magda/swift-voice-composer"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fivan-magda%2Fswift-voice-composer%2Fbadge%3Ftype%3Dplatforms" alt="Platforms"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
