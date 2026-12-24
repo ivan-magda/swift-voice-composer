@@ -42,16 +42,16 @@ One modifier adds recording, live transcription, playback, editing and the trans
 | | iOS 26, macOS 26 and later | Older systems |
 | --- | --- | --- |
 | **Transcription** | SpeechAnalyzer | SFSpeechRecognizer, on-device mode required |
-| **Enhance** | Foundation Models, where Apple Intelligence is available | Your own function |
+| **Proofreading** (the Enhance button) | Foundation Models, where Apple Intelligence is available | Your own function |
 
 - **No server fallback.** If the device can't transcribe a language, the recording stays available and the panel says so. The system may download a speech model the first time.
-- **Enhance can't invent words.** The panel rejects a suggestion that adds words, reorders them or changes a digit, and keeps the original.
+- **Enhance only proofreads.** It fixes punctuation and capital letters and removes ums and repeats. If the model adds words, reorders them or changes a digit, the panel keeps your original text.
 - **No networking code and no third-party dependencies.** Audio leaves the panel when someone sends it. Text goes to another service only if you plug one in.
 
 ## What people can do
 
-- **Send either format.** After a pause, one button sends the words and another sends the voice. You choose the primary one, or allow a single format. [See the modes side by side](docs/Guide.md#choose-a-workflow).
-- **Check before sending.** Play the recording, scrub it, add another take, tap a word to edit. Releasing a button or pausing never sends anything.
+- **Send text or audio.** After a pause there are two buttons, one for the text and one for the recording. You choose which one is the main one, or keep only one of them. [See the modes side by side](docs/Guide.md#choose-a-workflow).
+- **Check before sending.** Listen to the recording, add to it, or tap a word to edit the text. Nothing is sent until you press a send button.
 - **Go back.** Restore the recording after an enhancement. If your app rejects a result, the draft stays in the panel.
 - **Type.** The same field works without a microphone.
 
