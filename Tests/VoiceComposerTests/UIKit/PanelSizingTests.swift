@@ -71,6 +71,28 @@
       #expect(buttons.allSatisfy { ($0.configuration?.title != nil) == fits })
     }
 
+    /// Right-to-left words start at the edge where the button stands.
+    @Test func thePromptOfASilentTakeLeavesRoomForTheButton() throws {
+      // given
+      let surface = makeSurface(width: 390)
+      var state = ComposerState()
+      let id = try state.record()
+      state.stop(attempt: id)
+      state.readyAudio(attempt: id)
+      state.send(.recognized(attempt: id, update: .final("")))
+
+      // when
+      surface.display(state)
+      surface.layoutIfNeeded()
+
+      // then
+      let button = surface.actions.submitText
+      let prompt = surface.placeholder.convert(surface.placeholder.bounds, to: surface)
+      #expect(!surface.placeholder.isHidden)
+      #expect(!button.isHidden)
+      #expect(prompt.maxX <= button.frame.minX)
+    }
+
     /// Losing the titles in the middle of a take would wrap the words again.
     @Test func titlesDoNotDependOnTheElapsedTime() throws {
       // given

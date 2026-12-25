@@ -217,7 +217,11 @@
       viewport.frame = bubble.bounds
       UIView.performWithoutAnimation {
         field.frame = bubble.bounds
-        placeholder.frame = bubble.bounds.insetBy(dx: field.textContainerInset.left, dy: 0)
+        // Right-to-left prompts start at the edge where the button stands.
+        let inset = field.textContainerInset
+        placeholder.frame = bubble.bounds.inset(
+          by: UIEdgeInsets(top: 0, left: inset.left, bottom: 0, right: inset.right)
+        )
       }
 
       if state.showsRecorder && !field.isDragging && !field.isDecelerating {
