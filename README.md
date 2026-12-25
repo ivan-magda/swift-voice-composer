@@ -128,7 +128,7 @@ configuration.theme = .intelligence // also .aurora, .sunset and .accent
 
 iOS and iPadOS 16+, macOS 13+. It also compiles for Mac Catalyst, but running there isn't supported. See [tested systems](docs/Guide.md#tested-systems).
 
-The interface is in English and Russian, with VoiceOver labels and Reduce Motion support. Dynamic Type works on iPhone and iPad.
+The interface is in [20 languages](docs/Guide.md#languages), with VoiceOver labels and Reduce Motion support. Dynamic Type works on iPhone and iPad.
 
 ## Help and development
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- 18 more interface languages: Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Spanish, Thai, Turkish, Ukrainian and Vietnamese.
+
 ## 1.0.0 (2026-12-24)
 
 The first public version.
