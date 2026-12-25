@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Maximale opnameduur bereikt.";
 "insufficientStorage" = "Niet genoeg opslagruimte om audio op te nemen.";
 "playbackFailed" = "Kan de opname niet afspelen. Probeer het opnieuw.";
-"exportFailed" = "Kan het bestand niet voorbereiden. Bevestig opnieuw.";
+"exportFailed" = "Kan het bestand niet voorbereiden. Probeer het opnieuw.";
 "recognitionAccessDenied" = "Sta spraakherkenning toe in Instellingen.";
 "recognitionUnavailable" = "Transcriptie op het apparaat is niet beschikbaar.";
 "recognitionFailed" = "Transcriptie onderbroken. Controleer de tekst.";

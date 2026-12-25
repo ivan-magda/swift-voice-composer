@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Maximale Aufnahmedauer erreicht.";
 "insufficientStorage" = "Nicht genug Speicherplatz für die Aufnahme.";
 "playbackFailed" = "Die Aufnahme konnte nicht abgespielt werden. Versuche es erneut.";
-"exportFailed" = "Die Datei konnte nicht vorbereitet werden. Bestätige erneut.";
+"exportFailed" = "Die Datei konnte nicht vorbereitet werden. Versuche es erneut.";
 "recognitionAccessDenied" = "Erlaube die Spracherkennung in den Einstellungen.";
 "recognitionUnavailable" = "Transkription auf dem Gerät nicht verfügbar.";
 "recognitionFailed" = "Transkription unterbrochen. Prüfe den Text.";

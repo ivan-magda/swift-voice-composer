@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Osiągnięto limit długości nagrania.";
 "insufficientStorage" = "Za mało miejsca, aby nagrać dźwięk.";
 "playbackFailed" = "Nie udało się odtworzyć nagrania. Spróbuj ponownie.";
-"exportFailed" = "Nie udało się przygotować pliku. Potwierdź ponownie.";
+"exportFailed" = "Nie udało się przygotować pliku. Spróbuj ponownie.";
 "recognitionAccessDenied" = "Zezwól na rozpoznawanie mowy w Ustawieniach.";
 "recognitionUnavailable" = "Transkrypcja na urządzeniu jest niedostępna.";
 "recognitionFailed" = "Transkrypcja przerwana. Sprawdź tekst.";

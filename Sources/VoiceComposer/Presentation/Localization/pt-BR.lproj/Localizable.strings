@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Duração máxima da gravação atingida.";
 "insufficientStorage" = "Espaço insuficiente para gravar áudio.";
 "playbackFailed" = "Não foi possível reproduzir a gravação. Tente novamente.";
-"exportFailed" = "Não foi possível preparar o arquivo. Confirme novamente.";
+"exportFailed" = "Não foi possível preparar o arquivo. Tente novamente.";
 "recognitionAccessDenied" = "Permita o reconhecimento de fala nos Ajustes.";
 "recognitionUnavailable" = "Transcrição no dispositivo indisponível.";
 "recognitionFailed" = "Transcrição interrompida. Revise o texto.";

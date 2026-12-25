@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Đã đạt giới hạn thời lượng ghi âm.";
 "insufficientStorage" = "Không đủ dung lượng để ghi âm.";
 "playbackFailed" = "Không thể phát bản ghi âm. Hãy thử lại.";
-"exportFailed" = "Không thể chuẩn bị tệp. Hãy xác nhận lại.";
+"exportFailed" = "Không thể chuẩn bị tệp. Hãy thử lại.";
 "recognitionAccessDenied" = "Hãy cho phép nhận dạng lời nói trong Cài đặt.";
 "recognitionUnavailable" = "Tính năng chép lại trên thiết bị không khả dụng.";
 "recognitionFailed" = "Quá trình chép lại bị gián đoạn. Hãy xem lại văn bản.";

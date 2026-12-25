@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Durée maximale d’enregistrement atteinte.";
 "insufficientStorage" = "Espace insuffisant pour enregistrer l’audio.";
 "playbackFailed" = "Impossible de lire l’enregistrement. Réessayez.";
-"exportFailed" = "Impossible de préparer le fichier. Confirmez à nouveau.";
+"exportFailed" = "Impossible de préparer le fichier. Réessayez.";
 "recognitionAccessDenied" = "Autorisez la reconnaissance vocale dans Réglages.";
 "recognitionUnavailable" = "Transcription sur l’appareil indisponible.";
 "recognitionFailed" = "Transcription interrompue. Vérifiez le texte.";

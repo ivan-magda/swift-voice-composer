@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Batas durasi rekaman tercapai.";
 "insufficientStorage" = "Ruang penyimpanan tidak cukup untuk merekam audio.";
 "playbackFailed" = "Tidak dapat memutar rekaman. Coba lagi.";
-"exportFailed" = "Tidak dapat menyiapkan file. Konfirmasi lagi.";
+"exportFailed" = "Tidak dapat menyiapkan file. Coba lagi.";
 "recognitionAccessDenied" = "Izinkan pengenalan ucapan di Pengaturan.";
 "recognitionUnavailable" = "Transkripsi di perangkat tidak tersedia.";
 "recognitionFailed" = "Transkripsi terganggu. Tinjau teksnya.";

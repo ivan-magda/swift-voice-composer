@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Kayıt süresi sınırına ulaşıldı.";
 "insufficientStorage" = "Ses kaydetmek için yeterli saklama alanı yok.";
 "playbackFailed" = "Kayıt oynatılamadı. Yeniden deneyin.";
-"exportFailed" = "Dosya hazırlanamadı. Yeniden onaylayın.";
+"exportFailed" = "Dosya hazırlanamadı. Yeniden deneyin.";
 "recognitionAccessDenied" = "Ayarlar’da konuşma tanımaya izin verin.";
 "recognitionUnavailable" = "Aygıtta döküm kullanılamıyor.";
 "recognitionFailed" = "Döküm kesintiye uğradı. Metni gözden geçirin.";

@@ -46,7 +46,7 @@
 "recordingLimitReached" = "已达到录音时长上限。";
 "insufficientStorage" = "储存空间不足，无法录音。";
 "playbackFailed" = "无法播放录音。请再试一次。";
-"exportFailed" = "无法准备文件。请重试。";
+"exportFailed" = "无法准备文件。请再试一次。";
 "recognitionAccessDenied" = "请在“设置”中允许语音识别。";
 "recognitionUnavailable" = "设备端转写不可用。";
 "recognitionFailed" = "转写已中断。请检查文本。";
