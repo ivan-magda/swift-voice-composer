@@ -28,7 +28,7 @@
 "partial" = "Live transcript";
 "loading" = "Preparing transcription…";
 "finishing" = "Finishing transcription…";
-"preparingAudio" = "Preparing recording…";
+"preparingAudio" = "Preparing audio…";
 "paused" = "Recording paused";
 "sending" = "Sending…";
 "saving" = "Saving…";
@@ -46,7 +46,7 @@
 "recordingLimitReached" = "Recording limit reached.";
 "insufficientStorage" = "Not enough storage to record audio.";
 "playbackFailed" = "Couldn’t play the recording. Try again.";
-"exportFailed" = "Couldn’t prepare the file. Confirm again to retry.";
+"exportFailed" = "Couldn’t prepare the file. Try again.";
 "recognitionAccessDenied" = "Allow speech recognition in Settings.";
 "recognitionUnavailable" = "On-device transcription unavailable.";
 "recognitionFailed" = "Transcription interrupted. Review the text.";

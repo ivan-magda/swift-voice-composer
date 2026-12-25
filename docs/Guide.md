@@ -21,7 +21,15 @@ Add usage descriptions to your app target. Use wording that describes what your 
 | `NSMicrophoneUsageDescription` | Recording and dictation |
 | `NSSpeechRecognitionUsageDescription` | The `SFSpeechRecognizer` path, including on-device transcription on older systems |
 
-For a sandboxed or hardened Mac app, including Catalyst, enable **Audio Input**. See the [sample entitlements](../Example/AudioInput.entitlements). The package includes English and Russian controls. An app shipping other localizations can enable `CFBundleAllowMixedLocalizations` to let the system select an available package language.
+For a sandboxed or hardened Mac app, including Catalyst, enable **Audio Input**. See the [sample entitlements](../Example/AudioInput.entitlements).
+
+### Languages
+
+The controls are in Arabic, Chinese (Simplified and Traditional), Dutch, English, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian, Spanish, Thai, Turkish, Ukrainian and Vietnamese.
+
+The system picks one your app is localized in too. To let the panel use a language your app doesn't have, set `CFBundleAllowMixedLocalizations` to `YES`.
+
+The panel keeps its left-to-right arrangement in a right-to-left app. The text itself runs from right to left.
 
 ## SwiftUI
 
