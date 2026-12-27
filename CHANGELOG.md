@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- While the system downloads a speech model, the panel says so and shows the percent. A long first dictation no longer looks stuck.
+- One status fades into the next instead of jumping.
+
 ## 1.1.0 (2026-12-25)
 
 - 18 more interface languages: Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Spanish, Thai, Turkish, Ukrainian and Vietnamese.

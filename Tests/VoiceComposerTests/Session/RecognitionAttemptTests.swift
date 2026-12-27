@@ -11,7 +11,7 @@ struct RecognitionAttemptTests {
     // given
     let (downloads, model) = AsyncStream.makeStream(of: Void.self)
     let speech = SpeechPipeline { samples, progress in
-      await progress.downloadingModel()
+      await progress.downloadingModel(percent: 40)
       _ = await downloads.first { @Sendable _ in true }
       await progress.ready()
 
@@ -23,14 +23,14 @@ struct RecognitionAttemptTests {
     let timeLimit = ScriptedTimeLimit()
     let take = try Take(mode: mode, speech: speech, timeLimit: timeLimit)
     speech.append([0.5])
-    await take.wait { $0.voice?.awaitsModel == true }
+    await take.wait { $0.voice?.modelDownload == 40 }
 
     // when
     take.stop()
     await timeLimit.elapse()
 
     // then
-    #expect(take.state.status == .loading)
+    #expect(take.state.status == .downloading)
     #expect(take.state.offersPlayback)
     #expect(take.state.canSubmit(.audio) == (mode != .textOnly))
 
@@ -50,7 +50,7 @@ struct RecognitionAttemptTests {
     let (downloads, model) = AsyncStream.makeStream(of: Void.self)
     let speech = SpeechPipeline { _, progress in
       if afterDownload {
-        await progress.downloadingModel()
+        await progress.downloadingModel(percent: 40)
         _ = await downloads.first { @Sendable _ in true }
         await progress.ready()
       }
@@ -60,12 +60,12 @@ struct RecognitionAttemptTests {
 
     let timeLimit = ScriptedTimeLimit()
     let take = try Take(mode: .textAndAudio(), speech: speech, timeLimit: timeLimit)
-    await take.wait { $0.voice?.awaitsModel == afterDownload }
+    await take.wait { ($0.voice?.modelDownload != nil) == afterDownload }
 
     // when
     take.stop()
     model.yield()
-    await take.wait { $0.voice?.awaitsModel == false }
+    await take.wait { $0.voice?.modelDownload == nil }
     await timeLimit.elapse()
     await take.wait { $0.voice?.recognition.isPending == false }
 

@@ -35,6 +35,39 @@ struct SpeechPipelineTests {
   }
 
   @Test
+  func aDownloadReportsOnlyWholePercentsThatGrow() async {
+    // given
+    let download = Progress(totalUnitCount: 1_000)
+    let (readings, clock) = AsyncStream.makeStream(of: Int64.self)
+    let (reads, finished) = AsyncStream.makeStream(of: Void.self)
+    for units in [404, 408, 300, 1_000] {
+      clock.yield(Int64(units))
+    }
+
+    clock.finish()
+
+    // when
+    let speech = SpeechPipeline { _, progress in
+      try await progress.followDownload(of: download) {
+        guard let units = await readings.first(where: { @Sendable _ in true }) else {
+          finished.finish()
+          return try await Task.sleep(for: .seconds(3_600))
+        }
+
+        download.completedUnitCount = units
+      } install: {
+        for await _ in reads {}
+      }
+    }
+
+    // then
+    let events = await speech.events.reduce(into: []) { $0.append($1) }
+    // The whole model has arrived before it is installed, so only the end may say a hundred.
+    let percents = [40, 99, 100].map(SpeechEvent.downloadingModel)
+    #expect(events.suffix(4) == percents + [.final("")])
+  }
+
+  @Test
   func bufferOverrunNeverCertifiesAPartialTranscript() async {
     // given
     let (loaded, model) = AsyncStream.makeStream(of: Bool.self)

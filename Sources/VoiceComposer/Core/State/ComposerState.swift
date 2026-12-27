@@ -69,8 +69,9 @@ struct VoiceDraft {
   var missingWords = false
   var awaitingPresentation = false
   var recognition = RecognitionState.disabled
+  /// How much of the speech model has arrived, in percent. `nil` when nothing has to download.
   /// Outlasts the recording when a short take ends before the download does.
-  var awaitsModel = false
+  var modelDownload: Int?
 
   /// Readings of one packet arrive together. The light should answer the loudest of them.
   var loudness: Float {

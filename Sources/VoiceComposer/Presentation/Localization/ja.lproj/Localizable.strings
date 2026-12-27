@@ -26,6 +26,8 @@
 "listening" = "聞き取り中…";
 "recording" = "録音中";
 "partial" = "リアルタイム文字起こし";
+"downloading" = "音声モデルをダウンロード中…";
+"downloadingProgress" = "音声モデルをダウンロード中… %@";
 "loading" = "文字起こしを準備中…";
 "finishing" = "文字起こしを仕上げ中…";
 "preparingAudio" = "音声ファイルを準備中…";

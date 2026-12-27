@@ -26,6 +26,8 @@
 "listening" = "À l’écoute…";
 "recording" = "Enregistrement en cours";
 "partial" = "Transcription en direct";
+"downloading" = "Téléchargement du modèle vocal…";
+"downloadingProgress" = "Téléchargement du modèle vocal… %@";
 "loading" = "Préparation de la transcription…";
 "finishing" = "Finalisation de la transcription…";
 "preparingAudio" = "Préparation du fichier audio…";

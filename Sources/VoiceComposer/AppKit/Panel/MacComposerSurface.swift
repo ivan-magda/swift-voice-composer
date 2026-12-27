@@ -17,6 +17,7 @@
     let track = RecordingTrack()
     let time = NSTextField(labelWithString: "")
     let status = NSTextField(wrappingLabelWithString: "")
+    private let statusSheen = StatusSheen()
 
     /// True while the panel itself changes the field, so no edit is reported back.
     private(set) var applying = false
@@ -88,6 +89,7 @@
       }
 
       motion.layout(self)
+      updateSheen()
       updateBackdrop()
       scroll.followTailIfNeeded()
       presented = window != nil
@@ -172,7 +174,8 @@
     }
 
     private func configureStatus() {
-      status.font = .systemFont(ofSize: 12, weight: .medium)
+      // The percent grows without moving the words beside it.
+      status.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
       status.textColor = .secondaryLabelColor
       status.drawsBackground = false
       status.setAccessibilityIdentifier("voiceComposer.status")
@@ -292,7 +295,6 @@
     }
 
     private func updateControls() {
-
       let visible = state.showsTrack
       if !visible {
         playback.yieldFocus()
@@ -309,9 +311,25 @@
         offersEnhancement: owner?.session.offersEnhancement == true
       )
 
-      status.stringValue = state.status?.title ?? ""
+      status.stringValue = state.statusText ?? ""
       status.isHidden = status.stringValue.isEmpty
       status.textColor = state.notice == nil ? .secondaryLabelColor : .labelColor
+    }
+
+    private func updateSheen() {
+      guard state.animatesStatus, let layer = status.layer,
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      else {
+        statusSheen.stop()
+        return
+      }
+
+      statusSheen.shine(
+        over: status.stringValue,
+        in: layer,
+        light: state.configuration.theme.palette(for: status),
+        draw: status.textBitmap
+      )
     }
 
     private func updateField(from previous: ComposerState) {

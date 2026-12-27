@@ -57,7 +57,9 @@
       frame = surface.bounds
       for departure in waiting {
         let clears = departure.view === surface.scroll
-        guard clears || departure.view.isHidden else {
+        // One status replaces another, and the new one fades in below the copy.
+        let isReplaced = departure.view === surface.status && !surface.status.isHidden
+        guard clears || isReplaced || departure.view.isHidden else {
           continue
         }
 
@@ -68,7 +70,7 @@
         }
 
         addSubview(departure.copy)
-        let whole = clears || isPlayer
+        let whole = clears || isPlayer || isReplaced
         fade(departure.copy, rises: accepted, shrinks: !whole)
       }
 
@@ -99,7 +101,7 @@
       from previous: ComposerState
     ) -> [NSView] {
       let next = surface.state
-      var views: [NSView] = [surface.status]
+      var views: [NSView] = previous.status == next.status ? [] : [surface.status]
 
       // The pale player only uncovers its burning picture, which the particles carry away.
       views.append(surface.playback)

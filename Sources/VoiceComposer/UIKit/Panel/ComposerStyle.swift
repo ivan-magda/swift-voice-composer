@@ -66,5 +66,14 @@
     override func drawText(in rect: CGRect) {
       super.drawText(in: rect.insetBy(dx: 10, dy: 4))
     }
+
+    /// The words without their background.
+    func textBitmap() -> InkBitmap? {
+      InkBitmap.render(bounds, scale: traitCollection.displayScale) { context in
+        UIGraphicsPushContext(context)
+        drawText(in: bounds)
+        UIGraphicsPopContext()
+      }
+    }
   }
 #endif

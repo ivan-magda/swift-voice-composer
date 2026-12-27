@@ -6,7 +6,8 @@
 
   @MainActor
   func makeDemoSession() -> VoiceComposerSession {
-    VoiceComposerSession(media: ScriptedMedia(), defaults: .standard)
+    let slowModel = ProcessInfo.processInfo.arguments.contains("-slow-model")
+    return VoiceComposerSession(media: ScriptedMedia(hasModel: !slowModel), defaults: .standard)
   }
 
   @MainActor
@@ -135,8 +136,16 @@
     private var capture: Task<Void, Never>?
     private var playback: Task<Void, Never>?
 
+    /// The words of a take wait for the speech model, as they do with the real recognizer.
+    private var hasModel: Bool
+    private var download: Task<Void, Never>?
+
     private var duration: TimeInterval {
       segments.reduce(0) { $0 + $1.duration }
+    }
+
+    init(hasModel: Bool) {
+      self.hasModel = hasModel
     }
 
     isolated deinit {
@@ -156,12 +165,7 @@
         do {
           let samples = try await phrase.read()
           try Task.checkCancellation()
-          self?.active = Take(id: id, phrase: phrase, samples: samples, transcribes: transcribes)
-          self?.emit?(
-            .action(
-              .capture(.started(attempt: id, recognition: transcribes ? .listening : .disabled))
-            )
-          )
+          self?.begin(Take(id: id, phrase: phrase, samples: samples, transcribes: transcribes))
 
           let start = ContinuousClock.now
           for tick in 1...Phrase.tickLimit {
@@ -188,7 +192,7 @@
       emit?(.action(.capture(.stopped(attempt: take.id))))
       let workspace = segments.first?.file.workspace
 
-      capture = Task { [weak self] in
+      capture = Task { [weak self, download] in
         let segment = try? await take.save(in: workspace)
         guard !Task.isCancelled else {
           return
@@ -197,6 +201,7 @@
         self?.finishAudio(take, segment: segment)
 
         if take.transcribes {
+          await download?.value
           try? await Task.sleep(for: .milliseconds(1_300))
           guard !Task.isCancelled else {
             return
@@ -209,6 +214,7 @@
 
     func discard() {
       capture?.cancel()
+      download?.cancel()
       active = nil
       stopPlayback()
       audio.discard()
@@ -238,6 +244,52 @@
   // MARK: - Timing and waveform
 
   extension ScriptedMedia {
+    private func begin(_ take: Take) {
+      active = take
+
+      let recognition: RecognitionState = hasModel ? .listening : .preparing
+      emit?(
+        .action(
+          .capture(
+            .started(attempt: take.id, recognition: take.transcribes ? recognition : .disabled)
+          )
+        )
+      )
+
+      if take.transcribes && !hasModel {
+        downloadModel(for: take.id)
+      }
+    }
+
+    /// Takes about ten seconds, at the pace the real progress is read.
+    private func downloadModel(for id: UUID) {
+      download = Task { [weak self] in
+        do {
+          self?.emit?(.recognized(attempt: id, update: .downloadingModel(percent: 0)))
+          try await Task.sleep(for: .seconds(1.5))
+
+          for percent in stride(from: 4, through: 100, by: 4) {
+            self?.emit?(.recognized(attempt: id, update: .downloadingModel(percent: percent)))
+            try await Task.sleep(for: .milliseconds(300))
+          }
+
+          try await Task.sleep(for: .milliseconds(500))
+          self?.finishDownload(for: id)
+        } catch {
+          // Deleting the draft stops the script.
+        }
+      }
+    }
+
+    private func finishDownload(for id: UUID) {
+      hasModel = true
+      emit?(.recognized(attempt: id, update: .ready))
+
+      if let take = active {
+        publishWords(of: take)
+      }
+    }
+
     private func advance(to tick: Int) {
       active?.tick = tick
       guard let take = active else {
@@ -251,10 +303,15 @@
       )
       emit?(.action(.capture(progress)))
 
-      if take.transcribes, let index = take.phrase.wordTicks.firstIndex(of: tick) {
-        let words = take.phrase.text.split(separator: " ").prefix(index + 1)
-        emit?(.recognized(attempt: take.id, update: .partial(words.joined(separator: " "))))
+      if take.transcribes && hasModel && take.phrase.wordTicks.contains(tick) {
+        publishWords(of: take)
       }
+    }
+
+    private func publishWords(of take: Take) {
+      let heard = take.phrase.wordTicks.count { $0 <= take.tick }
+      let words = take.phrase.text.split(separator: " ").prefix(heard)
+      emit?(.recognized(attempt: take.id, update: .partial(words.joined(separator: " "))))
     }
 
     private func finishAudio(_ take: Take, segment: AudioSegment?) {

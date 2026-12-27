@@ -46,4 +46,18 @@
       status.frame = NSRect(x: row.minX, y: bottom - height, width: width, height: height)
     }
   }
+
+  // MARK: - Status
+
+  extension NSTextField {
+    /// The words alone, drawn by the cell that lays them out.
+    func textBitmap() -> InkBitmap? {
+      InkBitmap.render(bounds, scale: window?.backingScaleFactor ?? 2) { context in
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        cell?.drawInterior(withFrame: bounds, in: self)
+        NSGraphicsContext.restoreGraphicsState()
+      }
+    }
+  }
 #endif

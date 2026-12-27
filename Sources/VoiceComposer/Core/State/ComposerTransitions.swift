@@ -187,7 +187,7 @@ extension ComposerState {
     segment.prefix = segment.transcript
     segment.fragment = ""
     segment.recognition = recognition
-    segment.awaitsModel = false
+    segment.modelDownload = nil
     segment.awaitingPresentation = false
     segment.attempt = attempt
     segment.audioSettled = false
@@ -270,11 +270,11 @@ extension ComposerState {
     }
 
     // The stream may skip an event under load, so any later one also ends the wait.
-    voice?.awaitsModel = false
+    voice?.modelDownload = nil
 
     switch update {
-    case .downloadingModel:
-      voice?.awaitsModel = true
+    case .downloadingModel(let percent):
+      voice?.modelDownload = percent
     case .ready:
       if voice?.recognition == .preparing {
         voice?.recognition = .listening
