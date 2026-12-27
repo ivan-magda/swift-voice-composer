@@ -74,7 +74,6 @@ struct RecognitionAttemptTests {
     #expect(take.state.canSubmit(.audio))
   }
 
-  /// Minutes of sound can wait for the model, and their words take longer than one limit.
   @Test func newWordsRenewTheTimeLimit() async throws {
     // given
     let (words, recognizer) = AsyncStream.makeStream(of: String.self)
