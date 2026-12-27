@@ -35,18 +35,23 @@ struct SpeechPipelineTests {
   }
 
   @Test
-  func bufferOverrunNeverCertifiesAPartialTranscript() async {
+  func aWholeRecordingWaitsForTheModel() async {
     // given
     let (loaded, model) = AsyncStream.makeStream(of: Bool.self)
     let speech = SpeechPipeline { samples, progress in
       _ = await loaded.first(where: { $0 })
+
+      var packets = 0
       for try await _ in samples {
-        await progress.update("У ме")
+        packets += 1
       }
+
+      await progress.update("\(packets)")
     }
 
     // when
-    for _ in 0..<10_000 {
+    // Five minutes, the longest recording by default, in packets of a tenth of a second.
+    for _ in 0..<3_000 {
       speech.append([0])
     }
 
@@ -55,7 +60,7 @@ struct SpeechPipelineTests {
 
     // then
     let events = await speech.events.reduce(into: []) { $0.append($1) }
-    #expect(events.last == .failed("У ме"))
+    #expect(events.last == .final("3000"))
   }
 
   @Test

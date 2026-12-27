@@ -23,7 +23,8 @@ final class SpeechPipeline: Sendable {
   private let worker: Task<Void, Never>
 
   init(transcribe: @escaping @Sendable (Samples, SpeechProgress) async throws -> Void) {
-    let (samples, input) = Samples.makeStream(bufferingPolicy: .bufferingOldest(512))
+    // Everything said while the model downloads waits here. The recording limit bounds it.
+    let (samples, input) = Samples.makeStream()
     let (events, output) = AsyncStream.makeStream(
       of: SpeechEvent.self,
       bufferingPolicy: .bufferingNewest(4)
@@ -61,10 +62,7 @@ final class SpeechPipeline: Sendable {
       return
     }
 
-    // A slow download may fill the queue. Never certify a transcript after dropping input.
-    if case .dropped = input.yield(samples) {
-      input.finish(throwing: SpeechFailure.failed)
-    }
+    input.yield(samples)
   }
 
   func finish() {

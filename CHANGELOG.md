@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A long recording made while the system downloads a speech model gets its whole transcript. Before, only about the first 51 seconds could be transcribed.
+
 ## 1.1.0 (2026-12-25)
 
 - 18 more interface languages: Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Spanish, Thai, Turkish, Ukrainian and Vietnamese.

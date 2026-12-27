@@ -1,7 +1,7 @@
 import Foundation
 
 /// Follows the recognition of one take and gives up when its last words never arrive.
-/// The time spent downloading a speech model doesn't count.
+/// The time spent downloading a speech model doesn't count, and every new word renews the limit.
 @MainActor
 final class RecognitionAttempt {
   private let speech: SpeechPipeline
@@ -81,13 +81,10 @@ extension RecognitionAttempt {
   }
 
   private func updateTimeout() {
-    guard audioEnded, !awaitsModel else {
-      timeout?.cancel()
-      timeout = nil
-      return
-    }
+    timeout?.cancel()
+    timeout = nil
 
-    guard timeout == nil else {
+    guard audioEnded, !awaitsModel else {
       return
     }
 
