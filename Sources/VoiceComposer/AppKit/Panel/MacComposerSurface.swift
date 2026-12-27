@@ -192,7 +192,6 @@
     }
 
     private func configureStatus() {
-      // The percent grows without moving the words beside it.
       status.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
       status.textColor = .secondaryLabelColor
       status.drawsBackground = false

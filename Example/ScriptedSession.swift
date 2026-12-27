@@ -136,7 +136,6 @@
     private var capture: Task<Void, Never>?
     private var playback: Task<Void, Never>?
 
-    /// The words of a take wait for the speech model, as they do with the real recognizer.
     private var hasModel: Bool
     private var download: Task<Void, Never>?
 
@@ -261,7 +260,6 @@
       }
     }
 
-    /// Takes about ten seconds, at the pace the real progress is read.
     private func downloadModel(for id: UUID) {
       download = Task { [weak self] in
         do {

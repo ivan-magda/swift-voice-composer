@@ -7,7 +7,6 @@
     private struct Departure {
       let view: NSView
       let copy: NSView
-      /// Less than one when the control leaves before it has fully appeared.
       let opacity: Float
     }
 
@@ -60,7 +59,6 @@
       frame = surface.bounds
       for departure in waiting {
         let clears = departure.view === surface.scroll
-        // One status replaces another, and the new one fades in below the copy.
         let isReplaced = departure.view === surface.status && !surface.status.isHidden
         guard clears || isReplaced || departure.view.isHidden else {
           continue

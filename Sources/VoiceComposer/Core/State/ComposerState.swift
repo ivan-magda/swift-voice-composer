@@ -69,7 +69,7 @@ struct VoiceDraft {
   var missingWords = false
   var awaitingPresentation = false
   var recognition = RecognitionState.disabled
-  /// How much of the speech model has arrived, in percent. `nil` when nothing has to download.
+  /// In percent. `nil` when nothing has to download.
   /// Outlasts the recording when a short take ends before the download does.
   var modelDownload: Int?
 
@@ -82,7 +82,6 @@ struct VoiceDraft {
     [prefix, fragment].filter { !$0.isEmpty }.joined(separator: " ")
   }
 
-  /// A take that has already stopped keeps waiting for its last words.
   mutating func finishPreparation() {
     if recognition == .preparing {
       recognition = .listening

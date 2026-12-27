@@ -220,7 +220,6 @@ struct ComposerStateTests {
         DownloadStatus(label: .loading, showsPercent: false),
       ]
     )
-    // The pause already asks for the last words, so nothing else has to be named in between.
     #expect(
       afterPause == [
         DownloadStatus(label: .downloading, showsPercent: true),

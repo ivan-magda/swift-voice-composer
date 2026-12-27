@@ -88,7 +88,7 @@ actor SpeechProgress {
     self.output = output
   }
 
-  /// Lasts until the recognizer is ready. At a hundred percent it only has to start.
+  /// Lasts until the recognizer is ready.
   func downloadingModel(percent: Int) {
     output.yield(.downloadingModel(percent: percent))
   }
@@ -110,8 +110,6 @@ actor SpeechProgress {
 // MARK: - Model download
 
 extension SpeechProgress {
-  /// Reads the progress at a calm pace, because nobody can follow a number that changes faster.
-  /// The start and the end are reported at once.
   func followDownload(
     of progress: Progress,
     pace: @escaping @Sendable () async throws -> Void = {
@@ -133,7 +131,7 @@ extension SpeechProgress {
     downloadingModel(percent: 100)
   }
 
-  /// Runs until it is cancelled. Only the finished installation may report a hundred percent.
+  /// Only the finished installation may report a hundred percent.
   private func report(
     _ progress: Progress,
     pace: @Sendable () async throws -> Void

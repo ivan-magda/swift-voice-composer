@@ -1,7 +1,6 @@
 import Foundation
 import QuartzCore
 
-/// A light over the status, while the panel can only wait and nothing else on it moves.
 @MainActor
 final class StatusSheen {
   private var start: TimeInterval?

@@ -168,7 +168,6 @@
     }
 
     private func configureStatus() {
-      // The percent grows without moving the words beside it.
       status.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
         for: .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
       )

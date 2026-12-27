@@ -19,7 +19,6 @@ struct LocalizationTests {
     #expect(incomplete.isEmpty)
   }
 
-  /// Without its placeholder a language would never show how far the download is.
   @Test func everyLanguageLeavesRoomForThePercent() throws {
     // when
     let incomplete = try Bundle.module.localizations.filter { language in

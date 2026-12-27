@@ -50,7 +50,6 @@
   // MARK: - Status
 
   extension NSTextField {
-    /// The words alone, drawn by the cell that lays them out.
     func textBitmap() -> InkBitmap? {
       InkBitmap.render(bounds, scale: window?.backingScaleFactor ?? 2) { context in
         NSGraphicsContext.saveGraphicsState()
