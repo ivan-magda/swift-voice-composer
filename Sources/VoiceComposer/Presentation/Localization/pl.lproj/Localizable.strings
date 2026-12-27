@@ -26,6 +26,8 @@
 "listening" = "Słucham…";
 "recording" = "Trwa nagrywanie";
 "partial" = "Transkrypcja na żywo";
+"downloading" = "Pobieram model mowy…";
+"downloadingProgress" = "Pobieram model mowy… %@";
 "loading" = "Przygotowuję transkrypcję…";
 "finishing" = "Kończę transkrypcję…";
 "preparingAudio" = "Przygotowuję plik audio…";

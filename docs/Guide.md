@@ -155,7 +155,7 @@ The panel doesn't detect the spoken language. It uses `configuration.locale`, wh
 configuration.locale = Locale(identifier: "ru-RU")
 ```
 
-On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The system may need to download a model. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
+On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The first time someone dictates in a language, the system may need to download a model. The panel says that it's downloading and shows the percent. Recording doesn't wait for it, and the words appear when the model is ready. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
 
 `textEnhancement` defaults to `.automatic`. When the Apple Foundation Models runtime and language are available, the panel offers an explicit action. It fixes capitalization and punctuation and removes hesitations and accidental repetitions. If the model adds words, reorders them or changes a digit, the panel keeps the original text and reports a failure. The check is not complete: a word that also appears elsewhere in the text can still be lost. Check names, times and negations before accepting. Use `.disabled` to remove the action or supply your own provider.
 

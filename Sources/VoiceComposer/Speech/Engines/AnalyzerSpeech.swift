@@ -81,8 +81,9 @@ extension AnalyzerSpeech {
 
       if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
         try Task.checkCancellation()
-        await progress.downloadingModel()
-        try await request.downloadAndInstall()
+        try await progress.followDownload(of: request.progress) {
+          try await request.downloadAndInstall()
+        }
       }
 
       try Task.checkCancellation()

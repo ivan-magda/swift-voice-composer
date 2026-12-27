@@ -26,6 +26,8 @@
 "listening" = "Dinliyor…";
 "recording" = "Kayıt yapılıyor";
 "partial" = "Canlı döküm";
+"downloading" = "Konuşma modeli indiriliyor…";
+"downloadingProgress" = "Konuşma modeli indiriliyor… %@";
 "loading" = "Döküm hazırlanıyor…";
 "finishing" = "Döküm tamamlanıyor…";
 "preparingAudio" = "Ses dosyası hazırlanıyor…";

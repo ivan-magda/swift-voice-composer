@@ -35,6 +35,39 @@ struct SpeechPipelineTests {
   }
 
   @Test
+  func aDownloadReportsOnlyWholePercentsThatGrow() async throws {
+    // given
+    let download = Progress(totalUnitCount: 1_000)
+    let (events, output) = AsyncStream.makeStream(of: SpeechEvent.self)
+    let (readings, clock) = AsyncStream.makeStream(of: Int64.self)
+    let (reads, finished) = AsyncStream.makeStream(of: Void.self)
+
+    for units in [404, 408, 300, 1_000] {
+      clock.yield(Int64(units))
+    }
+
+    clock.finish()
+
+    // when
+    try await SpeechProgress(output: output).followDownload(of: download) {
+      guard let units = await readings.first(where: { @Sendable _ in true }) else {
+        finished.finish()
+        return try await Task.sleep(for: .seconds(3_600))
+      }
+
+      download.completedUnitCount = units
+    } install: {
+      for await _ in reads {}
+    }
+    output.finish()
+
+    // then
+    let reported = await events.reduce(into: []) { $0.append($1) }
+    // The whole model has arrived before it is installed, so only the end may say a hundred.
+    #expect(reported == [0, 40, 99, 100].map(SpeechEvent.downloadingModel))
+  }
+
+  @Test
   func aWholeRecordingWaitsForTheModel() async {
     // given
     let (loaded, model) = AsyncStream.makeStream(of: Bool.self)

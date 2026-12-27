@@ -7,6 +7,7 @@
     private struct Departure {
       let view: NSView
       let copy: NSView
+      let opacity: Float
     }
 
     private var waiting: [Departure] = []
@@ -33,21 +34,22 @@
     }
 
     /// Call while the previous state is still on screen.
-    func prepare(in surface: ComposerSurface, from previous: ComposerState) {
+    func prepare(in surface: ComposerSurface, from previous: ComposerState, unseen: Set<NSView>) {
       waiting.removeAll()
       let mayLeave = surface.state.canRemoveControls(shownIn: previous)
       guard mayLeave, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
         return
       }
 
-      for button in buttons(of: surface) where button.isOnScreen {
+      for button in buttons(of: surface) where button.isOnScreen && !unseen.contains(button) {
         let copy = button.departingCopy(withSymbol: button !== surface.launchedButton)
-        waiting.append(Departure(view: button, copy: copy))
+        waiting.append(Departure(view: button, copy: copy, opacity: button.shownOpacity))
       }
 
-      for view in picturedViews(of: surface, from: previous) where view.isOnScreen {
+      let pictured = picturedViews(of: surface, from: previous)
+      for view in pictured where view.isOnScreen && !unseen.contains(view) {
         if let copy = PictureView(of: view, in: surface) {
-          waiting.append(Departure(view: view, copy: copy))
+          waiting.append(Departure(view: view, copy: copy, opacity: view.shownOpacity))
         }
       }
     }
@@ -57,7 +59,8 @@
       frame = surface.bounds
       for departure in waiting {
         let clears = departure.view === surface.scroll
-        guard clears || departure.view.isHidden else {
+        let isReplaced = departure.view === surface.status && !surface.status.isHidden
+        guard clears || isReplaced || departure.view.isHidden else {
           continue
         }
 
@@ -68,8 +71,8 @@
         }
 
         addSubview(departure.copy)
-        let whole = clears || isPlayer
-        fade(departure.copy, rises: accepted, shrinks: !whole)
+        let whole = clears || isPlayer || isReplaced
+        fade(departure.copy, from: departure.opacity, rises: accepted, shrinks: !whole)
       }
 
       waiting.removeAll()
@@ -99,7 +102,7 @@
       from previous: ComposerState
     ) -> [NSView] {
       let next = surface.state
-      var views: [NSView] = [surface.status]
+      var views: [NSView] = previous.status == next.status ? [] : [surface.status]
 
       // The pale player only uncovers its burning picture, which the particles carry away.
       views.append(surface.playback)
@@ -121,14 +124,14 @@
   // MARK: - Fade
 
   extension Departures {
-    private func fade(_ copy: NSView, rises: Bool, shrinks: Bool) {
+    private func fade(_ copy: NSView, from opacity: Float, rises: Bool, shrinks: Bool) {
       guard let layer = copy.layer else {
         copy.removeFromSuperview()
         return
       }
 
       let fade = CABasicAnimation(keyPath: "opacity")
-      fade.fromValue = 1
+      fade.fromValue = opacity
       fade.toValue = 0
 
       let travel = CABasicAnimation(keyPath: "transform")
@@ -162,7 +165,11 @@
 
   extension NSView {
     fileprivate var isOnScreen: Bool {
-      !isHidden && !bounds.isEmpty && (layer?.presentation() ?? layer)?.opacity ?? 1 > 0.05
+      !isHidden && !bounds.isEmpty && shownOpacity > 0.05
+    }
+
+    fileprivate var shownOpacity: Float {
+      (layer?.presentation() ?? layer)?.opacity ?? 1
     }
   }
 
@@ -171,19 +178,29 @@
     override var isFlipped: Bool { true }
 
     init?(of view: NSView, in surface: NSView) {
-      guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+      // Caching a label draws its translucent words twice, and they would darken as they leave.
+      let label = view as? NSTextField
+      guard let picture = label?.textBitmap()?.image ?? Self.picture(of: view) else {
         return nil
       }
 
-      view.cacheDisplay(in: view.bounds, to: picture)
       super.init(frame: view.convert(view.bounds, to: surface))
       wantsLayer = true
-      layer?.contents = picture.cgImage
+      layer?.contents = picture
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
       fatalError("Use init(of:in:)")
+    }
+
+    private static func picture(of view: NSView) -> CGImage? {
+      guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+        return nil
+      }
+
+      view.cacheDisplay(in: view.bounds, to: picture)
+      return picture.cgImage
     }
   }
 #endif

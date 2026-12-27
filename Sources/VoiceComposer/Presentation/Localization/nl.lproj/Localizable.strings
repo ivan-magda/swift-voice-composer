@@ -26,6 +26,8 @@
 "listening" = "Luisteren…";
 "recording" = "Bezig met opnemen";
 "partial" = "Livetranscript";
+"downloading" = "Spraakmodel downloaden…";
+"downloadingProgress" = "Spraakmodel downloaden… %@";
 "loading" = "Transcriptie voorbereiden…";
 "finishing" = "Transcriptie afronden…";
 "preparingAudio" = "Audio voorbereiden…";

@@ -99,7 +99,11 @@ extension ComposerState {
     case .finishing:
       return voice?.recognition.isPending == true ? recognitionStatus : .preparingAudio
     case .recording:
-      return isDelayed && voice?.recognition == .preparing ? .loading : nil
+      guard isDelayed, voice?.recognition == .preparing else {
+        return nil
+      }
+
+      return isDownloadingModel ? .downloading : .loading
     case .reviewing:
       return reviewStatus
     case .editing:
@@ -113,8 +117,30 @@ extension ComposerState {
     }
   }
 
+  /// A new status moves on screen and is announced. A new percent does neither, so only
+  /// the text carries it.
+  var statusText: String? {
+    guard status == .downloading, let percent = voice?.modelDownload, percent > 0 else {
+      return status?.title
+    }
+
+    return String(
+      format: ComposerLabel.downloadingProgress.title,
+      percent.formatted(.percent)
+    )
+  }
+
+  /// After a pause nothing else moves, and a long download would look stuck.
+  var animatesStatus: Bool {
+    status == .downloading && showsPlayer
+  }
+
+  private var isDownloadingModel: Bool {
+    voice?.modelDownload.map { $0 < 100 } == true
+  }
+
   private var recognitionStatus: ComposerLabel {
-    voice?.awaitsModel == true ? .loading : .finishing
+    isDownloadingModel ? .downloading : .finishing
   }
 
   private var reviewStatus: ComposerLabel? {

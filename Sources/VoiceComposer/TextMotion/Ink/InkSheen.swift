@@ -21,6 +21,16 @@ enum InkSheen {
       return
     }
 
+    add(over: bitmap, light: geometry.light, in: parent, start: start, once: once)
+  }
+
+  static func add(
+    over bitmap: InkBitmap,
+    light: GlowPalette,
+    in parent: CALayer,
+    start: TimeInterval,
+    once: Bool
+  ) {
     let glyphs = CALayer()
     glyphs.frame = bitmap.frame
     parent.addSublayer(glyphs)
@@ -31,8 +41,8 @@ enum InkSheen {
     mask.contents = bitmap.image
     glyphs.mask = mask
 
-    let palette = geometry.palette()
-    let colors = [palette.wake, palette.tint, palette.lead]
+    let tones = light.tones
+    let colors = [tones.wake, tones.violet, tones.lead].map(light.ink)
     let time = glyphs.convertTime(start, from: nil)
 
     if once {

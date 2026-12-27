@@ -30,6 +30,8 @@ enum ComposerLabel: String {
   case listening
   case recording
   case partial
+  case downloading
+  case downloadingProgress
   case loading
   case finishing
   case preparingAudio

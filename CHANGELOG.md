@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-27)
 
+- While the system downloads a speech model, the panel says so and shows the percent. A long first dictation no longer looks stuck.
 - A long recording made while the system downloads a speech model gets its whole transcript. Before, only about the first 51 seconds could be transcribed.
+- One status fades into the next instead of jumping.
 
 ## 1.1.0 (2026-12-25)
 
