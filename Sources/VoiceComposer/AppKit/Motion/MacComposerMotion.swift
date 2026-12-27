@@ -19,9 +19,10 @@
         return
       }
 
-      departures.prepare(in: view, from: previous)
       // Two updates can come before one layout. What still waits has not been seen yet.
-      visible = Set(view.buttons.all.filter { !$0.isHidden }).subtracting(arriving.map(\.0))
+      let unseen = Set(arriving.map(\.0))
+      departures.prepare(in: view, from: previous, unseen: unseen)
+      visible = Set(view.buttons.all.filter { !$0.isHidden }).subtracting(unseen)
       if previous.stage != state.stage {
         drop.stop()
         nextDrop = nil

@@ -81,6 +81,13 @@ struct VoiceDraft {
   var transcript: String {
     [prefix, fragment].filter { !$0.isEmpty }.joined(separator: " ")
   }
+
+  /// A take that has already stopped keeps waiting for its last words.
+  mutating func finishPreparation() {
+    if recognition == .preparing {
+      recognition = .listening
+    }
+  }
 }
 
 struct Suggestion {

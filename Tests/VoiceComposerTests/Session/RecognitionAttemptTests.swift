@@ -6,12 +6,16 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct RecognitionAttemptTests {
-  @Test(arguments: [SubmissionMode.textOnly, .textAndAudio()])
-  func aShortTakeKeepsItsWordsWhileTheModelDownloads(mode: SubmissionMode) async throws {
+  /// At a hundred percent the recognizer still has to start, which can take a while too.
+  @Test(arguments: [SubmissionMode.textOnly, .textAndAudio()], [40, 100])
+  func aShortTakeKeepsItsWordsWhileTheModelDownloads(
+    mode: SubmissionMode,
+    percent: Int
+  ) async throws {
     // given
     let (downloads, model) = AsyncStream.makeStream(of: Void.self)
     let speech = SpeechPipeline { samples, progress in
-      await progress.downloadingModel(percent: 40)
+      await progress.downloadingModel(percent: percent)
       _ = await downloads.first { @Sendable _ in true }
       await progress.ready()
 
@@ -23,14 +27,14 @@ struct RecognitionAttemptTests {
     let timeLimit = ScriptedTimeLimit()
     let take = try Take(mode: mode, speech: speech, timeLimit: timeLimit)
     speech.append([0.5])
-    await take.wait { $0.voice?.modelDownload == 40 }
+    await take.wait { $0.voice?.modelDownload == percent }
 
     // when
     take.stop()
     await timeLimit.elapse()
 
     // then
-    #expect(take.state.status == .downloading)
+    #expect(take.state.voice?.modelDownload == percent)
     #expect(take.state.offersPlayback)
     #expect(take.state.canSubmit(.audio) == (mode != .textOnly))
 

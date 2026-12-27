@@ -276,10 +276,9 @@ extension ComposerState {
     case .downloadingModel(let percent):
       voice?.modelDownload = percent
     case .ready:
-      if voice?.recognition == .preparing {
-        voice?.recognition = .listening
-      }
+      voice?.finishPreparation()
     case .partial(let text):
+      voice?.finishPreparation()
       voice?.fragment = text
     case .final(let text):
       return finishRecognition(text)

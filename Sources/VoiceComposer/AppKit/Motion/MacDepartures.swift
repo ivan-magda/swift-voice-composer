@@ -35,19 +35,20 @@
     }
 
     /// Call while the previous state is still on screen.
-    func prepare(in surface: ComposerSurface, from previous: ComposerState) {
+    func prepare(in surface: ComposerSurface, from previous: ComposerState, unseen: Set<NSView>) {
       waiting.removeAll()
       let mayLeave = surface.state.canRemoveControls(shownIn: previous)
       guard mayLeave, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
         return
       }
 
-      for button in buttons(of: surface) where button.isOnScreen {
+      for button in buttons(of: surface) where button.isOnScreen && !unseen.contains(button) {
         let copy = button.departingCopy(withSymbol: button !== surface.launchedButton)
         waiting.append(Departure(view: button, copy: copy, opacity: button.shownOpacity))
       }
 
-      for view in picturedViews(of: surface, from: previous) where view.isOnScreen {
+      let pictured = picturedViews(of: surface, from: previous)
+      for view in pictured where view.isOnScreen && !unseen.contains(view) {
         if let copy = PictureView(of: view, in: surface) {
           waiting.append(Departure(view: view, copy: copy, opacity: view.shownOpacity))
         }
