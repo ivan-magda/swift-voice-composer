@@ -14,7 +14,7 @@ enum SpeechFailure: Error {
 
 /// One recording segment. The recorder never waits for model installation or recognition.
 final class SpeechPipeline: Sendable {
-  typealias Samples = AsyncThrowingStream<[Float], Error>
+  typealias Samples = AsyncStream<[Float]>
 
   let events: AsyncStream<SpeechEvent>
 

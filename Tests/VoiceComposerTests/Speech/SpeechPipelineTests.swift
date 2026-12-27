@@ -15,7 +15,7 @@ struct SpeechPipelineTests {
       await progress.ready()
 
       var frames: [Float] = []
-      for try await chunk in samples {
+      for await chunk in samples {
         frames.append(contentsOf: chunk)
       }
 
@@ -42,7 +42,7 @@ struct SpeechPipelineTests {
       _ = await loaded.first(where: { $0 })
 
       var packets = 0
-      for try await _ in samples {
+      for await _ in samples {
         packets += 1
       }
 
@@ -68,7 +68,7 @@ struct SpeechPipelineTests {
     // given
     let speech = SpeechPipeline { samples, progress in
       await progress.ready()
-      for try await _ in samples {
+      for await _ in samples {
         await progress.update("Hello")
       }
 

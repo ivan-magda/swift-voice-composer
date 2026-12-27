@@ -15,7 +15,7 @@ struct RecognitionAttemptTests {
       _ = await downloads.first { @Sendable _ in true }
       await progress.ready()
 
-      for try await _ in samples {
+      for await _ in samples {
         await progress.update("At seven")
       }
     }
