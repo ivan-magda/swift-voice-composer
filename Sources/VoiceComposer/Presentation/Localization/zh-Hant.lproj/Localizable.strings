@@ -26,6 +26,8 @@
 "listening" = "正在聆聽⋯";
 "recording" = "正在錄音";
 "partial" = "即時逐字稿";
+"downloading" = "正在下載語音模型⋯";
+"downloadingProgress" = "正在下載語音模型⋯ %@";
 "loading" = "正在準備轉錄⋯";
 "finishing" = "正在完成轉錄⋯";
 "preparingAudio" = "正在準備音訊檔案⋯";

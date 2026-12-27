@@ -26,6 +26,8 @@
 "listening" = "正在聆听…";
 "recording" = "正在录音";
 "partial" = "实时转写";
+"downloading" = "正在下载语音模型…";
+"downloadingProgress" = "正在下载语音模型… %@";
 "loading" = "正在准备转写…";
 "finishing" = "正在完成转写…";
 "preparingAudio" = "正在准备音频文件…";

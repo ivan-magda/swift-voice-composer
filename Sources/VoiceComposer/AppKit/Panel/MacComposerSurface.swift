@@ -17,6 +17,7 @@
     let track = RecordingTrack()
     let time = NSTextField(labelWithString: "")
     let status = NSTextField(wrappingLabelWithString: "")
+    private let statusSheen = StatusSheen()
 
     /// True while the panel itself changes the field, so no edit is reported back.
     private(set) var applying = false
@@ -41,6 +42,7 @@
       configureButtons()
       addSubview(motion.departures)
       addSubview(motion.drop)
+      observeAppearance()
     }
 
     @available(*, unavailable)
@@ -88,6 +90,7 @@
       }
 
       motion.layout(self)
+      updateSheen()
       updateBackdrop()
       scroll.followTailIfNeeded()
       presented = window != nil
@@ -143,6 +146,23 @@
     }
   }
 
+  // MARK: - System settings
+
+  extension ComposerSurface {
+    private func observeAppearance() {
+      NSWorkspace.shared.notificationCenter.addObserver(
+        self,
+        selector: #selector(refreshLayout),
+        name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+        object: nil
+      )
+    }
+
+    @objc private func refreshLayout() {
+      needsLayout = true
+    }
+  }
+
   // MARK: - Setup
 
   extension ComposerSurface {
@@ -172,7 +192,7 @@
     }
 
     private func configureStatus() {
-      status.font = .systemFont(ofSize: 12, weight: .medium)
+      status.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
       status.textColor = .secondaryLabelColor
       status.drawsBackground = false
       status.setAccessibilityIdentifier("voiceComposer.status")
@@ -292,7 +312,6 @@
     }
 
     private func updateControls() {
-
       let visible = state.showsTrack
       if !visible {
         playback.yieldFocus()
@@ -309,9 +328,24 @@
         offersEnhancement: owner?.session.offersEnhancement == true
       )
 
-      status.stringValue = state.status?.title ?? ""
+      status.stringValue = state.statusText ?? ""
       status.isHidden = status.stringValue.isEmpty
       status.textColor = state.notice == nil ? .secondaryLabelColor : .labelColor
+    }
+
+    private func updateSheen() {
+      guard state.animatesStatus, let layer = status.layer,
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      else {
+        statusSheen.stop()
+        return
+      }
+
+      statusSheen.shine(
+        over: status.textBitmap(),
+        in: layer,
+        light: state.configuration.theme.palette(for: status)
+      )
     }
 
     private func updateField(from previous: ComposerState) {

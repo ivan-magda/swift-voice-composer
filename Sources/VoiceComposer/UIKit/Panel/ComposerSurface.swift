@@ -19,6 +19,7 @@
     let drop = ComposerDrop()
     let backdrop = PanelBackdrop()
     let status = InsetLabel()
+    private let statusSheen = StatusSheen()
     let actions = PanelButtons()
 
     /// Without text the whole field starts a recording, not only its microphone.
@@ -70,6 +71,7 @@
       }
 
       arrange()
+      updateSheen()
       track.reanchor(in: self)
       submission.align()
       if focusAfterLayout && state.stage == .editing {
@@ -166,7 +168,9 @@
     }
 
     private func configureStatus() {
-      status.font = .preferredFont(forTextStyle: .footnote)
+      status.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+        for: .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+      )
       status.adjustsFontForContentSizeCategory = true
       status.numberOfLines = 0
       status.textAlignment = .center
@@ -326,10 +330,56 @@
         pending: state.submission == nil ? nil : submission.source
       )
 
-      status.text = state.status?.title
+      updateStatus(from: previous)
+    }
+
+    private func updateStatus(from previous: ComposerState) {
+      if presented, let last = previous.status, let next = state.status, last != next {
+        dissolveStatus()
+      }
+
+      status.text = state.statusText
       status.isHidden = state.status == nil
       status.textColor = .label
       status.backgroundColor = .secondarySystemBackground
+      status.accessibilityTraits =
+        state.status == .downloading ? [.staticText, .updatesFrequently] : .staticText
+    }
+
+    /// Call before the text changes. The old pill has its own width, so a copy of it fades out.
+    private func dissolveStatus() {
+      let shown = status.layer.presentation() ?? status.layer
+      status.layer.add(.appearance(), forKey: "composerEntrance")
+
+      guard !UIAccessibility.isReduceMotionEnabled,
+        let copy = status.snapshotView(afterScreenUpdates: false)
+      else {
+        return
+      }
+
+      copy.frame = shown.frame
+      copy.alpha = CGFloat(shown.opacity)
+      copy.accessibilityElementsHidden = true
+      insertSubview(copy, aboveSubview: status)
+
+      UIView.animate(withDuration: 0.18, delay: 0, options: .curveEaseOut) {
+        copy.alpha = 0
+      } completion: { _ in
+        copy.removeFromSuperview()
+      }
+    }
+
+    private func updateSheen() {
+      guard state.animatesStatus, !UIAccessibility.isReduceMotionEnabled else {
+        statusSheen.stop()
+        return
+      }
+
+      statusSheen.shine(
+        over: status.textBitmap(),
+        in: status.layer,
+        light: state.configuration.theme.palette(for: status)
+      )
     }
   }
 #endif

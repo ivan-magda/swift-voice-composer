@@ -26,6 +26,8 @@
 "listening" = "Listening…";
 "recording" = "Recording";
 "partial" = "Live transcript";
+"downloading" = "Downloading speech model…";
+"downloadingProgress" = "Downloading speech model… %@";
 "loading" = "Preparing transcription…";
 "finishing" = "Finishing transcription…";
 "preparingAudio" = "Preparing audio…";

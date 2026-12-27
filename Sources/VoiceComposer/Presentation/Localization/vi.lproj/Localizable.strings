@@ -26,6 +26,8 @@
 "listening" = "Đang nghe…";
 "recording" = "Đang ghi âm";
 "partial" = "Bản chép lại trực tiếp";
+"downloading" = "Đang tải mô hình giọng nói…";
+"downloadingProgress" = "Đang tải mô hình giọng nói… %@";
 "loading" = "Đang chuẩn bị chép lại…";
 "finishing" = "Đang hoàn tất bản chép lại…";
 "preparingAudio" = "Đang chuẩn bị tệp âm thanh…";

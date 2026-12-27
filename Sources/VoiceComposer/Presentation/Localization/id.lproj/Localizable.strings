@@ -26,6 +26,8 @@
 "listening" = "Mendengarkan…";
 "recording" = "Sedang merekam";
 "partial" = "Transkrip langsung";
+"downloading" = "Mengunduh model ucapan…";
+"downloadingProgress" = "Mengunduh model ucapan… %@";
 "loading" = "Menyiapkan transkripsi…";
 "finishing" = "Menyelesaikan transkripsi…";
 "preparingAudio" = "Menyiapkan file audio…";

@@ -61,12 +61,17 @@ extension RecognitionAttempt {
   }
 
   private func receive(_ event: SpeechEvent) {
-    awaitsModel = event == .downloadingModel
+    if case .downloadingModel = event {
+      awaitsModel = true
+    } else {
+      awaitsModel = false
+    }
+
     updateTimeout()
 
     switch event {
-    case .downloadingModel:
-      onUpdate(.downloadingModel)
+    case .downloadingModel(let percent):
+      onUpdate(.downloadingModel(percent: percent))
     case .ready:
       onUpdate(.ready)
     case .partial(let text):

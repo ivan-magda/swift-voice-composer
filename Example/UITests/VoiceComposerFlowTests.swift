@@ -45,6 +45,25 @@ final class VoiceComposerFlowTests: XCTestCase {
     XCTAssertTrue(app.buttons["demo.acceptedAudio"].waitForExistence(timeout: 5))
   }
 
+  func testALongModelDownloadSaysHowFarItIs() {
+    // given
+    let app = launch("-slow-model", "-record")
+    let status = app.staticTexts["voiceComposer.status"]
+    XCTAssertTrue(status.waitForExistence(timeout: 5))
+    XCTAssertTrue(status.label.hasPrefix("Downloading speech model…"))
+
+    // when
+    app.buttons["voiceComposer.capture"].tap()
+    let percent = NSPredicate(format: "label MATCHES %@", "Downloading speech model… \\d+%")
+    wait(for: [XCTNSPredicateExpectation(predicate: percent, object: status)], timeout: 8)
+    snapshot("Downloading model")
+
+    // then
+    XCTAssertTrue(app.buttons["Play recording"].isEnabled)
+    waitUntilEnabled(app.buttons["voiceComposer.submitText"], timeout: 20)
+    XCTAssertFalse(status.exists)
+  }
+
   func testSwitchingDocumentsPausesAndRestoresTheRecording() {
     // given
     let app = launch("-record")
@@ -187,10 +206,10 @@ extension VoiceComposerFlowTests {
     return app
   }
 
-  private func waitUntilEnabled(_ element: XCUIElement) {
+  private func waitUntilEnabled(_ element: XCUIElement, timeout: TimeInterval = 6) {
     let enabled = NSPredicate(format: "exists == true AND enabled == true")
     let ready = XCTNSPredicateExpectation(predicate: enabled, object: element)
-    wait(for: [ready], timeout: 6)
+    wait(for: [ready], timeout: timeout)
   }
 
   private func snapshot(_ name: String) {

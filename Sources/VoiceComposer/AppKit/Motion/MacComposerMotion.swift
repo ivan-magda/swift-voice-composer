@@ -19,9 +19,10 @@
         return
       }
 
-      departures.prepare(in: view, from: previous)
       // Two updates can come before one layout. What still waits has not been seen yet.
-      visible = Set(view.buttons.all.filter { !$0.isHidden }).subtracting(arriving.map(\.0))
+      let unseen = Set(arriving.map(\.0))
+      departures.prepare(in: view, from: previous, unseen: unseen)
+      visible = Set(view.buttons.all.filter { !$0.isHidden }).subtracting(unseen)
       if previous.stage != state.stage {
         drop.stop()
         nextDrop = nil
@@ -95,15 +96,10 @@
 
       if previous.showsPlayer && state.canReturn {
         arriving.append((buttons.restore, 0.17))
-        arriving.append((view.status, 0.13))
         arriving.append((buttons.submitText, 0.19))
       }
 
-      if previous.submission == nil && state.submission != nil {
-        // The tools above the text first have to leave the line the status takes.
-        arriving.append((view.status, 0.13))
-      }
-
+      statusChanged(from: previous, in: view)
       toolsChanged(from: previous, in: view)
       arriving.removeAll { visible.contains($0.0) }
     }
@@ -156,6 +152,18 @@
   // MARK: - Tools above the text
 
   extension ComposerMotion {
+    private func statusChanged(from previous: ComposerState, in view: ComposerSurface) {
+      let state = view.state
+      guard let status = state.status, status != previous.status else {
+        return
+      }
+
+      // The tools above the text first have to leave the line the status takes.
+      let entersEditor = previous.showsPlayer && state.canReturn
+      let startsSubmission = previous.submission == nil && state.submission != nil
+      arriving.append((view.status, entersEditor || startsSubmission ? 0.13 : 0))
+    }
+
     private func toolsChanged(from previous: ComposerState, in view: ComposerSurface) {
       let buttons = view.buttons
       let state = view.state

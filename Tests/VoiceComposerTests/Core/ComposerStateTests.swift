@@ -190,6 +190,62 @@ struct ComposerStateTests {
     #expect(state.status == .preparing)
   }
 
+  /// A percent inside the status itself would animate and announce every step of a download.
+  @Test func aGrowingPercentChangesTheTextButNotTheStatus() throws {
+    // given
+    var state = ComposerState()
+    state.send(.action(.capture(.start)))
+    let id = try #require(state.pendingStart)
+    state.send(.action(.capture(.started(attempt: id, recognition: .preparing))))
+    state.send(.action(.capture(.delayed(attempt: id))))
+
+    // when
+    let whileRecording = [0, 40, 41, 100].map { percent in
+      state.send(.recognized(attempt: id, update: .downloadingModel(percent: percent)))
+      return DownloadStatus(state, percent: percent)
+    }
+
+    state.stop(attempt: id)
+    let afterPause = [40, 100].map { percent in
+      state.send(.recognized(attempt: id, update: .downloadingModel(percent: percent)))
+      return DownloadStatus(state, percent: percent)
+    }
+
+    // then
+    #expect(
+      whileRecording == [
+        DownloadStatus(label: .downloading, showsPercent: false),
+        DownloadStatus(label: .downloading, showsPercent: true),
+        DownloadStatus(label: .downloading, showsPercent: true),
+        DownloadStatus(label: .loading, showsPercent: false),
+      ]
+    )
+    #expect(
+      afterPause == [
+        DownloadStatus(label: .downloading, showsPercent: true),
+        DownloadStatus(label: .finishing, showsPercent: false),
+      ]
+    )
+  }
+
+  /// The stream drops its oldest events when the words come faster than the panel reads them.
+  @Test func wordsEndThePreparationEvenIfTheReadyEventIsLost() throws {
+    // given
+    var state = ComposerState()
+    state.send(.action(.capture(.start)))
+    let id = try #require(state.pendingStart)
+    state.send(.action(.capture(.started(attempt: id, recognition: .preparing))))
+    state.send(.action(.capture(.delayed(attempt: id))))
+    state.send(.recognized(attempt: id, update: .downloadingModel(percent: 100)))
+
+    // when
+    state.send(.recognized(attempt: id, update: .partial("At seven")))
+
+    // then
+    #expect(state.voice?.transcript == "At seven")
+    #expect(state.status == nil)
+  }
+
   @Test(arguments: [SubmissionMode.textOnly, .audioOnly])
   func reconfigurationCannotExpandAnExistingDraft(mode: SubmissionMode) throws {
     // given
@@ -221,6 +277,18 @@ struct ComposerStateTests {
     #expect(!state.canSubmit(.text))
     state.send(.action(.editor(.openEditor(offset: 0))))
     #expect(state.canSubmit(.text))
+  }
+}
+
+private struct DownloadStatus: Equatable {
+  let label: ComposerLabel?
+  let showsPercent: Bool
+}
+
+extension DownloadStatus {
+  init(_ state: ComposerState, percent: Int) {
+    label = state.status
+    showsPercent = state.statusText?.contains("\(percent)") == true
   }
 }
 

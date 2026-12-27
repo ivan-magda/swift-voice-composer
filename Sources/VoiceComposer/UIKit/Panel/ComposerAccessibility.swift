@@ -38,12 +38,19 @@
     }
 
     func observeAppearance() {
-      NotificationCenter.default.addObserver(
-        self,
-        selector: #selector(refreshControls),
-        name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
-        object: nil
-      )
+      let changes = [
+        UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+        UIAccessibility.reduceMotionStatusDidChangeNotification,
+      ]
+
+      for change in changes {
+        NotificationCenter.default.addObserver(
+          self,
+          selector: #selector(refreshControls),
+          name: change,
+          object: nil
+        )
+      }
     }
 
     @objc private func refreshControls() {
