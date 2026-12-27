@@ -349,6 +349,7 @@
 
     /// Call before the text changes. The old pill has its own width, so a copy of it fades out.
     private func dissolveStatus() {
+      let shown = status.layer.presentation() ?? status.layer
       status.layer.add(.appearance(), forKey: "composerEntrance")
 
       guard !UIAccessibility.isReduceMotionEnabled,
@@ -357,7 +358,8 @@
         return
       }
 
-      copy.frame = status.layer.presentation()?.frame ?? status.frame
+      copy.frame = shown.frame
+      copy.alpha = CGFloat(shown.opacity)
       copy.accessibilityElementsHidden = true
       insertSubview(copy, aboveSubview: status)
 

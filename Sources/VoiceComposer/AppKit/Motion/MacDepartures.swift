@@ -7,6 +7,8 @@
     private struct Departure {
       let view: NSView
       let copy: NSView
+      /// Less than one when the control leaves before it has fully appeared.
+      let opacity: Float
     }
 
     private var waiting: [Departure] = []
@@ -42,12 +44,12 @@
 
       for button in buttons(of: surface) where button.isOnScreen {
         let copy = button.departingCopy(withSymbol: button !== surface.launchedButton)
-        waiting.append(Departure(view: button, copy: copy))
+        waiting.append(Departure(view: button, copy: copy, opacity: button.shownOpacity))
       }
 
       for view in picturedViews(of: surface, from: previous) where view.isOnScreen {
         if let copy = PictureView(of: view, in: surface) {
-          waiting.append(Departure(view: view, copy: copy))
+          waiting.append(Departure(view: view, copy: copy, opacity: view.shownOpacity))
         }
       }
     }
@@ -71,7 +73,7 @@
 
         addSubview(departure.copy)
         let whole = clears || isPlayer || isReplaced
-        fade(departure.copy, rises: accepted, shrinks: !whole)
+        fade(departure.copy, from: departure.opacity, rises: accepted, shrinks: !whole)
       }
 
       waiting.removeAll()
@@ -123,14 +125,14 @@
   // MARK: - Fade
 
   extension Departures {
-    private func fade(_ copy: NSView, rises: Bool, shrinks: Bool) {
+    private func fade(_ copy: NSView, from opacity: Float, rises: Bool, shrinks: Bool) {
       guard let layer = copy.layer else {
         copy.removeFromSuperview()
         return
       }
 
       let fade = CABasicAnimation(keyPath: "opacity")
-      fade.fromValue = 1
+      fade.fromValue = opacity
       fade.toValue = 0
 
       let travel = CABasicAnimation(keyPath: "transform")
@@ -164,7 +166,11 @@
 
   extension NSView {
     fileprivate var isOnScreen: Bool {
-      !isHidden && !bounds.isEmpty && (layer?.presentation() ?? layer)?.opacity ?? 1 > 0.05
+      !isHidden && !bounds.isEmpty && shownOpacity > 0.05
+    }
+
+    fileprivate var shownOpacity: Float {
+      (layer?.presentation() ?? layer)?.opacity ?? 1
     }
   }
 
@@ -173,19 +179,29 @@
     override var isFlipped: Bool { true }
 
     init?(of view: NSView, in surface: NSView) {
-      guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+      // Caching a label draws its translucent words twice, and they would darken as they leave.
+      let label = view as? NSTextField
+      guard let picture = label?.textBitmap()?.image ?? Self.picture(of: view) else {
         return nil
       }
 
-      view.cacheDisplay(in: view.bounds, to: picture)
       super.init(frame: view.convert(view.bounds, to: surface))
       wantsLayer = true
-      layer?.contents = picture.cgImage
+      layer?.contents = picture
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
       fatalError("Use init(of:in:)")
+    }
+
+    private static func picture(of view: NSView) -> CGImage? {
+      guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+        return nil
+      }
+
+      view.cacheDisplay(in: view.bounds, to: picture)
+      return picture.cgImage
     }
   }
 #endif
