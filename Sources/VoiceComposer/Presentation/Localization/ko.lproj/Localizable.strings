@@ -26,8 +26,8 @@
 "listening" = "듣는 중…";
 "recording" = "녹음 중";
 "partial" = "실시간 전사문";
-"downloading" = "음성 모델 다운로드 중…";
-"downloadingProgress" = "음성 모델 다운로드 중… %@";
+"downloading" = "음성 인식 모델 다운로드 중…";
+"downloadingProgress" = "음성 인식 모델 다운로드 중… %@";
 "loading" = "전사 준비 중…";
 "finishing" = "전사 마무리 중…";
 "preparingAudio" = "오디오 파일 준비 중…";
