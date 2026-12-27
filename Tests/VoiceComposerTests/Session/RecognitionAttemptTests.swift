@@ -19,7 +19,7 @@ struct RecognitionAttemptTests {
       _ = await downloads.first { @Sendable _ in true }
       await progress.ready()
 
-      for try await _ in samples {
+      for await _ in samples {
         await progress.update("At seven")
       }
     }
@@ -77,6 +77,38 @@ struct RecognitionAttemptTests {
     #expect(take.state.notice == .failure(.recognitionTimedOut))
     #expect(take.state.canSubmit(.audio))
   }
+
+  @Test func newWordsRenewTheTimeLimit() async throws {
+    // given
+    let (words, recognizer) = AsyncStream.makeStream(of: String.self)
+    let speech = SpeechPipeline { _, progress in
+      await progress.ready()
+      for await text in words {
+        await progress.update(text)
+      }
+    }
+
+    let timeLimit = ScriptedTimeLimit()
+    let take = try Take(mode: .textAndAudio(), speech: speech, timeLimit: timeLimit)
+    await take.wait { $0.voice?.recognition == .listening }
+    take.stop()
+    let first = await timeLimit.current()
+
+    // when
+    recognizer.yield("At seven")
+    await take.wait { $0.voice?.fragment == "At seven" }
+    await timeLimit.elapse(first)
+
+    // then
+    #expect(take.state.voice?.recognition == .finalizing)
+
+    // when
+    await timeLimit.elapse()
+
+    // then
+    #expect(take.state.notice == .failure(.recognitionTimedOut))
+    #expect(take.state.voice?.transcript == "At seven")
+  }
 }
 
 // MARK: - Scripted take
@@ -94,9 +126,17 @@ private final class ScriptedTimeLimit {
 
   /// Expires the limit that is already running. One that starts later is unaffected.
   func elapse() async {
+    await elapse(current())
+  }
+
+  func elapse(_ limit: AsyncStream<Void>.Continuation?) async {
+    limit?.yield()
     await letTasksRun()
-    running?.yield()
+  }
+
+  func current() async -> AsyncStream<Void>.Continuation? {
     await letTasksRun()
+    return running
   }
 
   private func letTasksRun() async {

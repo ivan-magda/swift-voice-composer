@@ -143,7 +143,7 @@ extension LegacySpeech {
 
   private func feed(_ samples: SpeechPipeline.Samples) async throws {
     let format = try SpeechSamples.format()
-    for try await chunk in samples {
+    for await chunk in samples {
       try Task.checkCancellation()
       request.append(try SpeechSamples.buffer(chunk, format: format))
     }

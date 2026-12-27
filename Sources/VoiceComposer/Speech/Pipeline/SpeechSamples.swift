@@ -49,7 +49,7 @@ struct AnalyzerAudio: AsyncSequence, Sendable {
       let converter = try audioConverter()
 
       while !atEnd {
-        let chunk = try await source.next(isolation: #isolation)
+        let chunk = await source.next(isolation: #isolation)
         try Task.checkCancellation()
         atEnd = chunk == nil
 

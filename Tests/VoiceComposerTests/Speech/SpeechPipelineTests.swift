@@ -15,7 +15,7 @@ struct SpeechPipelineTests {
       await progress.ready()
 
       var frames: [Float] = []
-      for try await chunk in samples {
+      for await chunk in samples {
         frames.append(contentsOf: chunk)
       }
 
@@ -68,18 +68,23 @@ struct SpeechPipelineTests {
   }
 
   @Test
-  func bufferOverrunNeverCertifiesAPartialTranscript() async {
+  func aWholeRecordingWaitsForTheModel() async {
     // given
     let (loaded, model) = AsyncStream.makeStream(of: Bool.self)
     let speech = SpeechPipeline { samples, progress in
       _ = await loaded.first(where: { $0 })
-      for try await _ in samples {
-        await progress.update("У ме")
+
+      var packets = 0
+      for await _ in samples {
+        packets += 1
       }
+
+      await progress.update("\(packets)")
     }
 
     // when
-    for _ in 0..<10_000 {
+    // Five minutes, the longest recording by default, in packets of a tenth of a second.
+    for _ in 0..<3_000 {
       speech.append([0])
     }
 
@@ -88,7 +93,7 @@ struct SpeechPipelineTests {
 
     // then
     let events = await speech.events.reduce(into: []) { $0.append($1) }
-    #expect(events.last == .failed("У ме"))
+    #expect(events.last == .final("3000"))
   }
 
   @Test
@@ -96,7 +101,7 @@ struct SpeechPipelineTests {
     // given
     let speech = SpeechPipeline { samples, progress in
       await progress.ready()
-      for try await _ in samples {
+      for await _ in samples {
         await progress.update("Hello")
       }
 
