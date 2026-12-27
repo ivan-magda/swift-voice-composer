@@ -4,31 +4,19 @@ import QuartzCore
 /// A light over the status, while the panel can only wait and nothing else on it moves.
 @MainActor
 final class StatusSheen {
-  private struct Picture: Equatable {
-    let text: String
-    let frame: CGRect
-  }
-
   private var start: TimeInterval?
-  private var picture: Picture?
   private var sheen: CALayer?
 
-  /// A new percent only replaces the mask of the words, and the light goes on.
-  func shine(
-    over text: String,
-    in layer: CALayer,
-    light: GlowPalette,
-    draw: () -> InkBitmap?
-  ) {
-    let next = Picture(text: text, frame: layer.bounds)
-    guard next != picture, let bitmap = draw() else {
+  /// Call after every layout. The light follows the clock, so drawing it anew doesn't show.
+  func shine(over bitmap: InkBitmap?, in layer: CALayer, light: GlowPalette) {
+    let start = start ?? CACurrentMediaTime()
+    stop()
+
+    guard let bitmap else {
       return
     }
 
-    let start = start ?? CACurrentMediaTime()
-    stop()
     self.start = start
-    picture = next
 
     let parent = CALayer()
     parent.frame = layer.bounds
@@ -44,7 +32,6 @@ final class StatusSheen {
       sheen?.removeFromSuperlayer()
     }
     sheen = nil
-    picture = nil
     start = nil
   }
 }

@@ -371,17 +371,15 @@
     }
 
     private func updateSheen() {
-      guard state.animatesStatus, !UIAccessibility.isReduceMotionEnabled, let text = status.text
-      else {
+      guard state.animatesStatus, !UIAccessibility.isReduceMotionEnabled else {
         statusSheen.stop()
         return
       }
 
       statusSheen.shine(
-        over: text,
+        over: status.textBitmap(),
         in: status.layer,
-        light: state.configuration.theme.palette(for: status),
-        draw: status.textBitmap
+        light: state.configuration.theme.palette(for: status)
       )
     }
   }

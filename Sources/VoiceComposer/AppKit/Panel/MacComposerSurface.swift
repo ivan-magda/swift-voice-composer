@@ -42,6 +42,7 @@
       configureButtons()
       addSubview(motion.departures)
       addSubview(motion.drop)
+      observeAppearance()
     }
 
     @available(*, unavailable)
@@ -141,6 +142,23 @@
 
       updateFocus(from: previous)
       announceStatus(from: previous)
+      needsLayout = true
+    }
+  }
+
+  // MARK: - System settings
+
+  extension ComposerSurface {
+    private func observeAppearance() {
+      NSWorkspace.shared.notificationCenter.addObserver(
+        self,
+        selector: #selector(refreshLayout),
+        name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+        object: nil
+      )
+    }
+
+    @objc private func refreshLayout() {
       needsLayout = true
     }
   }
@@ -325,10 +343,9 @@
       }
 
       statusSheen.shine(
-        over: status.stringValue,
+        over: status.textBitmap(),
         in: layer,
-        light: state.configuration.theme.palette(for: status),
-        draw: status.textBitmap
+        light: state.configuration.theme.palette(for: status)
       )
     }
 
