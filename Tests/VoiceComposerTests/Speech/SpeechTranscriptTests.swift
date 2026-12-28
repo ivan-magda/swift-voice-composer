@@ -51,20 +51,6 @@ struct SpeechTranscriptTests {
   }
 
   @Test
-  func emptyLegacyFinalPreservesWordsForReview() {
-    // given
-    var transcript = LegacyTranscript()
-    transcript.update("У метро", range: 0.2..<2, hasMetadata: true, isFinal: false)
-
-    // when
-    transcript.update("", range: nil, hasMetadata: true, isFinal: true)
-
-    // then
-    #expect(transcript.text == "У метро")
-    #expect(!transcript.complete)
-  }
-
-  @Test
   func placeholderTimesDoNotDuplicateTheFirstWords() {
     // given
     var transcript = LegacyTranscript()

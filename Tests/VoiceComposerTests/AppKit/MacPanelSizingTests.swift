@@ -52,24 +52,34 @@
     }
 
     @Test
-    func theFirstEditOfASpokenDraftKeepsTheCardInPlace() throws {
+    func firstEditKeepsTheCardInPlaceAndUndoRestoresOnlyText() throws {
       // given
       let fixture = try ComposerWindow()
-      let surface = fixture.surface
       try fixture.review()
-      surface.buttons.edit.performClick(nil)
+      fixture.surface.buttons.edit.performClick(nil)
       fixture.content.layoutSubtreeIfNeeded()
-      let card = surface.bubble.frame
-      let column = surface.field.frame.width
+      let field = fixture.surface.field
+      let card = fixture.surface.bubble.frame
+      let column = field.frame.width
 
       // when
-      surface.field.insertText("!", replacementRange: surface.field.selectedRange())
+      field.insertText("One ", replacementRange: field.selectedRange())
       fixture.content.layoutSubtreeIfNeeded()
 
       // then
       #expect(!fixture.session.state.canReturn)
-      #expect(surface.bubble.frame == card)
-      #expect(surface.field.frame.width == column)
+      #expect(fixture.surface.bubble.frame == card)
+      #expect(field.frame.width == column)
+
+      // when
+      field.breakUndoCoalescing()
+      #expect(field.undoManager?.canUndo == true)
+      field.undoManager?.undo()
+
+      // then
+      #expect(field.string == "Meet me at seven.")
+      #expect(fixture.bar.text == "Meet me at seven.")
+      #expect(!fixture.session.state.canReturn)
     }
 
     @Test
