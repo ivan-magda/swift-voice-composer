@@ -196,8 +196,9 @@ struct ComposerState {
       return false
     }
 
+    let limit = RecordingLimit(seconds: configuration.maximumRecordingDuration)
     return voice.audioSettled && !voice.recognition.isPending && !voice.atLimit
-      && voice.duration < configuration.maximumRecordingDuration
+      && voice.duration < limit.duration
   }
 
   var canEdit: Bool {

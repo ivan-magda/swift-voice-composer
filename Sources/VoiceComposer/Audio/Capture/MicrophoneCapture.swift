@@ -68,9 +68,8 @@ final class MicrophoneCapture {
 
     try Task.checkCancellation()
     let frames = draft?.frames ?? 0
-    let longest = Double(UInt32.max)
-    let limit = min(maximumDuration * PCMWriter.sampleRate, longest).rounded(.down)
-    guard let maximumFrames = Int(exactly: limit), maximumFrames > frames else {
+    let limit = RecordingLimit(seconds: maximumDuration)
+    guard limit.frames > frames else {
       pause()
       throw VoiceComposerError.recordingLimitReached
     }
@@ -92,7 +91,7 @@ final class MicrophoneCapture {
       let stream = AudioCapture(
         input: take.input,
         sampleRate: rate,
-        remainingFrames: maximumFrames - frames,
+        remainingFrames: limit.frames - frames,
         draft: draft,
         onSamples: onSamples
       )

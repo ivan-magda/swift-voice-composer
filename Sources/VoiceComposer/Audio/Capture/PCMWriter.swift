@@ -3,7 +3,7 @@ import Foundation
 
 /// Converts and limits one stream of mono samples. Only a draft supplies a workspace.
 final class PCMWriter {
-  static let sampleRate = 24_000.0
+  static let sampleRate = RecordingLimit.sampleRate
 
   private let limit: Int
   private let inputFormat: AVAudioFormat

@@ -171,6 +171,22 @@ struct DraftIntegrityTests {
     #expect(state.confirm(.text).submittedTexts == ["At eight"])
   }
 
+  @Test(arguments: [(1.00001, false), (1.00005, true)])
+  func resumeAfterAGapRequiresRoomForAWholeFrame(limit: TimeInterval, canResume: Bool) throws {
+    // given
+    var state = ComposerState(mode: .textOnly)
+    state.configuration.maximumRecordingDuration = limit
+    let id = try state.record()
+    state.stop(attempt: id)
+
+    // when
+    state.send(.audioReady(attempt: id, duration: 1, complete: false, error: .recordingFailed))
+    state.send(.recognized(attempt: id, update: .final("The station.")))
+
+    // then
+    #expect(state.canResume == canResume)
+  }
+
   @Test func audioOnlyDoesNotAppendToPermanentlyBrokenAudio() throws {
     // given
     var state = ComposerState(mode: .audioOnly)
