@@ -46,9 +46,9 @@ struct DictationSessionTests {
       DictationSession.State.finished("The station.", reason: .interrupted)
     ),
     (.recordingLimitReached, true, .finished("The station.", reason: .durationLimit)),
-    (.recordingFailed, false, .failed(.recordingFailed, partialText: "The")),
+    (.recordingFailed, false, .failed(.recordingFailed, partialText: "The station.")),
   ])
-  func automaticStopOnlyReportsSuccessForIntactAudio(
+  func automaticStopDrainsTheLastWordsButOnlySucceedsForIntactAudio(
     error: VoiceComposerError,
     complete: Bool,
     expected: DictationSession.State

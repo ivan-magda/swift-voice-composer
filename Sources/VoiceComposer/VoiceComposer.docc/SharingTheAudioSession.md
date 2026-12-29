@@ -32,7 +32,9 @@ Requests can overlap: if the user cancels a take and starts another, the first r
 
 ## Take audio back
 
-When your app needs audio at once, call ``VoiceComposerSession/revokeAudioAccess()``. Recording or playback stops, and the draft stays. Wait until your release closure is called before you use the session for something else.
+For the panel, call ``VoiceComposerSession/revokeAudioAccess()``. Recording or playback stops, and the draft stays.
+
+For standalone dictation, call ``DictationSession/stop()`` to keep the last words or ``DictationSession/cancel()`` to discard the take. In either workflow, wait until your release closure is called before you use the audio session for something else.
 
 ## What interrupts a recording
 

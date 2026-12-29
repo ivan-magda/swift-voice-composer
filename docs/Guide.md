@@ -245,7 +245,9 @@ configuration.audioSessionManagement = .manual { operation in
 }
 ```
 
-Use a fresh token per request. A cancelled request can complete after a new one. Deactivate a shared session only after its last grant returns. The release callback runs once, after the composer stops using that grant. Call `session.revokeAudioAccess()` when your app needs the device back. System microphone permission is still required.
+Use a fresh token per request. A cancelled request can complete after a new one. Deactivate a shared session only after its last grant returns. The release callback runs once per grant. System microphone permission is still required.
+
+When your app needs audio back, call `revokeAudioAccess()` on a `VoiceComposerSession`. For a `DictationSession`, call `stop()` to keep the last words or `cancel()` to discard the take. In either case, wait for the grant's release callback before reusing the audio session.
 
 ## Tested systems
 

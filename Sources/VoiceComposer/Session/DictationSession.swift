@@ -47,7 +47,7 @@ public final class DictationSession: @MainActor ObservableObject {
   private var attempt: UUID?
   private var starting: Task<Void, Never>?
   private var recognition: RecognitionAttempt?
-  private var endReason: EndReason?
+  private var captureResult: Result<EndReason, DictationError>?
   private var pending: [() -> Void] = []
   private var processing = false
 
@@ -152,7 +152,7 @@ extension DictationSession {
     capture.discard()
     recognition?.cancel()
     recognition = nil
-    endReason = nil
+    captureResult = nil
   }
 
   private func begin(_ model: DictationModel) {
@@ -244,32 +244,31 @@ extension DictationSession {
   }
 
   private func receive(_ event: AudioEvent, id: UUID) {
-    guard case .stopped(_, let complete, let error) = event else {
+    guard case .stopped(let duration, let complete, let error) = event else {
       return
     }
 
     perform {
-      guard self.attempt == id, self.endReason == nil else {
+      guard self.attempt == id, self.captureResult == nil else {
         return
       }
 
-      guard complete else {
+      switch (complete, error) {
+      case (true, nil):
+        self.captureResult = .success(.stopped)
+      case (true, .recordingLimitReached):
+        self.captureResult = .success(.durationLimit)
+      case (true, .recordingInterrupted):
+        self.captureResult = .success(.interrupted)
+      default:
         let failure = DictationError(captureError: error ?? .recordingFailed)
-        self.finish(.failed(failure, partialText: self.text))
-        return
-      }
+        guard duration > 0 else {
+          self.finish(.failed(failure, partialText: self.text))
+          return
+        }
 
-      switch error {
-      case nil:
-        self.endReason = .stopped
-      case .recordingLimitReached:
-        self.endReason = .durationLimit
-      case .recordingInterrupted:
-        self.endReason = .interrupted
-      case .some(let error):
-        let failure = DictationError(captureError: error)
-        self.finish(.failed(failure, partialText: self.text))
-        return
+        // A gap in the audio doesn't invalidate the words still in the recognizer.
+        self.captureResult = .failure(failure)
       }
 
       // Only the capture completion guarantees delivery of the resampler's final frames.
@@ -296,17 +295,23 @@ extension DictationSession {
           self.state = .listening(text)
         }
       case .final(let text):
-        guard let reason = self.endReason else {
-          self.finish(.failed(.recognitionFailed, partialText: text))
-          return
-        }
-
-        self.finish(.finished(text, reason: reason))
+        self.finishRecognition(text)
       case .failed(let text, let error):
-        self.finish(.failed(error, partialText: text))
+        self.finishRecognition(text, error: error)
       case .timedOut:
-        self.finish(.failed(.recognitionTimedOut, partialText: self.text))
+        self.finishRecognition(self.text, error: .recognitionTimedOut)
       }
+    }
+  }
+
+  private func finishRecognition(_ text: String, error: DictationError? = nil) {
+    switch (captureResult, error) {
+    case (.success(let reason), nil):
+      finish(.finished(text, reason: reason))
+    case (.failure(let failure), _):
+      finish(.failed(failure, partialText: text))
+    default:
+      finish(.failed(error ?? .recognitionFailed, partialText: text))
     }
   }
 }
