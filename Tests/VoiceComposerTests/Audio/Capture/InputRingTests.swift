@@ -191,6 +191,47 @@ struct InputRingTests {
     #expect(result.frames == frameLimit)
   }
 
+  @Test(
+    .timeLimit(.minutes(1)),
+    arguments: [
+      (2400, VoiceComposerError.recordingLimitReached),
+      (2401, VoiceComposerError.recordingFailed),
+    ]
+  )
+  func failedPacketAfterAFullTakeDoesNotInvalidateResampledAudio(
+    frameLimit: Int,
+    expected: VoiceComposerError
+  ) async throws {
+    // given
+    let ring = VCInputRing(channelCount: 1)
+    let input = MicrophoneInput()
+    try input.start(ring, rate: 48_000)
+
+    let packet = try mono(frames: 4800, value: 0.25)
+    let capture = AudioCapture(
+      input: input,
+      sampleRate: 48_000,
+      remainingFrames: frameLimit,
+      draft: CaptureDraft(frames: 0, workspace: nil, append: { _ in }),
+      onSamples: { _ in }
+    )
+
+    let start = mach_absolute_time()
+    enqueue(packet, into: ring, start: start)
+    var missingTime = AudioTimeStamp()
+    _ = ring.receiver(&missingTime, packet.frameLength, packet.audioBufferList)
+    _ = input.live.pause(reason: nil, at: start + AVAudioTime.hostTime(forSeconds: 0.11))
+    ring.close()
+    let first = try await input.firstChunk()
+
+    // when
+    let result = await capture.record(first: first) { _ in }
+
+    // then
+    #expect(result.segment?.frames == 2400)
+    #expect(result.error == expected)
+  }
+
   @Test
   func retainedReceiverCannotPublishAfterClosure() throws {
     // given
