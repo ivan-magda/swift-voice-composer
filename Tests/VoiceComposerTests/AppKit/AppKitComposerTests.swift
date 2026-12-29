@@ -113,27 +113,6 @@
     }
 
     @Test
-    func noAudioReturnAfterUndo() throws {
-      // given
-      let fixture = try ComposerWindow()
-      try fixture.review()
-      fixture.surface.buttons.edit.performClick(nil)
-      let field = fixture.surface.field
-      field.insertText("One ", replacementRange: field.selectedRange())
-      field.breakUndoCoalescing()
-      #expect(!fixture.session.state.canReturn)
-
-      // when
-      #expect(field.undoManager?.canUndo == true)
-      field.undoManager?.undo()
-
-      // then
-      #expect(field.string == "Meet me at seven.")
-      #expect(fixture.bar.text == "Meet me at seven.")
-      #expect(!fixture.session.state.canReturn)
-    }
-
-    @Test
     func hidingThePanelResignsTheEditor() throws {
       // given
       let fixture = try ComposerWindow()

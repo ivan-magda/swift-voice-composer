@@ -7,25 +7,30 @@ import Testing
 
 struct SpeechPipelineTests {
   @Test
-  func audioCapturedDuringModelPreparationIsDrainedBeforeFinalizing() async throws {
+  func aWholeRecordingWaitsForTheModelAndDrainsInOrder() async {
     // given
+    // Five minutes at ten packets per second. Vary the packet sizes and contents.
+    let packets: [[Float]] = [[0.25, 0.5], [-0.5]] + (2..<3_000).map { [Float($0) / 3_000] }
     let (loaded, model) = AsyncStream.makeStream(of: Bool.self)
     let speech = SpeechPipeline { samples, progress in
       _ = await loaded.first(where: { $0 })
       await progress.ready()
 
-      var frames: [Float] = []
+      var received: [[Float]] = []
       for await chunk in samples {
-        frames.append(contentsOf: chunk)
+        received.append(chunk)
       }
 
-      #expect(frames == [0.25, 0.5, -0.5])
+      #expect(received.count == 3_000)
+      #expect(received == packets)
       await progress.update("У метро")
     }
 
     // when
-    speech.append([0.25, 0.5])
-    speech.append([-0.5])
+    for packet in packets {
+      speech.append(packet)
+    }
+
     speech.finish()
     model.yield(true)
 
@@ -65,35 +70,6 @@ struct SpeechPipelineTests {
     let reported = await events.reduce(into: []) { $0.append($1) }
     // The whole model has arrived before it is installed, so only the end may say a hundred.
     #expect(reported == [0, 40, 99, 100].map(SpeechEvent.downloadingModel))
-  }
-
-  @Test
-  func aWholeRecordingWaitsForTheModel() async {
-    // given
-    let (loaded, model) = AsyncStream.makeStream(of: Bool.self)
-    let speech = SpeechPipeline { samples, progress in
-      _ = await loaded.first(where: { $0 })
-
-      var packets = 0
-      for await _ in samples {
-        packets += 1
-      }
-
-      await progress.update("\(packets)")
-    }
-
-    // when
-    // Five minutes, the longest recording by default, in packets of a tenth of a second.
-    for _ in 0..<3_000 {
-      speech.append([0])
-    }
-
-    speech.finish()
-    model.yield(true)
-
-    // then
-    let events = await speech.events.reduce(into: []) { $0.append($1) }
-    #expect(events.last == .final("3000"))
   }
 
   @Test

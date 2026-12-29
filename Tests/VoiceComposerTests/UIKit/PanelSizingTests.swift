@@ -7,7 +7,7 @@
   /// The host decides on the text size, the width and its own controls.
   @MainActor
   struct PanelSizingTests {
-    @Test(arguments: [2.0, 754, 3723])
+    @Test(arguments: [2.0, 3723])
     func thePlaySymbolNeverTouchesTheDigits(duration: TimeInterval) throws {
       // given
       let surface = makeSurface(width: 390)

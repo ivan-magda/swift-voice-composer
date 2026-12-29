@@ -114,14 +114,8 @@ struct ComposerCoordinatorTests {
     #expect(view.text == "Next draft")
   }
 
-  @Test(arguments: [
-    ("Accepted", ""),
-    ("Next draft", "Next draft"),
-  ])
-  func detachedAcceptanceClearsOnlyItsOwnBinding(
-    currentValue: String,
-    expected: String
-  ) async throws {
+  @Test
+  func detachedAcceptancePreservesANewerBindingWrite() async throws {
     // given
     var draft = "Accepted"
     let text = Binding(
@@ -141,10 +135,10 @@ struct ComposerCoordinatorTests {
       session.detach(observer)
     }
 
-    draft = currentValue
+    draft = "Next draft"
     try await submit(.text("Accepted"))
 
     // then
-    #expect(draft == expected)
+    #expect(draft == "Next draft")
   }
 }

@@ -5,33 +5,20 @@ import Testing
 
 struct LocalizationTests {
   /// A label forgotten in one language would show its raw key there, such as "sendText".
-  @Test func everyLanguageTranslatesEveryLabel() throws {
+  @Test func everyLanguageHasAllLabelsAndOneDownloadPlaceholder() throws {
     // given
-    let english = try keys(in: "en")
-
-    // when
-    let incomplete = try Bundle.module.localizations.filter { language in
-      try keys(in: language) != english
-    }
-
-    // then
+    let english = Set(try table(in: "en").keys)
     #expect(!english.isEmpty)
-    #expect(incomplete.isEmpty)
-  }
 
-  @Test func everyLanguageLeavesRoomForThePercent() throws {
-    // when
-    let incomplete = try Bundle.module.localizations.filter { language in
-      let format = try table(in: language)["downloadingProgress"]
-      return format?.components(separatedBy: "%@").count != 2
+    for language in Bundle.module.localizations {
+      // when
+      let labels = try table(in: language)
+      let format = labels["downloadingProgress"]
+
+      // then
+      #expect(Set(labels.keys) == english, "Language: \(language)")
+      #expect(format?.components(separatedBy: "%@").count == 2, "Language: \(language)")
     }
-
-    // then
-    #expect(incomplete.isEmpty)
-  }
-
-  private func keys(in language: String) throws -> Set<String> {
-    Set(try table(in: language).keys)
   }
 
   private func table(in language: String) throws -> [String: String] {
