@@ -82,7 +82,7 @@ extension AnalyzerSpeech {
       return pending
     }
 
-    if let candidate = supported.first(where: { $0.listed }) ?? supported.first {
+    if let candidate = supported.first {
       return candidate
     }
 
