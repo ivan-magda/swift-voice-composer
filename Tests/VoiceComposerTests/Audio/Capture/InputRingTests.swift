@@ -149,6 +149,48 @@ struct InputRingTests {
     #expect(live.timing?.discontinuities == 1)
   }
 
+  @Test(
+    .timeLimit(.minutes(1)),
+    arguments: [
+      (480, VoiceComposerError.recordingLimitReached),
+      (720, VoiceComposerError.recordingFailed),
+    ]
+  )
+  func gapBeforeTheDurationLimitMakesCaptureIncomplete(
+    frameLimit: Int,
+    expected: VoiceComposerError
+  ) async throws {
+    // given
+    let ring = VCInputRing(channelCount: 1)
+    let input = MicrophoneInput()
+    let rate = 24_000.0
+    try input.start(ring, rate: rate)
+
+    let start = mach_absolute_time()
+    let buffer = try mono(frames: 480, value: 0.25)
+    let capture = AudioCapture(
+      input: input,
+      sampleRate: rate,
+      remainingFrames: frameLimit,
+      draft: nil,
+      onSamples: { _ in }
+    )
+
+    // The first packet ends at frame 480. The next packet skips 480 frames.
+    enqueue(buffer, into: ring, start: start)
+    enqueue(buffer, into: ring, start: start + AVAudioTime.hostTime(forSeconds: 0.04), frame: 960)
+    _ = input.live.pause(reason: nil, at: start + AVAudioTime.hostTime(forSeconds: 0.07))
+    ring.close()
+    let first = try await input.firstChunk()
+
+    // when
+    let result = await capture.record(first: first) { _ in }
+
+    // then
+    #expect(result.error == expected)
+    #expect(result.frames == frameLimit)
+  }
+
   @Test
   func retainedReceiverCannotPublishAfterClosure() throws {
     // given

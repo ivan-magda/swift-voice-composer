@@ -85,7 +85,8 @@ extension AudioCapture {
 
       var failure = await drain(first: first, into: writer, meter: meter)
       if writer.reachedLimit, failure == nil {
-        failure = .recordingLimitReached
+        let duration = Double(writer.frames) / PCMWriter.sampleRate
+        failure = input.live.hasGap(before: duration) ? .recordingFailed : .recordingLimitReached
       }
 
       let segment = try writer.close()
@@ -118,7 +119,7 @@ extension AudioCapture {
       let samples = try writer.append(first)
       publish(samples, frames: writer.frames, meter: meter)
       guard !writer.reachedLimit else {
-        return .recordingLimitReached
+        return nil
       }
 
       var failure: VoiceComposerError?
@@ -127,7 +128,7 @@ extension AudioCapture {
           let samples = try writer.append(chunk)
           publish(samples, frames: writer.frames, meter: meter)
           if writer.reachedLimit {
-            return .recordingLimitReached
+            return nil
           }
         }
       } catch {

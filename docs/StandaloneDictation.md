@@ -17,8 +17,8 @@ Check a box when its result has been verified. Record device coverage separately
 
 ## Automated verification
 
-- Xcode 27.3, iPhone 18 Pro simulator on iOS 27.3. Strict lint and 159 package tests passed. The eight existing UI scenarios and the standalone editor scenario passed in separate runs.
-- Native macOS 27.3.1. All 158 tests passed with the five-minute export benchmark enabled.
+- Xcode 27.3, iPhone 18 Pro simulator on iOS 27.3. Strict lint and 160 package tests passed. All nine demo UI scenarios passed.
+- Native macOS 27.3.1. All 159 tests passed with the five-minute export benchmark enabled.
 - Clean consumer apps built in Release on iOS, macOS and Mac Catalyst. The combined DocC site passed with warnings treated as errors.
 
 ## Review decisions

@@ -1,5 +1,6 @@
 import AVFAudio
 import Foundation
+import VoiceComposerAudioIO
 
 /// Live capture comes from the sink. Manual rendering supports taps but not sink nodes.
 struct MicrophoneInput: Sendable {
@@ -9,10 +10,8 @@ struct MicrophoneInput: Sendable {
 
   let live = LiveInput()
 
-  func attachSink(to engine: AVAudioEngine) throws -> InputSink {
-    let sink = try InputSink(engine: engine)
-    try live.start(sink.ring, rate: sink.rate, output: channel.continuation)
-    return sink
+  func start(_ ring: VCInputRing, rate: Double) throws {
+    try live.start(ring, rate: rate, output: channel.continuation)
   }
 
   var chunks: AsyncThrowingStream<[Float], Error> {

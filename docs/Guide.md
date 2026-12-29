@@ -199,7 +199,7 @@ Observe `session.state` or subscribe to `session.$state` in UIKit and AppKit. Ea
 - `.listening(text)` begins with the first samples. The recognizer may revise or retract words.
 - `.finishing(text)` accepts no more speech from the user. The last words are still being processed.
 - `.finished(text, reason:)` contains the final text, possibly empty. The reason distinguishes stop, the duration limit and interruption. The microphone never resumes automatically.
-- `.failed(error, partialText:)` preserves the available words for review. Check availability again after `.modelNotInstalled`. Handle future error cases with `@unknown default`.
+- `.failed(error, partialText:)` preserves the available words for review. A gap in the captured audio counts as a failure even if the take also reaches its duration limit. Check availability again after `.modelNotInstalled`. Handle future error cases with `@unknown default`.
 
 `cancel()` returns to `.idle` and ignores late results. Cancel any app-owned lookup or setup task separately when changing editors or dismissing the screen. A completed lookup should never open the microphone on its own.
 
