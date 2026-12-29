@@ -6,6 +6,7 @@ struct StandaloneDictation: View {
   @Binding var draft: String
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
   @StateObject private var session = DictationSession()
   @State private var original: String?
   @State private var notice: String?
@@ -69,6 +70,11 @@ struct StandaloneDictation: View {
     .task(id: language) {
       setup?.cancel()
       await checkModel()
+    }
+    .onChange(of: scenePhase) { phase in
+      if phase == .background {
+        session.stop()
+      }
     }
     .onDisappear {
       setup?.cancel()

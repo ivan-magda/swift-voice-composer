@@ -203,6 +203,8 @@ Observe `session.state` or subscribe to `session.$state` in UIKit and AppKit. Ea
 
 `cancel()` returns to `.idle` and ignores late results. Cancel any app-owned lookup or setup task separately when changing editors or dismissing the screen. A completed lookup should never open the microphone on its own.
 
+In a multiwindow app, call `stop()` when the editor’s scene enters the background. The app can stay active in another window. The [demo](../Example/App/Hosts/StandaloneDictation.swift) observes `scenePhase` inside the sheet.
+
 The session shares [audio ownership](#audio-ownership) with the panel. Its `maximumDuration` defaults to 300 seconds per take. This is a ceiling, and older recognizers may stop earlier. Pass `audioSessionManagement:` to use your app's audio coordinator.
 
 ## Speech and enhancement
