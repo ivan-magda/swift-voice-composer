@@ -5,7 +5,7 @@ enum SpeechEvent: Equatable, Sendable {
   case ready
   case partial(String)
   case final(String)
-  case failed(String)
+  case failed(String, DictationError)
 }
 
 enum SpeechFailure: Error {
@@ -49,7 +49,8 @@ final class SpeechPipeline: Sendable {
         output.yield(.final(await progress.text))
       } catch {
         if !Task.isCancelled {
-          output.yield(.failed(await progress.text))
+          let failure = DictationError(speechError: error)
+          output.yield(.failed(await progress.text, failure))
         }
       }
     }
@@ -102,48 +103,5 @@ actor SpeechProgress {
 
     self.text = text
     output.yield(.partial(text))
-  }
-}
-
-// MARK: - Model download
-
-extension SpeechProgress {
-  func followDownload(
-    of progress: Progress,
-    pace: @escaping @Sendable () async throws -> Void = {
-      try await Task.sleep(for: .milliseconds(300))
-    },
-    install: @Sendable () async throws -> Void
-  ) async throws {
-    downloadingModel(percent: 0)
-
-    try await withThrowingTaskGroup(of: Void.self) { group in
-      group.addTask {
-        try await self.report(progress, pace: pace)
-      }
-
-      try await install()
-      group.cancelAll()
-    }
-
-    downloadingModel(percent: 100)
-  }
-
-  /// Only the finished installation may report a hundred percent.
-  private func report(
-    _ progress: Progress,
-    pace: @Sendable () async throws -> Void
-  ) async throws {
-    var reported = 0
-
-    while true {
-      try await pace()
-
-      let percent = min(99, Int(progress.fractionCompleted * 100))
-      if percent > reported {
-        reported = percent
-        downloadingModel(percent: percent)
-      }
-    }
   }
 }

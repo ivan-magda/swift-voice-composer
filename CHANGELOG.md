@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Dictate into your own editor with `DictationSession`. Observe live revisions, stop for the final words or cancel without creating an audio file.
+- Check on-device support with `DictationModel`. On version 26 and later your app can approve installation and show progress. The existing panel still sets up speech automatically.
+- A recording that reaches its time limit after losing audio now reports the gap. Dictation keeps the words recognized from the remaining audio for review.
+
 ## 1.2.0 (2026-12-27)
 
 - While the system downloads a speech model, the panel says so and shows the percent. A long first dictation no longer looks stuck.

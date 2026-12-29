@@ -2,15 +2,7 @@ import Foundation
 
 @MainActor
 final class DraftAudio {
-  private final class Capture {
-    let access: AudioAccess
-    let input = MicrophoneInput()
-    var writer: Task<Void, Never>?
-
-    init(access: AudioAccess) {
-      self.access = access
-    }
-  }
+  private let microphone = MicrophoneCapture()
 
   private final class Playback {
     let access: AudioAccess
@@ -27,9 +19,10 @@ final class DraftAudio {
     AudioWorkspace.removeOrphans()
   }
 
-  private(set) var lastCaptureTiming: CaptureTiming?
-  private var reservation: AudioAccess?
-  private var capture: Capture?
+  var lastCaptureTiming: CaptureTiming? {
+    microphone.lastCaptureTiming
+  }
+
   private var playback: Playback?
   private var segments: [AudioSegment] = []
   private var complete = true
@@ -47,16 +40,11 @@ final class DraftAudio {
     discard()
   }
 
-  /// Reserve the device before asynchronous speech setup. No permission is requested yet.
   func reserveInput(
     onInterruption: (@MainActor @Sendable () -> Void)? = nil
   ) throws {
-    guard reservation == nil, capture == nil else {
-      throw VoiceComposerError.microphoneBusy
-    }
-
     stopPlayback()
-    reservation = try AudioAccess(for: .record, onInterruption: onInterruption)
+    try microphone.reserveInput(onInterruption: onInterruption)
   }
 
   func start(
@@ -65,150 +53,60 @@ final class DraftAudio {
     onSamples: @escaping @Sendable ([Float]) -> Void = { _ in },
     onEvent: @escaping @MainActor (AudioEvent) -> Void
   ) async throws {
-    guard capture == nil else {
-      throw VoiceComposerError.microphoneBusy
-    }
-
-    try Task.checkCancellation()
-    let longest = Double(UInt32.max)
-    let limit = min(maximumDuration * AudioSegment.sampleRate, longest).rounded(.down)
-    guard let maximumFrames = Int(exactly: limit), maximumFrames > frames else {
-      pause()
-      throw VoiceComposerError.recordingLimitReached
-    }
-
     stopPlayback()
-    lastCaptureTiming = nil
-    let take = try Capture(access: reservation ?? AudioAccess(for: .record))
-    reservation = nil
-    capture = take
+    let draft = CaptureDraft(
+      frames: frames,
+      workspace: segments.first?.file.workspace
+    ) { [weak self] segment in
+      self?.segments.append(segment)
+    }
 
-    do {
-      try await take.access.prepare(management: management) { [weak self] in
-        self?.stopCapture(reason: .recordingInterrupted)
+    try await microphone.start(
+      maximumDuration: maximumDuration,
+      management: management,
+      addingTo: draft,
+      onSamples: onSamples
+    ) { [weak self] event in
+      guard let self else {
+        return
       }
 
-      let rate = try await take.access.hardware.record(into: take.input)
-      let first = try await take.input.firstChunk()
-      try take.access.checkOwnership()
-
-      let stream = AudioCapture(
-        input: take.input,
-        sampleRate: rate,
-        previousFrames: frames,
-        remainingFrames: maximumFrames - frames,
-        workspace: segments.first?.file.workspace,
-        onSamples: onSamples
-      )
-      write(take, stream: stream, first: first, onEvent: onEvent)
-    } catch {
-      guard capture === take else {
-        throw take.access.stopError
+      switch event {
+      case .progress:
+        onEvent(event)
+      case .stopped(let duration, let takeComplete, let error):
+        complete = complete && takeComplete
+        onEvent(.stopped(duration: duration, complete: complete, error: error))
       }
-
-      pause()
-      throw failure(error, fallback: .recordingFailed)
     }
   }
 
   func pause() {
-    stopCapture(reason: nil)
+    microphone.pause()
   }
 
   func revokeAccess() {
-    stopCapture(reason: .audioAccessDenied)
+    microphone.revokeAccess()
     finishPlayback(with: .failed(.audioAccessDenied), reason: .audioAccessDenied)
   }
 
   func interruptCapture() {
-    let access = reservation ?? capture?.access
-    access?.interrupt()
+    microphone.interruptCapture()
   }
 
   func discard() {
-    capture?.writer?.cancel()
-    pause()
-    capture = nil
+    microphone.discard()
     stopPlayback()
     segments.removeAll()
     complete = true
   }
 
   func export() async throws -> AudioExport {
-    guard complete, capture == nil else {
+    guard complete, !microphone.isCapturing else {
       throw VoiceComposerError.exportFailed
     }
 
     return try await AudioExport.encode(segments)
-  }
-}
-
-// MARK: - Capture
-
-extension DraftAudio {
-  private func write(
-    _ take: Capture,
-    stream: AudioCapture,
-    first: [Float],
-    onEvent: @escaping @MainActor (AudioEvent) -> Void
-  ) {
-    // Defer callbacks until the caller has handled the successful return from start.
-    take.writer = Task { [weak self] in
-      let result = await stream.record(first: first) { event in
-        if self?.capture === take {
-          onEvent(event)
-        }
-      }
-
-      guard self?.capture === take else {
-        return
-      }
-
-      self?.stopCapture(reason: result.error)
-      await take.access.shutdown?.value
-      guard let self, capture === take else {
-        return
-      }
-
-      lastCaptureTiming = take.input.live.timing
-      capture = nil
-      if let segment = result.segment {
-        segments.append(segment)
-      }
-
-      complete = complete && result.complete
-      onEvent(
-        .stopped(
-          duration: Double(frames) / AudioSegment.sampleRate,
-          complete: complete,
-          error: result.error
-        )
-      )
-    }
-  }
-
-  private func stopCapture(reason: VoiceComposerError?) {
-    reservation?.release(reason: reason)
-    reservation = nil
-
-    guard let capture else {
-      return
-    }
-
-    capture.input.finish(throwing: reason)
-    capture.access.release(reason: reason)
-
-    if capture.writer == nil {
-      self.capture = nil
-    }
-  }
-
-  private func failure(_ error: Error, fallback: VoiceComposerError) -> Error {
-    if error is CancellationError {
-      return error
-    }
-
-    return error as? VoiceComposerError ?? fallback
   }
 }
 
@@ -221,7 +119,7 @@ extension DraftAudio {
     onProgress: @escaping @MainActor (TimeInterval) -> Void,
     onEnd: @escaping @MainActor (PlaybackEnd) -> Void
   ) async throws {
-    guard capture == nil, reservation == nil, !segments.isEmpty else {
+    guard !microphone.isBusy, !segments.isEmpty else {
       throw VoiceComposerError.playbackFailed
     }
 
@@ -252,7 +150,11 @@ extension DraftAudio {
       }
 
       stopPlayback()
-      throw failure(error, fallback: .playbackFailed)
+      if error is CancellationError {
+        throw error
+      }
+
+      throw error as? VoiceComposerError ?? .playbackFailed
     }
   }
 

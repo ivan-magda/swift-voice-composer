@@ -121,7 +121,7 @@ extension AudioCaptureTests {
 extension AudioCaptureTests {
   private static func quietSegment() throws -> AudioSegment {
     let workspace = try AudioWorkspace()
-    let writer = try SegmentWriter(workspace: workspace, sampleRate: 24_000, maximumFrames: 2_400)
+    let writer = try PCMWriter(workspace: workspace, sampleRate: 24_000, maximumFrames: 2_400)
     _ = try writer.append([Float](repeating: 0.1, count: 2_400))
     return try #require(try writer.close())
   }

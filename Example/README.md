@@ -20,6 +20,16 @@ Use the sliders menu on an empty draft to choose the primary format or a single 
 
 Use **Sample → Use microphone** for live input. The sliders menu then lets you choose the system language, US English, or Russian. Recognition and built-in text enhancement depend on the device and available models. Release builds always use live input.
 
+## Dictate into your own field
+
+Open the sliders menu and choose **Standalone dictation**. This [SwiftUI example](App/Hosts/StandaloneDictation.swift) uses the real microphone even when the panel is set to **Sample**.
+
+1. Type the first few words of a note. Choose the system language, US English, German, or Russian. The button shows the language and region the system selected.
+2. If a model needs setup, choose **Install** and confirm. The system may download speech data. For a pending installation, **Check again** checks the same model without requesting a download.
+3. Choose **Dictate** and speak. The field keeps your original text as the recognizer revises the words that follow it. Choose **Stop dictation**, wait for the last words, then edit the note.
+
+**Done** closes the sheet. The text stays in this window, separate from Chat and Notes, until you close the window.
+
 ## Reproduce a scenario
 
 Pass arguments under **Edit Scheme → Run → Arguments**. For example, `-notes -native -direct -record` opens Notes with native controls and starts the prerecorded sample.

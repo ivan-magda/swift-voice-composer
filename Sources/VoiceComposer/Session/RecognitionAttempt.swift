@@ -79,9 +79,9 @@ extension RecognitionAttempt {
     case .final(let text):
       cancel()
       onUpdate(.final(text))
-    case .failed(let text):
+    case .failed(let text, let error):
       cancel()
-      onUpdate(.failed(text))
+      onUpdate(.failed(text, error))
     }
   }
 

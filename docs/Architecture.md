@@ -1,6 +1,6 @@
 # Architecture
 
-VoiceComposer keeps its rules apart from its views. One state machine decides what can happen. Two native panels show the result.
+VoiceComposer keeps its rules apart from its views. One state machine decides what can happen in a panel draft. Two native panels show the result.
 
 ## Layers
 
@@ -18,7 +18,14 @@ flowchart TD
     Session --> Media["ComposerMedia<br/>internal protocol"]
     System["SystemMedia"] -.->|implements| Media
     System --> Audio["Audio<br/>capture, playback, files"]
-    System --> Speech["Speech recognition"]
+    Host["App editor"] --> Dictation["DictationSession"]
+    Host --> Model["DictationModel"]
+    Model --> Engines["Speech engines and assets"]
+    Dictation --> Capture["MicrophoneCapture"]
+    Audio --> Capture
+    System --> Speech["RecognitionAttempt and SpeechPipeline"]
+    Dictation --> Speech
+    Speech --> Engines
     System --> Enhancement["Text enhancement"]
 ```
 
@@ -32,7 +39,15 @@ flowchart TD
 
 The Swift code is one module, so these boundaries are a convention. The compiler doesn't enforce them.
 
-## State machine
+## Standalone dictation
+
+The host owns the text field. `DictationModel` pins an engine and locale to a setup request or a usable model. Only an explicit installation can request a download for this workflow. The panel keeps its own automatic setup policy.
+
+`DictationSession` serializes commands and callbacks on the main actor. It tags work with an attempt ID so cancelled work can't update a later take. A speech failure stops the microphone even while access is pending. The panel can keep recording when speech fails.
+
+Both clients use one process-wide `AudioAccess` owner. `MicrophoneCapture` delivers mono PCM through the same conversion and duration limit. Only `DraftAudio` supplies storage and metering. The microphone cutoff precedes the last batch of samples. Once the converter drains, `RecognitionAttempt` closes speech input and waits for the final words with a progress-sensitive timeout.
+
+## Panel state machine
 
 ```mermaid
 stateDiagram-v2

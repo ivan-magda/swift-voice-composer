@@ -52,8 +52,9 @@ actor AudioHardware {
       return rate
     }
 
-    let sink = try input.attachSink(to: engine)
+    let sink = try InputSink(engine: engine)
     self.sink = sink
+    try input.start(sink.ring, rate: sink.rate)
     try engine.start()
     return sink.rate
   }

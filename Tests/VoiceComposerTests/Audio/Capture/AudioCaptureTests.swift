@@ -15,9 +15,8 @@ struct AudioCaptureTests {
     let capture = AudioCapture(
       input: input,
       sampleRate: 48_000,
-      previousFrames: 24_000,
       remainingFrames: 48_000,
-      workspace: nil,
+      draft: CaptureDraft(frames: 24_000, workspace: nil, append: { _ in }),
       onSamples: { saved.yield($0.count) }
     )
 
@@ -54,6 +53,55 @@ struct AudioCaptureTests {
     #expect(duration == 1.2)
   }
 
+  @Test(arguments: [
+    (3000, 3000, VoiceComposerError.recordingLimitReached),
+    (6000, 4800, nil),
+  ])
+  func dictationDeliversNormalizedSpeechWithoutFilesOrLevels(
+    frameLimit: Int,
+    expectedFrames: Int,
+    expectedError: VoiceComposerError?
+  ) async throws {
+    // given
+    let input = MicrophoneInput()
+    let (samples, output) = AsyncStream.makeStream(of: [Float].self)
+    let capture = AudioCapture(
+      input: input,
+      sampleRate: 48_000,
+      remainingFrames: frameLimit,
+      draft: nil,
+      onSamples: { output.yield($0) }
+    )
+
+    let buffer = try packet()
+    input.receive(buffer, sampleRate: 48_000)
+    let first = try await input.firstChunk()
+    let channel = try #require(buffer.floatChannelData?.pointee)
+    channel.update(repeating: -0.3, count: 4800)
+    input.receive(buffer, sampleRate: 48_000)
+    input.finish()
+
+    // when
+    let result = await capture.record(first: first) { _ in
+      Issue.record("Dictation does not need waveform levels")
+    }
+
+    output.finish()
+    var speech: [Float] = []
+    for await chunk in samples {
+      speech.append(contentsOf: chunk)
+    }
+
+    // then
+    #expect(result.complete)
+    #expect(result.segment == nil)
+    #expect(result.error == expectedError)
+    #expect(result.frames == expectedFrames)
+    try #require(speech.count == expectedFrames)
+    #expect(speech[1200] > 0.25)
+    #expect(speech[2700] < -0.25)
+  }
+
   @Test
   func captureLimitUsesRemainingFramesOfTheWholeDraft() async throws {
     // given
@@ -61,9 +109,8 @@ struct AudioCaptureTests {
     let capture = AudioCapture(
       input: input,
       sampleRate: 48_000,
-      previousFrames: 21_000,
       remainingFrames: 3000,
-      workspace: nil,
+      draft: CaptureDraft(frames: 21_000, workspace: nil, append: { _ in }),
       onSamples: { _ in }
     )
 
@@ -90,9 +137,8 @@ struct AudioCaptureTests {
     let capture = AudioCapture(
       input: input,
       sampleRate: 48_000,
-      previousFrames: 0,
       remainingFrames: 48_000,
-      workspace: nil,
+      draft: CaptureDraft(frames: 0, workspace: nil, append: { _ in }),
       onSamples: { _ in }
     )
 
@@ -160,7 +206,7 @@ struct AudioCaptureTests {
   func cancelingManualAccessReleasesTheInputBeforeTheHostResponds() async throws {
     // given
     let first = DraftAudio()
-    let other = DraftAudio()
+    let other = MicrophoneCapture()
     let (requests, requested) = AsyncStream<AudioOperation>.makeStream()
     let (responses, respond) = AsyncStream<Bool>.makeStream()
     let delayed = AudioSessionManagement.manual { operation in

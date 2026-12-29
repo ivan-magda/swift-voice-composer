@@ -35,6 +35,8 @@ MessagesList()
 
 The modifier adds a panel at the bottom of your view. It handles recording, live transcription, playback and editing. Your app gets either a string or an audio file. UIKit and AppKit apps use the same panel as a native view.
 
+Already have an editor? [Use dictation without the panel](docs/Guide.md#dictation-without-the-panel) to receive live text and control when to install speech models.
+
 ## What people can do
 
 - **Send text or audio.** Both are available after a pause. Your app decides which one is primary, or allows only one. [See the modes side by side](docs/Guide.md#choose-a-workflow).

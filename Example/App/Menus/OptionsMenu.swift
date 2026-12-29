@@ -4,6 +4,7 @@ import VoiceComposer
 struct OptionsMenu: View {
   @ObservedObject var document: DemoDocument
   @ObservedObject var session: VoiceComposerSession
+  let showDictation: () -> Void
 
   private var canConfigure: Bool {
     !session.hasDraft && session.phase == .idle
@@ -19,6 +20,13 @@ struct OptionsMenu: View {
 
   var body: some View {
     Menu {
+      Section {
+        Button(action: showDictation) {
+          Label("Standalone dictation", systemImage: "mic.and.signal.meter")
+        }
+        .disabled(session.phase != .idle && session.phase != .editing)
+      }
+
       if !canConfigure {
         Text("Finish this draft to change composers.")
       }

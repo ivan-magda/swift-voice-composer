@@ -54,12 +54,28 @@ struct LiveInput: Sendable {
     var cutoff: UInt64?
     var reason: VoiceComposerError?
     var timing: CaptureTiming?
+    var firstGap: TimeInterval?
   }
 
   private let state = OSAllocatedUnfairLock(initialState: State())
 
   var timing: CaptureTiming? {
     state.withLock { $0.timing }
+  }
+
+  // The frame limit can end consumption before the stream delivers its final error.
+  func hasGap(before duration: TimeInterval) -> Bool {
+    state.withLock { state in
+      guard let firstGap = state.firstGap else {
+        return false
+      }
+
+      return firstGap < duration
+    }
+  }
+
+  fileprivate func recordFirstGap(at duration: TimeInterval) {
+    state.withLock { $0.firstGap = duration }
   }
 
   func start(_ ring: VCInputRing, rate: Double, output: Output) throws {
@@ -142,7 +158,7 @@ private struct PacketReader {
         switch packet.status {
         case .samples:
           let count = await input.acceptedFrames(packet, rate: timing.sampleRate)
-          try append(packet, samples: samples, count: count)
+          try append(packet, samples: samples, count: count, input: input)
         case .waiting:
           try await Task.sleep(for: .milliseconds(8))
         case .finished:
@@ -168,7 +184,8 @@ extension PacketReader {
   private mutating func append(
     _ packet: VCInputPacket,
     samples: [Float],
-    count: Int
+    count: Int,
+    input: LiveInput
   ) throws {
     timing.trimmedFrames += Int(packet.frames) - count
     guard count > 0 else {
@@ -176,6 +193,10 @@ extension PacketReader {
     }
 
     if packet.hasSampleTime, let nextSampleTime, abs(packet.sampleTime - nextSampleTime) > 0.5 {
+      if timing.discontinuities == 0 {
+        input.recordFirstGap(at: Double(timing.totalFrames) / timing.sampleRate)
+      }
+
       timing.discontinuities += 1
     }
 

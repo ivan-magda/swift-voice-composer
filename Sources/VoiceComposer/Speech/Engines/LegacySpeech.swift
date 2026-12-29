@@ -29,8 +29,25 @@ actor LegacySpeech {
     }
   }
 
+  static func availability(for locale: Locale) -> DictationModel.Availability {
+    guard let recognizer = SFSpeechRecognizer(locale: locale),
+      SpeechRoute.matches(locale, recognizer.locale)
+    else {
+      return .unsupported
+    }
+
+    guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+      return .unavailable
+    }
+
+    return .systemManaged(DictationModel(route: .legacy(recognizer.locale)))
+  }
+
   @concurrent
-  static func prepare(locale: Locale) async throws -> SpeechPipeline {
+  static func prepare(
+    locale: Locale,
+    requireExactMatch: Bool = false
+  ) async throws -> SpeechPipeline {
     try Task.checkCancellation()
     let key = "NSSpeechRecognitionUsageDescription"
     guard let reason = Bundle.main.object(forInfoDictionaryKey: key) as? String,
@@ -39,7 +56,9 @@ actor LegacySpeech {
       throw SpeechFailure.unavailable
     }
 
-    guard let recognizer = SFSpeechRecognizer(locale: locale) else {
+    guard let recognizer = SFSpeechRecognizer(locale: locale),
+      !requireExactMatch || recognizer.locale == locale
+    else {
       throw SpeechFailure.unavailable
     }
 
@@ -69,13 +88,7 @@ actor LegacySpeech {
   ) async throws {
     // A recognizer can fall back to another region or even the keyboard's language.
     // Allow regional variants, but never silently switch languages or writing systems.
-    let target = Locale.Language(identifier: requested.language.maximalIdentifier)
-    let actual = Locale.Language(identifier: recognized.language.maximalIdentifier)
-
-    guard supportsOnDevice,
-      target.languageCode == actual.languageCode,
-      target.script == actual.script
-    else {
+    guard supportsOnDevice, SpeechRoute.matches(requested, recognized) else {
       throw SpeechFailure.unavailable
     }
 
@@ -113,9 +126,9 @@ extension LegacySpeech {
         output.yield(Result(result))
       }
 
-      if let error, !Self.meansSilence(error) {
-        output.finish(throwing: error)
-      } else if error != nil || result?.isFinal == true {
+      if let error {
+        output.finish(throwing: Self.failure(error))
+      } else if result?.isFinal == true {
         output.finish()
       }
     }
@@ -176,9 +189,20 @@ extension LegacySpeech {
     }
   }
 
-  /// "No speech detected". The code is missing from Apple's headers and documentation.
-  private static func meansSilence(_ error: any Error) -> Bool {
+  /// Speech lists these task errors by domain and number without corresponding enum cases.
+  private static func failure(_ error: any Error) -> DictationError? {
     let error = error as NSError
-    return error.domain == "kAFAssistantErrorDomain" && error.code == 1110
+    switch (error.domain, error.code) {
+    case ("kLSRErrorDomain", 102):
+      return .modelNotInstalled
+    case ("kLSRErrorDomain", 201):
+      return .recognitionUnavailable
+    case ("kAFAssistantErrorDomain", 1700):
+      return .recognitionAccessDenied
+    case ("kAFAssistantErrorDomain", 1110):
+      return nil
+    default:
+      return .recognitionFailed
+    }
   }
 }

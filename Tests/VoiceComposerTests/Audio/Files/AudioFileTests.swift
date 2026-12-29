@@ -65,7 +65,7 @@ struct AudioFileTests {
   @Test
   func limitTrimsOnlyTheLastChunk() throws {
     // given
-    let writer = try SegmentWriter(
+    let writer = try PCMWriter(
       workspace: AudioWorkspace(),
       sampleRate: 24_000,
       maximumFrames: 100
@@ -87,7 +87,7 @@ struct AudioFileTests {
   @Test
   func aRefusedWriteKeepsTheReadableBeginning() throws {
     // given
-    let writer = try SegmentWriter(
+    let writer = try PCMWriter(
       workspace: AudioWorkspace(),
       sampleRate: AudioSegment.sampleRate,
       maximumFrames: 4_800_000
@@ -150,7 +150,7 @@ extension AudioFileTests {
     rate: Int,
     in workspace: AudioWorkspace
   ) throws -> AudioSegment {
-    let writer = try SegmentWriter(
+    let writer = try PCMWriter(
       workspace: workspace,
       sampleRate: Double(rate),
       maximumFrames: 96_000

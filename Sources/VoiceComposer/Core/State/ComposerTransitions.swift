@@ -282,7 +282,7 @@ extension ComposerState {
       voice?.fragment = text
     case .final(let text):
       return finishRecognition(text)
-    case .failed(let text):
+    case .failed(let text, _):
       if !text.isBlank {
         voice?.fragment = text
       }

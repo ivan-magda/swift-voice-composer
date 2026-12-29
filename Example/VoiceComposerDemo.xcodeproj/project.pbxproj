@@ -17,9 +17,11 @@
 		332CA7EBDD8D7A7E0C97739C /* NotesPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB8499A9A5C7887557E903E /* NotesPreview.swift */; };
 		33628492AF68D600EF615C83 /* DemoEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F79F11613D48AA84432846E /* DemoEntry.swift */; };
 		3DCD8BE2A5A924B15512EDC0 /* VoiceComposer in Frameworks */ = {isa = PBXBuildFile; productRef = 9BDA3EE70A0F619041AE060D /* VoiceComposer */; };
+		42DAB171A51D52A56E6CE3AE /* StandaloneDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10AF4CD25760552534B28E69 /* StandaloneDictation.swift */; };
 		5780679F1AAFCC710FBE4D8F /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 76CF55B24710C1ABC45ADA6C /* AppIcon.icon */; };
 		5B32A12C539670BA7B5F6DFF /* DemoRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333580B4D81C480DA0C49F68 /* DemoRecording.swift */; };
 		6FEF6E99A7E1A86880DE16BF /* DemoWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B5026194DE9CE83FA3B5E3 /* DemoWindow.swift */; };
+		7326CD0274A0A7D372EBEAC8 /* StandaloneDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10AF4CD25760552534B28E69 /* StandaloneDictation.swift */; };
 		797CF9E6E0F749BE32F28F54 /* Bubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48C7672CA14EEAA492B9C731 /* Bubble.swift */; };
 		79BC7B5A4D2DC1C55E158948 /* ScriptedSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673819B80A33CB3F5B3435EB /* ScriptedSession.swift */; };
 		7AC6A2773780ED36AD3AE424 /* NotesPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB8499A9A5C7887557E903E /* NotesPreview.swift */; };
@@ -63,6 +65,7 @@
 /* Begin PBXFileReference section */
 		037A468501438D0B15AFF9AF /* Postcard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Postcard.swift; sourceTree = "<group>"; };
 		0B593DFFA6747DDFA2304177 /* TimelineEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineEntry.swift; sourceTree = "<group>"; };
+		10AF4CD25760552534B28E69 /* StandaloneDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandaloneDictation.swift; sourceTree = "<group>"; };
 		1C1BDF4F95DBE081CB01F55E /* VoiceComposerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VoiceComposerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		28BA2081879139B4F786AD1E /* InputMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputMenu.swift; sourceTree = "<group>"; };
 		2D586656276D68B87A1C3C22 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -209,6 +212,7 @@
 			children = (
 				B0EEDF64F1053F9323BEA434 /* AlternatePanel.swift */,
 				6408AEC594EC50F90C39DE3C /* NativeDocument.swift */,
+				10AF4CD25760552534B28E69 /* StandaloneDictation.swift */,
 			);
 			path = Hosts;
 			sourceTree = "<group>";
@@ -352,6 +356,7 @@
 				1C289A0BA597921692105A21 /* OptionsMenu.swift in Sources */,
 				842D7A19F221823B023B7D57 /* Postcard.swift in Sources */,
 				79BC7B5A4D2DC1C55E158948 /* ScriptedSession.swift in Sources */,
+				42DAB171A51D52A56E6CE3AE /* StandaloneDictation.swift in Sources */,
 				0F9CB0864A48F1845D2608F3 /* Timeline.swift in Sources */,
 				AD203861969BDA2D55D6AA7C /* TimelineEntry.swift in Sources */,
 				95A0F95D18E0F9C3BD395D5D /* VoiceComposerDemoApp.swift in Sources */,
@@ -376,6 +381,7 @@
 				E8F2B2DBE8A78D1122EB6B3E /* OptionsMenu.swift in Sources */,
 				897252B6148F1B73891B6C7A /* Postcard.swift in Sources */,
 				91B4E383831D30C281F1369F /* ScriptedSession.swift in Sources */,
+				7326CD0274A0A7D372EBEAC8 /* StandaloneDictation.swift in Sources */,
 				A8B3822CE4598CBD253A3BA8 /* Timeline.swift in Sources */,
 				9EA5F2942CFE0DBCDC5371D3 /* TimelineEntry.swift in Sources */,
 				176FC71236D249523BD9E399 /* VoiceComposerDemoApp.swift in Sources */,

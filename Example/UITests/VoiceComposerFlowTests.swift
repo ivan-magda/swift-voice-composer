@@ -2,6 +2,30 @@ import XCTest
 
 @MainActor
 final class VoiceComposerFlowTests: XCTestCase {
+  func testStandaloneDictationKeepsItsDraftSeparateFromThePanel() {
+    // given
+    let app = launch()
+    let options = app.buttons["demo.options"]
+    let open = app.buttons["Standalone dictation"]
+    let draft = app.descendants(matching: .any)["dictation.draft"]
+
+    // when
+    options.tap()
+    open.tap()
+    XCTAssertTrue(draft.waitForExistence(timeout: 5))
+    draft.tap()
+    draft.typeText("Meet at seven")
+    app.buttons["Done"].firstMatch.tap()
+
+    // then
+    XCTAssertTrue(app.buttons["Start recording"].waitForExistence(timeout: 5))
+    options.tap()
+    open.tap()
+    XCTAssertTrue(draft.waitForExistence(timeout: 5))
+    XCTAssertEqual(draft.value as? String, "Meet at seven")
+    snapshot("Standalone dictation")
+  }
+
   func testAlternateHostRestoresSelectionOnlyAfterDiscard() {
     // given
     let app = launch("-alternate")
