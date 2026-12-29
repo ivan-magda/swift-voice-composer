@@ -5,14 +5,22 @@ enum AudioEvent: Sendable {
   case stopped(duration: TimeInterval, complete: Bool, error: VoiceComposerError?)
 }
 
+/// Existing draft state for this take. Omit it for speech without a file or waveform.
+struct CaptureDraft: Sendable {
+  let frames: Int
+  let workspace: AudioWorkspace?
+  let append: @MainActor @Sendable (AudioSegment) -> Void
+}
+
 struct CaptureResult: Sendable {
+  let frames: Int
   let segment: AudioSegment?
   let error: VoiceComposerError?
 
   var complete: Bool {
     switch error {
     case nil, .recordingLimitReached, .recordingInterrupted, .audioAccessDenied:
-      return segment != nil
+      return frames > 0
     default:
       return false
     }
@@ -24,9 +32,8 @@ struct CaptureResult: Sendable {
 struct AudioCapture: Sendable {
   let input: MicrophoneInput
   let sampleRate: Double
-  let previousFrames: Int
   let remainingFrames: Int
-  let workspace: AudioWorkspace?
+  let draft: CaptureDraft?
   let onSamples: @Sendable ([Float]) -> Void
 
   @concurrent
@@ -34,6 +41,10 @@ struct AudioCapture: Sendable {
     first: [Float],
     onEvent: @MainActor @Sendable (AudioEvent) -> Void
   ) async -> CaptureResult {
+    guard draft != nil else {
+      return await write(first, meter: nil)
+    }
+
     // A busy main actor can miss old meter updates, but must never delay a disk write.
     // One packet yields several readings at once, so a single slot would lose most of them.
     let (levels, meter) = AsyncStream.makeStream(
@@ -62,32 +73,34 @@ extension AudioCapture {
 
   private func write(
     _ first: [Float],
-    meter: AsyncStream<AudioEvent>.Continuation
+    meter: AsyncStream<AudioEvent>.Continuation?
   ) async -> CaptureResult {
     do {
-      let writer = try SegmentWriter(
-        workspace: workspace ?? AudioWorkspace(),
+      let workspace = try draft.map { try $0.workspace ?? AudioWorkspace() }
+      let writer = try PCMWriter(
+        workspace: workspace,
         sampleRate: sampleRate,
         maximumFrames: remainingFrames
       )
 
       var failure = await drain(first: first, into: writer, meter: meter)
-      if writer.reachedLimit {
+      if writer.reachedLimit, failure == nil {
         failure = .recordingLimitReached
       }
 
       let segment = try writer.close()
-      let saved = segment?.frames ?? 0
-      if saved < writer.frames {
+      let accepted = draft == nil ? writer.frames : (segment?.frames ?? 0)
+      if accepted < writer.frames {
         // The file services can also accept frames silently and never store them.
         failure = .insufficientStorage
-      } else if saved == 0 && failure == nil {
+      } else if accepted == 0 && failure == nil {
         failure = .recordingFailed
       }
 
-      return CaptureResult(segment: segment, error: failure)
+      return CaptureResult(frames: accepted, segment: segment, error: failure)
     } catch {
-      return CaptureResult(segment: nil, error: audioFileError(error, fallback: .recordingFailed))
+      let failure = audioFileError(error, fallback: .recordingFailed)
+      return CaptureResult(frames: 0, segment: nil, error: failure)
     }
   }
 }
@@ -97,8 +110,8 @@ extension AudioCapture {
 extension AudioCapture {
   private func drain(
     first: [Float],
-    into writer: SegmentWriter,
-    meter: AsyncStream<AudioEvent>.Continuation
+    into writer: PCMWriter,
+    meter: AsyncStream<AudioEvent>.Continuation?
   ) async -> VoiceComposerError? {
     do {
       try Task.checkCancellation()
@@ -132,7 +145,7 @@ extension AudioCapture {
   private func publish(
     _ samples: [Float],
     frames: Int,
-    meter: AsyncStream<AudioEvent>.Continuation
+    meter: AsyncStream<AudioEvent>.Continuation?
   ) {
     guard !samples.isEmpty else {
       return
@@ -140,10 +153,14 @@ extension AudioCapture {
 
     onSamples(samples)
 
+    guard let draft, let meter else {
+      return
+    }
+
     // A live packet lasts about 100 ms, longer than a syllable's attack.
     // Resampling makes the first one a few frames shorter.
     let windows = max(1, Int((Double(samples.count) * 30 / AudioSegment.sampleRate).rounded()))
-    let start = previousFrames + frames - samples.count
+    let start = draft.frames + frames - samples.count
     for window in 0..<windows {
       let lower = window * samples.count / windows
       let upper = (window + 1) * samples.count / windows

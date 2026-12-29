@@ -105,7 +105,7 @@
     @concurrent
     func save(in workspace: AudioWorkspace?) async throws -> AudioSegment {
       let frames = max(samples.count, tick * Phrase.framesPerTick)
-      let writer = try SegmentWriter(
+      let writer = try PCMWriter(
         workspace: workspace ?? AudioWorkspace(),
         sampleRate: AudioSegment.sampleRate,
         maximumFrames: frames

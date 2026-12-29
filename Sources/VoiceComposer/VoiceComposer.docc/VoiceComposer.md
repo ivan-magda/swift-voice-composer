@@ -27,6 +27,8 @@ MessagesList()
 
 In UIKit and AppKit, add a ``VoiceComposerView`` to your layout and set its delegate.
 
+For an existing editor, use ``DictationSession`` to receive live text without presenting a panel or keeping a recording file.
+
 Nothing is sent automatically. If your app can't accept a result, throw an error, and the draft stays in the panel.
 
 The package needs iOS 16, iPadOS 16 or macOS 13. The panel, its session and your handlers run on the main actor. Only your own function in ``TextEnhancement/custom(_:)`` runs off it.
@@ -45,6 +47,12 @@ The package needs iOS 16, iPadOS 16 or macOS 13. The panel, its session and your
 - ``SwiftUICore/View/voiceComposer(text:configuration:session:leading:trailing:onError:onSubmit:)``
 - ``VoiceComposerView``
 - ``VoiceComposerViewDelegate``
+
+### Dictating into your own editor
+
+- ``DictationModel``
+- ``DictationSession``
+- ``DictationError``
 
 ### Keeping a draft
 

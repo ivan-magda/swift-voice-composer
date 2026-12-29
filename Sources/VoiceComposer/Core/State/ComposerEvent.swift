@@ -75,7 +75,7 @@ enum RecognitionUpdate {
   case ready
   case partial(String)
   case final(String)
-  case failed(String)
+  case failed(String, DictationError)
   case timedOut
 }
 

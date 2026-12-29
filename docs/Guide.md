@@ -8,6 +8,7 @@ Everything beyond the [quick start](../README.md): keeping drafts, accepting res
 - [Accept a result](#accept-a-result)
 - [Choose a workflow](#choose-a-workflow)
 - [Themes](#themes)
+- [Dictation without the panel](#dictation-without-the-panel)
 - [Speech and enhancement](#speech-and-enhancement)
 - [Audio ownership](#audio-ownership)
 - [Tested systems](#tested-systems)
@@ -146,6 +147,63 @@ configuration.theme = VoiceComposerTheme(
 ```
 
 `tint` colors the primary action, the played part of the waveform and the caret. White symbols sit on it, so keep the contrast at 4.5:1 or higher. `glow` lists up to eight colors that flow around the card and through new words and the live waveform. Leave it empty to derive the light from the main color. Recording stays red in every theme. You can change the theme while a draft is open.
+
+## Dictation without the panel
+
+Use `DictationSession` with your own editor. A session transcribes one take at a time. The package keeps no recording file for that take. Your app controls insertion, editing, sending and any download prompt. See the [standalone example](../Example/App/Hosts/StandaloneDictation.swift) for a complete SwiftUI screen.
+
+### Choose a language
+
+Check the model when the screen appears or the user changes language. A check doesn't ask for permissions, reserve a language or initiate a download. Keep the returned model for the mic button. The system can suggest another region, so display the resolved `locale`. Pass a specific locale such as `de-DE` when the region matters.
+
+```swift
+let availability = await DictationModel.availability(for: locale)
+```
+
+| Result | What to do |
+| --- | --- |
+| `.installed(let model)` | Enable dictation with this model. |
+| `.systemManaged(let model)` | Older systems support on-device recognition but don't expose installation status. Enable the mic if your app accepts that limitation. |
+| `.installationRequired(let installation)` | Ask before setup. The system may need to download assets. |
+| `.installationPending(let installation)` | A download is underway or deferred. Call `await installation.availability()` to check the same model without starting a retry. |
+| `.unsupported` | Offer another language. |
+| `.unavailable` | On-device recognition is unavailable. Let the user retry later. |
+
+Only an explicit call to `installation.install()` requests installation for standalone dictation. Check your network policy again after consent. Use the returned model for the next tap.
+
+```swift
+let model = try await installation.install { fraction in
+  // Update your progress indicator on the main actor, from 0 to 1.
+}
+```
+
+On version 26 and later the standalone API uses SpeechAnalyzer. Unlike the panel, an installation won't replace another language when your app reaches its reservation limit. If you manage reservations, [release a locale](https://developer.apple.com/documentation/speech/assetinventory/release%28reservedlocale%3A%29) your app no longer needs before retrying. Apple may [retry an approved download](https://developer.apple.com/documentation/speech/assetinstallationrequest/downloadandinstall%28%29) later. Cancelling your task cannot guarantee that a transfer already handed to the system stops.
+
+### Start and stop
+
+Keep one session per editor. A new session is idle. Start only on a user action with the model you selected. Starting checks the same model again and never installs missing assets. It uses the permissions described [above](#permissions).
+
+```swift
+@StateObject private var session = DictationSession()
+
+// In your mic button's action, when the model is ready:
+session.start(using: model)
+
+// In your stop button's action:
+session.stop()
+```
+
+Observe `session.state` or subscribe to `session.$state` in UIKit and AppKit. Each snapshot contains the **entire dictated text for this take**. Replace the previous dictated range. Appending every update duplicates words. Preserve the initial draft separately, and end dictation before allowing unrelated edits to replace that range.
+
+- `.preparing` waits for access and input. A second start is ignored. Stopping here cancels the start.
+- `.listening(text)` begins with the first samples. The recognizer may revise or retract words.
+- `.finishing(text)` accepts no more speech from the user. The last words are still being processed.
+- `.finished(text, reason:)` contains the final text, possibly empty. The reason distinguishes stop, the duration limit and interruption. The microphone never resumes automatically.
+- `.failed(error, partialText:)` preserves the available words for review. Check availability again after `.modelNotInstalled`. Handle future error cases with `@unknown default`.
+
+`cancel()` returns to `.idle` and ignores late results. Cancel any app-owned lookup or setup task separately when changing editors or dismissing the screen. A completed lookup should never open the microphone on its own.
+
+The session shares [audio ownership](#audio-ownership) with the panel. Its `maximumDuration` defaults to 300 seconds per take. This is a ceiling, and older recognizers may stop earlier. Pass `audioSessionManagement:` to use your app's audio coordinator.
 
 ## Speech and enhancement
 

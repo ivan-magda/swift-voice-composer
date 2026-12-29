@@ -1,0 +1,262 @@
+import SwiftUI
+import VoiceComposer
+
+/// The app owns the text field and the draft. Only the dictated suffix belongs to the session.
+struct StandaloneDictation: View {
+  @Binding var draft: String
+
+  @Environment(\.dismiss) private var dismiss
+  @StateObject private var session = DictationSession()
+  @State private var original: String?
+  @State private var notice: String?
+
+  @State private var language: Locale?
+  @State private var availability: DictationModel.Availability?
+  @State private var confirmsInstallation = false
+  @State private var progress: Double?
+  @State private var setup: Task<Void, Never>?
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          TextField("Type or dictate a note", text: $draft, axis: .vertical)
+            .lineLimit(4...10)
+            .disabled(original != nil)
+            .accessibilityLabel("Draft")
+            .accessibilityIdentifier("dictation.draft")
+        } footer: {
+          Text("Dictation adds words to the end of your draft. Stop to edit them.")
+        }
+
+        Section {
+          Picker("Speech language", selection: $language) {
+            Text("System default").tag(nil as Locale?)
+            Text("English (US)").tag(Locale(identifier: "en-US") as Locale?)
+            Text("German (Germany)").tag(Locale(identifier: "de-DE") as Locale?)
+            Text("Russian (Russia)").tag(Locale(identifier: "ru-RU") as Locale?)
+          }
+          .disabled(original != nil || progress != nil)
+
+          controls
+        } footer: {
+          if let notice {
+            Text(notice)
+          } else {
+            Text("This example uses the real microphone. Audio stays on this device.")
+          }
+        }
+      }
+      .formStyle(.grouped)
+      .navigationTitle("Standalone dictation")
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done") {
+            dismiss()
+          }
+          .disabled(original != nil)
+        }
+      }
+    }
+    #if os(macOS)
+      .frame(minWidth: 380, minHeight: 410)
+    #endif
+    .interactiveDismissDisabled(original != nil)
+    .onReceive(session.$state, perform: updateDraft)
+    .task(id: language) {
+      setup?.cancel()
+      await checkModel()
+    }
+    .onDisappear {
+      setup?.cancel()
+      session.cancel()
+    }
+  }
+}
+
+// MARK: - Dictation
+
+extension StandaloneDictation {
+  @ViewBuilder
+  private var controls: some View {
+    switch session.state {
+    case .preparing:
+      Button("Cancel start", action: session.cancel)
+    case .listening:
+      Button(action: session.stop) {
+        Label("Stop dictation", systemImage: "stop.fill")
+      }
+      .tint(.red)
+      .accessibilityValue("Listening")
+    case .finishing:
+      ProgressView("Finishing dictation…")
+    case .idle, .finished, .failed:
+      modelControls
+    }
+  }
+
+  private func start(using model: DictationModel) {
+    original = draft
+    notice = nil
+    session.start(using: model)
+  }
+
+  private func updateDraft(_ state: DictationSession.State) {
+    guard let original else {
+      return
+    }
+
+    switch state {
+    case .idle:
+      self.original = nil
+    case .preparing:
+      break
+    case .listening(let text), .finishing(let text):
+      draft = appending(text, to: original)
+    case .finished(let text, let reason):
+      draft = appending(text, to: original)
+      self.original = nil
+
+      if reason == .interrupted {
+        notice = "Dictation was interrupted. Check the last words."
+      } else if reason == .durationLimit {
+        notice = "Dictation reached the time limit. Start again to add more."
+      } else if text.isEmpty {
+        notice = "No speech detected."
+      }
+    case .failed(let error, let partialText):
+      draft = appending(partialText, to: original)
+      self.original = nil
+      notice = message(for: error)
+
+      if error == .modelNotInstalled || error == .recognitionUnavailable {
+        availability = .unavailable
+      }
+    }
+  }
+
+  private func appending(_ text: String, to original: String) -> String {
+    guard !text.isEmpty else {
+      return original
+    }
+
+    let needsSpace = original.last?.isWhitespace == false
+    return original + (needsSpace ? " " : "") + text
+  }
+}
+
+// MARK: - Model setup
+
+extension StandaloneDictation {
+  @ViewBuilder
+  private var modelControls: some View {
+    if let progress {
+      ProgressView("Installing speech model…", value: progress)
+    } else {
+      switch availability {
+      case nil:
+        ProgressView("Checking speech model…")
+      case .installed(let model), .systemManaged(let model):
+        Button {
+          start(using: model)
+        } label: {
+          Label("Dictate in \(name(of: model.locale))", systemImage: "mic.fill")
+        }
+      case .installationRequired(let installation):
+        installButton(installation)
+      case .installationPending(let installation):
+        Text("The system has a pending installation for \(name(of: installation.locale)).")
+        Button("Check again") {
+          setup = Task { await checkModel(installation) }
+        }
+        installButton(installation)
+      case .unsupported:
+        Text("Choose another language. This one isn’t supported on this device.")
+      case .unavailable:
+        Text("On-device dictation is unavailable for this language.")
+        Button("Check availability again") {
+          setup = Task { await checkModel() }
+        }
+      }
+    }
+  }
+
+  private func name(of locale: Locale) -> String {
+    Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+  }
+
+  private func checkModel(_ installation: DictationModel.Installation? = nil) async {
+    availability = nil
+    notice = nil
+
+    let status: DictationModel.Availability
+    if let installation {
+      status = await installation.availability()
+    } else {
+      status = await DictationModel.availability(for: language ?? .current)
+    }
+
+    if !Task.isCancelled {
+      availability = status
+    }
+  }
+
+  private func installButton(_ installation: DictationModel.Installation) -> some View {
+    Button {
+      confirmsInstallation = true
+    } label: {
+      Label("Install \(name(of: installation.locale))", systemImage: "arrow.down.circle")
+    }
+    .confirmationDialog("Install speech model?", isPresented: $confirmsInstallation) {
+      Button("Install") {
+        setup = Task { await install(installation) }
+      }
+    } message: {
+      Text("The system may download a model for \(name(of: installation.locale)).")
+    }
+  }
+
+  private func install(_ installation: DictationModel.Installation) async {
+    progress = 0
+    notice = nil
+    defer { progress = nil }
+
+    do {
+      let model = try await installation.install { fraction in
+        progress = fraction
+      }
+
+      try Task.checkCancellation()
+      availability = .installed(model)
+    } catch {
+      guard !Task.isCancelled else {
+        return
+      }
+
+      await checkModel(installation)
+      notice = message(for: error as? DictationError ?? .installationFailed)
+    }
+  }
+
+  private func message(for error: DictationError) -> String {
+    switch error {
+    case .microphoneAccessDenied:
+      "Allow microphone access in Settings to dictate."
+    case .recognitionAccessDenied:
+      "Allow speech recognition in Settings to dictate."
+    case .microphoneBusy:
+      "Stop audio in the other window before dictating."
+    case .reservationLimitReached:
+      "This app has reached the system limit for speech languages."
+    case .installationFailed:
+      "The speech model couldn’t be installed. Check your connection and try again."
+    case .modelNotInstalled, .recognitionUnavailable:
+      "The speech model is unavailable. Check again or choose another language."
+    default:
+      "Dictation stopped. Check your draft before continuing."
+    }
+  }
+}

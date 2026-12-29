@@ -46,7 +46,7 @@
       let frequency = index.isMultiple(of: 2) ? 440.0 : 880.0
       let phase = 2 * Double.pi * frequency / Double(rate)
       let samples = (0..<(rate / 10)).map { Float(0.5 * sin(Double($0) * phase)) }
-      let writer = try SegmentWriter(
+      let writer = try PCMWriter(
         workspace: workspace,
         sampleRate: Double(rate),
         maximumFrames: 1_440_000
