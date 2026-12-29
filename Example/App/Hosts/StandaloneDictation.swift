@@ -1,6 +1,10 @@
 import SwiftUI
 import VoiceComposer
 
+#if os(macOS)
+  import AppKit
+#endif
+
 /// The app owns the text field and the draft. Only the dictated suffix belongs to the session.
 struct StandaloneDictation: View {
   @Binding var draft: String
@@ -64,6 +68,7 @@ struct StandaloneDictation: View {
     }
     #if os(macOS)
       .frame(minWidth: 380, minHeight: 410)
+      .background(StopOnMinimize(session: session))
     #endif
     .interactiveDismissDisabled(original != nil)
     .onReceive(session.$state, perform: updateDraft)
@@ -266,3 +271,41 @@ extension StandaloneDictation {
     }
   }
 }
+
+// MARK: - Window visibility
+
+#if os(macOS)
+  // Minimizing a Mac window can leave its scene inactive, just like a change of focus.
+  private struct StopOnMinimize: NSViewRepresentable {
+    let session: DictationSession
+
+    func makeNSView(context: Context) -> Observer {
+      let view = Observer()
+      NotificationCenter.default.addObserver(
+        view,
+        selector: #selector(Observer.didMinimize(_:)),
+        name: NSWindow.didMiniaturizeNotification,
+        object: nil
+      )
+      return view
+    }
+
+    func updateNSView(_ view: Observer, context: Context) {
+      view.session = session
+    }
+
+    final class Observer: NSView {
+      weak var session: DictationSession?
+
+      @objc func didMinimize(_ notification: Notification) {
+        guard let window, let minimized = notification.object as? NSWindow,
+          minimized === window || minimized === window.sheetParent
+        else {
+          return
+        }
+
+        session?.stop()
+      }
+    }
+  }
+#endif

@@ -2,6 +2,7 @@ import SwiftUI
 import VoiceComposer
 
 struct DemoWindow: View {
+  @Environment(\.scenePhase) private var scenePhase
   @StateObject private var chat = DemoDocument(kind: .chat)
   @StateObject private var notes = DemoDocument(kind: .notes)
   @State private var showsDictation = false
@@ -66,7 +67,9 @@ struct DemoWindow: View {
         #endif
     }
     .sheet(isPresented: $showsDictation) {
+      // On iOS 16 the sheet can keep the phase it had when presented.
       StandaloneDictation(draft: $dictationDraft)
+        .environment(\.scenePhase, scenePhase)
     }
   }
 
