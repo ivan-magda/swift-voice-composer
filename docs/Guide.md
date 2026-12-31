@@ -269,7 +269,7 @@ The checks allow punctuation and capitalization changes, and removal of repeated
 
 ## Speech and enhancement
 
-The panel doesn't detect the spoken language. It uses `configuration.locale`, which defaults to `Locale.current`. Many people speak a language other than their device's: with a US English locale, Russian speech goes to the English recognizer and comes out as nonsense. If that can happen in your app, let people choose the language and set the locale before recording:
+The default Apple recognizer doesn't detect the spoken language. It uses `configuration.locale`, which defaults to `Locale.current`. Many people speak a language other than their device's: with a US English locale, Russian speech goes to the English recognizer and comes out as nonsense. If that can happen in your app, let people choose the language and set the locale before recording:
 
 ```swift
 configuration.locale = Locale(identifier: "ru-RU")
@@ -277,7 +277,30 @@ configuration.locale = Locale(identifier: "ru-RU")
 
 On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The first time someone dictates in a language, the system may need to download a model. The panel says that it's downloading and shows the percent. Recording doesn't wait for it, and the words appear when the model is ready. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
 
-With `textEnhancement = .automatic` (the default), the panel offers Enhance when `configuration.defaultProofreader` is available for `configuration.locale`. It starts with `.onDevice`. The Apple model fixes capitalization and punctuation and removes hesitations and accidental repetitions. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
+### Choose an on-device recognizer
+
+The panel and your own editor can use the same `SpeechRecognition` value. The default is `.apple`. An adapter can provide another value, for example for languages that Apple Speech doesn't support on this device.
+
+```swift
+func configure(_ recognizer: SpeechRecognition, locale: Locale) async {
+  var configuration = VoiceComposerConfiguration()
+  configuration.locale = locale
+  configuration.speechRecognition = recognizer
+
+  let availability = await DictationModel.availability(for: locale, using: recognizer)
+  // Use the same availability cases and installation flow as above in your editor.
+}
+```
+
+The panel uses the selected engine from the next take and can start installing its files while it records. Audio-only mode skips recognition entirely. Checking availability or starting standalone dictation never starts a download. Your app calls `install()` after consent. A missing model at start requires a new availability check. Neither workflow silently switches between a custom engine and Apple.
+
+An engine that identifies a language can report it with the transcript. Read `session.detectedLocale` when the standalone session reaches `.finished`. Cancellation and the next start clear it. The panel uses a common reported locale for Enhance. If the takes disagree or a language is unknown, it uses the configured locale.
+
+To implement an adapter, use `SpeechRecognition.custom` to resolve one configuration without side effects. Bind the model's status, installation and recognition functions to the same assets. Consume the mono Float stream at `audio.sampleRate` on device, report each revision as a complete replacement and return the final string after draining input. Honor cancellation and keep synchronous decoding off the main actor. The adapter receives microphone samples, so only install one you trust.
+
+### Enhance text
+
+With `textEnhancement = .automatic` (the default), the panel offers Enhance when `configuration.defaultProofreader` is available for the proofreading language. It starts with `.onDevice`. The Apple model fixes capitalization and punctuation and removes hesitations and accidental repetitions. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
 
 To share a custom proofreader with your editor, link both products and pass the same value to the panel. Update the configuration when your service's availability changes.
 

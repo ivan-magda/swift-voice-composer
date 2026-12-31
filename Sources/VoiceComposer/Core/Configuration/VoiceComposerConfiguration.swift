@@ -115,10 +115,15 @@ public struct VoiceComposerConfiguration: Sendable {
   /// Each request uses the proofreader and locale selected when the user taps Enhance.
   public var defaultProofreader: Proofreader = .onDevice
 
-  /// The language of dictation and enhancement. Defaults to the current locale.
+  /// The on-device recognizer for the next take. Defaults to Apple Speech.
   ///
-  /// The panel doesn't detect the spoken language. If people may speak a language other than their
-  /// device's, let them choose it. A change applies from the next take.
+  /// A custom recognizer may install its assets while recording. Audio-only drafts skip setup.
+  public var speechRecognition: SpeechRecognition = .apple
+
+  /// The requested language of dictation and enhancement. Defaults to the current locale.
+  ///
+  /// Apple Speech uses this language from the next take. A recognizer that detects the
+  /// language can override it for proofreading when the whole draft shares a locale.
   ///
   /// The system limits how many speech languages an app can reserve. At the limit, a new language
   /// replaces another one, which may have to download again later.

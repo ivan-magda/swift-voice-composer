@@ -22,6 +22,7 @@ Call ``DictationSession/start(using:)`` on a tap. Each update replaces the entir
 
 ### Dictating into your own editor
 
+- ``SpeechRecognition``
 - ``DictationModel``
 - ``DictationSession``
 - ``DictationError``

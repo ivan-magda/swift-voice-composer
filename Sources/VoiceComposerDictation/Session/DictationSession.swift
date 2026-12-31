@@ -40,6 +40,10 @@ public final class DictationSession: @MainActor ObservableObject {
   /// The current take. Observe this property in SwiftUI or subscribe to `$state`.
   @Published public private(set) var state: State = .idle
 
+  /// The language identified by the recognizer for the finished take. Cleared on cancel
+  /// or a new start. Engines without language detection leave this value nil.
+  public private(set) var detectedLocale: Locale?
+
   private let capture: any DictationCapture
   private let prepare: @MainActor (DictationModel) async throws -> SpeechPipeline
   private let maximumDuration: TimeInterval
@@ -123,6 +127,7 @@ public final class DictationSession: @MainActor ObservableObject {
       }
 
       self.reset()
+      self.detectedLocale = nil
       self.state = .idle
     }
   }
@@ -158,6 +163,7 @@ extension DictationSession {
   private func begin(_ model: DictationModel) {
     let id = UUID()
     attempt = id
+    detectedLocale = nil
     state = .preparing
 
     do {
@@ -294,8 +300,8 @@ extension DictationSession {
         } else if case .listening = self.state {
           self.state = .listening(text)
         }
-      case .final(let text):
-        self.finishRecognition(text)
+      case .final(let text, let locale):
+        self.finishRecognition(text, detectedLocale: locale)
       case .failed(let text, let error):
         self.finishRecognition(text, error: error)
       case .timedOut:
@@ -304,9 +310,14 @@ extension DictationSession {
     }
   }
 
-  private func finishRecognition(_ text: String, error: DictationError? = nil) {
+  private func finishRecognition(
+    _ text: String,
+    error: DictationError? = nil,
+    detectedLocale: Locale? = nil
+  ) {
     switch (captureResult, error) {
     case (.success(let reason), nil):
+      self.detectedLocale = detectedLocale
       finish(.finished(text, reason: reason))
     case (.failure(let failure), _):
       finish(.failed(failure, partialText: text))

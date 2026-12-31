@@ -16,7 +16,7 @@ struct RecognitionAttemptTests {
     // given
     let (downloads, model) = AsyncStream.makeStream(of: Void.self)
     let speech = SpeechPipeline { samples, progress in
-      await progress.downloadingModel(percent: percent)
+      progress.downloadingModel(percent: percent)
       _ = await downloads.first { @Sendable _ in true }
       await progress.ready()
 
@@ -55,7 +55,7 @@ struct RecognitionAttemptTests {
     let (downloads, model) = AsyncStream.makeStream(of: Void.self)
     let speech = SpeechPipeline { _, progress in
       if afterDownload {
-        await progress.downloadingModel(percent: 40)
+        progress.downloadingModel(percent: 40)
         _ = await downloads.first { @Sendable _ in true }
         await progress.ready()
       }

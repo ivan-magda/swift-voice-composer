@@ -46,6 +46,93 @@ struct DictationModelTests {
 
   @Test
   @MainActor
+  func startingAfterLocalAssetsWereRemovedCannotRedownloadThem() async throws {
+    // given
+    let inventory = Inventory(status: .required)
+    let locale = Locale(identifier: "ru-RU")
+    let recognition = SpeechRecognition.custom { requested in
+      let route = SpeechRoute.dictation(requested)
+      return .model(
+        SpeechRecognition.Model(
+          locale: requested,
+          status: { await inventory.status(of: route) },
+          install: { progress in
+            try await inventory.install(route, onProgress: progress)
+          },
+          transcribe: { _, _ in
+            Issue.record("A missing model must not start transcription")
+            return ""
+          }
+        )
+      )
+    }
+
+    let availability = await DictationModel.availability(for: locale, using: recognition)
+    guard case .installationRequired(let request) = availability else {
+      Issue.record("Expected a setup request")
+      return
+    }
+
+    #expect(await inventory.installations.isEmpty)
+    let model = try await request.install()
+    await inventory.setStatus(.required)
+
+    // when
+    await #expect(throws: DictationError.modelNotInstalled) {
+      _ = try await model.prepare()
+    }
+
+    // then
+    #expect(await inventory.installations == [.dictation(locale)])
+  }
+
+  @Test func panelCanInstallAPendingModelWhileRecording() async throws {
+    // given
+    let inventory = Inventory(status: .pending)
+    let (waiting, resume) = AsyncStream.makeStream(of: Void.self)
+    let recognition = SpeechRecognition.custom { locale in
+      let route = SpeechRoute.speech(locale)
+      return .model(
+        SpeechRecognition.Model(
+          locale: locale,
+          status: { await inventory.status(of: route) },
+          install: { progress in
+            await progress(0.25)
+            for await _ in waiting {}
+            await inventory.setStatus(.installed)
+          },
+          transcribe: { audio, _ in
+            let received = await audio.samples.reduce(into: []) { $0.append($1) }
+            #expect(received == [[0.25], [0.75]])
+            return "Finished."
+          }
+        )
+      )
+    }
+
+    let speech = try await recognition.preparePanel(locale: .current)
+    var events = speech.events.makeAsyncIterator()
+    try #require(await events.next() == .downloadingModel(percent: 0))
+    try #require(await events.next() == .downloadingModel(percent: 25))
+
+    // when
+    speech.append([0.25])
+    speech.append([0.75])
+    speech.finish()
+    resume.finish()
+
+    // then
+    var remaining: [SpeechEvent] = []
+    while let event = await events.next() {
+      remaining.append(event)
+    }
+
+    #expect(remaining.first == .downloadingModel(percent: 100))
+    #expect(remaining.last == .final("Finished."))
+  }
+
+  @Test
+  @MainActor
   func checkingAPendingInstallationKeepsItsExactRecognizerWithoutRetrying() async throws {
     // given
     let route = SpeechRoute.dictation(Locale(identifier: "de-AT"))
@@ -70,7 +157,11 @@ struct DictationModelTests {
 
     // then
     #expect(await inventory.installations == [route])
-    #expect(installed.route == route)
+    guard case .apple(let selected) = installed.route else {
+      Issue.record("Expected the selected Apple recognizer")
+      return
+    }
+    #expect(selected == route)
     #expect(progress == [0, 0.5, 1])
   }
 
@@ -86,7 +177,11 @@ struct DictationModelTests {
     let model = try await request.install()
 
     // then
-    #expect(model.route == route)
+    guard case .apple(let selected) = model.route else {
+      Issue.record("Expected the selected Apple recognizer")
+      return
+    }
+    #expect(selected == route)
     #expect(await inventory.installations.isEmpty)
   }
 

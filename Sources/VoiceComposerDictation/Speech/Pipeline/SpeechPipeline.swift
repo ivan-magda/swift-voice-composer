@@ -4,7 +4,7 @@ enum SpeechEvent: Equatable, Sendable {
   case downloadingModel(percent: Int)
   case ready
   case partial(String)
-  case final(String)
+  case final(String, detectedLocale: Locale? = nil)
   case failed(String, DictationError)
 }
 
@@ -46,7 +46,7 @@ package final class SpeechPipeline: Sendable {
         try Task.checkCancellation()
         try await transcribe(samples, progress)
         try Task.checkCancellation()
-        output.yield(.final(await progress.text))
+        output.yield(await progress.result)
       } catch {
         if !Task.isCancelled {
           let failure = DictationError(speechError: error)
@@ -82,13 +82,22 @@ package final class SpeechPipeline: Sendable {
 actor SpeechProgress {
   private let output: AsyncStream<SpeechEvent>.Continuation
   private(set) var text = ""
+  private var detectedLocale: Locale?
+
+  var result: SpeechEvent {
+    .final(text, detectedLocale: detectedLocale)
+  }
 
   init(output: AsyncStream<SpeechEvent>.Continuation) {
     self.output = output
   }
 
+  func detected(_ locale: Locale) {
+    detectedLocale = locale
+  }
+
   /// Lasts until the recognizer is ready.
-  func downloadingModel(percent: Int) {
+  nonisolated func downloadingModel(percent: Int) {
     output.yield(.downloadingModel(percent: percent))
   }
 

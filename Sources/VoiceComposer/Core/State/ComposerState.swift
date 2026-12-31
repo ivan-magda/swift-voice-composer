@@ -133,6 +133,8 @@ struct ComposerState {
   var voice: VoiceDraft?
   /// The draft began as speech. It stays true after an edit retires the recording.
   var isSpoken = false
+  var detectedLocale: Locale?
+
   var pendingStart: UUID?
   var delayedStart: UUID?
   var editor = EditorState()
@@ -270,5 +272,27 @@ extension ComposerState {
 
     voice?.duration = duration
     voice?.levels.append(level)
+  }
+}
+
+// MARK: - Dictation language
+
+extension ComposerState {
+  var enhancementConfiguration: VoiceComposerConfiguration {
+    var options = configuration
+    if isSpoken, let detectedLocale {
+      options.locale = detectedLocale
+    }
+
+    return options
+  }
+
+  mutating func recordLanguage(_ locale: Locale?) {
+    // A mixed or unidentified draft uses the app's proofreading language.
+    if voice?.prefix.isEmpty == true {
+      detectedLocale = locale
+    } else if detectedLocale != locale {
+      detectedLocale = nil
+    }
   }
 }

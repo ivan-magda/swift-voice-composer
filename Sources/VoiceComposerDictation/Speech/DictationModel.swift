@@ -5,11 +5,29 @@ import Foundation
 /// Ask for availability when the user selects a language. Keep the returned model to start
 /// dictation. Each start checks that the same configuration is still available.
 public struct DictationModel: Sendable {
-  let route: SpeechRoute
+  enum Route: Sendable {
+    case apple(SpeechRoute)
+    case custom(SpeechRecognition.Model)
+  }
 
-  /// The resolved locale. The system can select a different region of the same language.
+  let route: Route
+
+  init(route: SpeechRoute) {
+    self.route = .apple(route)
+  }
+
+  init(custom: SpeechRecognition.Model) {
+    route = .custom(custom)
+  }
+
+  /// The resolved locale, or the starting language for automatic detection.
   public var locale: Locale {
-    route.locale
+    switch route {
+    case .apple(let route):
+      route.locale
+    case .custom(let model):
+      model.locale
+    }
   }
 
   /// What the app can do with the selected language on this device.
@@ -45,19 +63,43 @@ public struct DictationModel: Sendable {
     return LegacySpeech.availability(for: locale)
   }
 
+  /// Checks a specific on-device engine. A later installation or start stays bound to the
+  /// selected model, even if the resolver would now choose a different one.
+  @concurrent
+  public static func availability(
+    for locale: Locale = .current,
+    using recognition: SpeechRecognition
+  ) async -> Availability {
+    guard let resolve = recognition.resolve else {
+      return await availability(for: locale)
+    }
+
+    switch await resolve(locale) {
+    case .model(let model):
+      return await Installation(custom: model).availability()
+    case .unsupported:
+      return .unsupported
+    case .unavailable:
+      return .unavailable
+    }
+  }
+
   @MainActor
   func prepare() async throws -> SpeechPipeline {
     try Task.checkCancellation()
 
-    if case .legacy(let locale) = route {
+    switch route {
+    case .custom(let model):
+      return try await model.prepare(allowInstallation: false)
+    case .apple(.legacy(let locale)):
       return try await LegacySpeech.prepare(locale: locale, requireExactMatch: true)
-    }
+    case .apple(let route):
+      if #available(iOS 26, macOS 26, macCatalyst 26, *) {
+        return try await AnalyzerSpeech.prepareInstalled(route)
+      }
 
-    if #available(iOS 26, macOS 26, macCatalyst 26, *) {
-      return try await AnalyzerSpeech.prepareInstalled(route)
+      throw DictationError.recognitionUnavailable
     }
-
-    throw DictationError.recognitionUnavailable
   }
 }
 
@@ -66,18 +108,36 @@ public struct DictationModel: Sendable {
 extension DictationModel {
   /// A setup request bound to one recognizer and locale. Obtaining it has no side effects.
   public struct Installation: Sendable {
-    let route: SpeechRoute
-    let inventory: any SpeechInventory
+    private let model: DictationModel
+    private let check: @Sendable () async -> SpeechAssetStatus
+    private let installAssets:
+      @Sendable (
+        @escaping @MainActor @Sendable (Double) -> Void
+      ) async throws -> Void
+
+    init(route: SpeechRoute, inventory: any SpeechInventory) {
+      model = DictationModel(route: route)
+      check = { await inventory.status(of: route) }
+      installAssets = { onProgress in
+        try await inventory.install(route, onProgress: onProgress)
+      }
+    }
+
+    init(custom: SpeechRecognition.Model) {
+      model = DictationModel(custom: custom)
+      check = custom.status
+      installAssets = custom.install
+    }
 
     /// The language and region to show when asking for permission to download.
     public var locale: Locale {
-      route.locale
+      model.locale
     }
 
     /// Checks this exact configuration, including a deferred download, without starting one.
     @concurrent
     public func availability() async -> Availability {
-      let status = await inventory.status(of: route)
+      let status = await check()
       return availability(for: status)
     }
 
@@ -92,7 +152,7 @@ extension DictationModel {
       onProgress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> DictationModel {
       try Task.checkCancellation()
-      let status = await inventory.status(of: route)
+      let status = await check()
       try Task.checkCancellation()
 
       switch status {
@@ -103,10 +163,15 @@ extension DictationModel {
       case .unavailable:
         throw DictationError.recognitionUnavailable
       case .required, .pending:
-        try await inventory.install(route, onProgress: onProgress)
+        try await installAssets { fraction in
+          // Only the confirmation below can report that installation has completed.
+          if (0..<1).contains(fraction) {
+            onProgress(fraction)
+          }
+        }
         try Task.checkCancellation()
 
-        let confirmed = await inventory.status(of: route)
+        let confirmed = await check()
         try Task.checkCancellation()
 
         guard confirmed == .installed else {
@@ -115,13 +180,13 @@ extension DictationModel {
       }
 
       await onProgress(1)
-      return DictationModel(route: route)
+      return model
     }
 
     func availability(for status: SpeechAssetStatus) -> Availability {
       switch status {
       case .installed:
-        return .installed(DictationModel(route: route))
+        return .installed(model)
       case .required:
         return .installationRequired(self)
       case .pending:
@@ -157,13 +222,7 @@ enum SpeechRoute: Sendable, Equatable {
   }
 }
 
-enum SpeechAssetStatus: Sendable {
-  case installed
-  case required
-  case pending
-  case unsupported
-  case unavailable
-}
+typealias SpeechAssetStatus = SpeechRecognition.Status
 
 protocol SpeechInventory: Sendable {
   func status(of route: SpeechRoute) async -> SpeechAssetStatus

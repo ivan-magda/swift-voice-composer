@@ -21,6 +21,8 @@ flowchart TD
     Host["App editor"] --> Dictation["DictationSession"]
     Host --> Model["DictationModel"]
     Model --> Engines["Speech engines and assets"]
+    Engines --> AppleSpeech["Apple Speech"]
+    Engines --> CustomSpeech["On-device adapter"]
     Dictation --> Capture["MicrophoneCapture"]
     Audio --> Capture
     System --> Speech["RecognitionAttempt and SpeechPipeline"]
@@ -53,7 +55,9 @@ Each call takes plain text and a locale. The selected engine handles the request
 
 ## Standalone dictation
 
-The host owns the text field. `DictationModel` pins an engine and locale to a setup request or a usable model. Only an explicit installation can request a download for this workflow. The panel keeps its own automatic setup policy.
+The host owns the text field. `SpeechRecognition` resolves the requested locale to an engine and a set of assets. It defaults to Apple Speech. A custom adapter receives PCM and reports complete transcript revisions. The pipeline publishes a single terminal event with the final text and optional locale. The panel uses that locale for proofreading when all takes agree.
+
+`DictationModel` pins an engine and locale to a setup request or a usable model. Only an explicit installation can request a download for this workflow. The panel keeps its own automatic setup policy.
 
 `DictationSession` serializes commands and callbacks on the main actor. It tags work with an attempt ID so cancelled work can't update a later take. A speech failure stops the microphone even while access is pending. The panel can keep recording when speech fails.
 
