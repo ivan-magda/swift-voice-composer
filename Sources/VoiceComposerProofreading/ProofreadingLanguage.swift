@@ -151,7 +151,10 @@ extension ProofreadingLanguage {
       return language == nil || product
     }
 
-    return words.count == 2 && words.allSatisfy { $0.contains(where: \.isLowercase) }
+    // Full names can include a patronymic or a second given name.
+    return words.allSatisfy { word in
+      word.first?.isUppercase == true && word.contains(where: \.isLowercase)
+    }
   }
 
   private static func locale(for language: NLLanguage, preferred: Locale) -> Locale {
