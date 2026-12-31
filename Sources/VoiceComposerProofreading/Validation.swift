@@ -85,11 +85,20 @@ extension Proofreader.Validation {
       return nil
     }
 
-    if let previous = prefix.dropLast().last, previous.isLetter || previous.isNumber {
-      return nil
+    // A mathematical minus is unambiguous. Only treat a hyphen after a letter as
+    // punctuation in ASCII identifiers. Text such as "温度-5" needs no space before a sign.
+    if sign == "−" {
+      return "-"
     }
 
-    return sign == "+" ? "+" : "-"
+    if let previous = prefix.dropLast().last {
+      let identifierHyphen = sign == "-" && previous.isASCII && previous.isLetter
+      if previous.isNumber || identifierHyphen {
+        return nil
+      }
+    }
+
+    return sign
   }
 
   private func words(in text: String, locale: Locale) -> [String] {

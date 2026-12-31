@@ -16,6 +16,7 @@ struct ValidationTests {
     ("ran 1500km", "Ran 1,500km."),
     ("meet at 3.30pm", "Meet at 3:30pm."),
     ("it is -5", "It is −5."),
+    ("温度-5", "温度 -5"),
     ("明日七時に駅で会いましょう", "明日、七時に駅で会いましょう。"),
   ])
   func aProofreadKeepsTheSpokenWords(text: String, result: String) {
@@ -36,6 +37,8 @@ struct ValidationTests {
     ("call at 3pm", "Call at 3am."),
     ("use gate A12", "Use gate B12."),
     ("it is -5", "It is 5."),
+    ("温度-5", "温度5"),
+    ("x−5", "x5"),
     ("um", ""),
     ("um", "  "),
     ("call Anna then Hannah", "Call Hannah then Anna."),
