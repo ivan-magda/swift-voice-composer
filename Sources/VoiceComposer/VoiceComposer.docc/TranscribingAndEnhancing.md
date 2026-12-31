@@ -6,7 +6,7 @@ How speech becomes text on the device, and how the Enhance button proofreads it.
 
 By default, the panel transcribes speech in ``VoiceComposerConfiguration/locale``, which defaults to the current locale. It doesn't detect the language: with an English locale, Russian speech comes out as nonsense. If that can happen in your app, let the user choose the language before recording.
 
-Set ``VoiceComposerConfiguration/speechRecognition`` to use another on-device engine. It can report the detected language. The panel uses it for proofreading when all takes agree, falling back to your configured locale otherwise.
+Set ``VoiceComposerConfiguration/speechRecognition`` to use another on-device engine. It can report the detected language. The panel uses it for proofreading if every take that added words reports the same locale. Otherwise it uses your configured locale.
 
 ## How Apple Speech transcribes audio
 

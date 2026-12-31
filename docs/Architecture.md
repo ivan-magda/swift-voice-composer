@@ -55,7 +55,7 @@ Each call takes plain text and a locale. The selected engine handles the request
 
 ## Standalone dictation
 
-The host owns the text field. `SpeechRecognition` resolves the requested locale to an engine and a set of assets. It defaults to Apple Speech. A custom adapter receives PCM and reports complete transcript revisions. The pipeline publishes a single terminal event with the final text and optional locale. The panel uses that locale for proofreading when all takes agree.
+The host owns the text field. `SpeechRecognition` resolves the requested locale to an engine and a set of assets. It defaults to Apple Speech. A custom adapter receives PCM and reports complete transcript revisions. The pipeline publishes a single terminal event with the final text and optional locale. The panel proofreads in the common locale of takes that contributed words. If any of those takes lacks a locale or the locales differ, it uses the configured locale.
 
 `DictationModel` pins an engine and locale to a setup request or a usable model. Only an explicit installation can request a download for this workflow. The panel keeps its own automatic setup policy.
 
