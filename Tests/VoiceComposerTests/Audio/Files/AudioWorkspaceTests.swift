@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct AudioWorkspaceTests {
   @Test

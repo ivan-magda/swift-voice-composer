@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 @MainActor
 @Suite(.timeLimit(.minutes(1)))

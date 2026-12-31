@@ -3,7 +3,7 @@
   import Foundation
   import Testing
 
-  @testable import VoiceComposer
+  @testable import VoiceComposerDictation
 
   /// Run with TEST_RUNNER_VOICE_COMPOSER_AUDIO_BENCHMARK=1 make test DESTINATION='platform=macOS'.
   struct AudioBenchmark {
@@ -26,9 +26,9 @@
         let elapsed = start.duration(to: .now)
 
         // then
-        #expect(output.recording.duration == 300)
+        #expect(output.duration == 300)
         try withExtendedLifetime(output) {
-          let url = output.recording.fileURL
+          let url = output.fileURL
           let audio = try AVAudioFile(forReading: url)
           let bytes = try byteCount(of: url)
           #expect(audio.length == 7_200_000)

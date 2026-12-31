@@ -4,7 +4,7 @@ import Foundation
 import Testing
 import VoiceComposerAudioIO
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct InputRingStressTests {
   @Test(.timeLimit(.minutes(1)))

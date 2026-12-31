@@ -2,8 +2,8 @@ import Foundation
 import Speech
 
 @MainActor
-enum AppleSpeech {
-  static func prepare(locale: Locale) async throws -> SpeechPipeline {
+package enum AppleSpeech {
+  package static func prepare(locale: Locale) async throws -> SpeechPipeline {
     try Task.checkCancellation()
 
     if #available(iOS 26, macOS 26, macCatalyst 26, *) {

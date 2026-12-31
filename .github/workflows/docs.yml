@@ -30,7 +30,7 @@ jobs:
       # one of them. The site is built from the symbols of both.
       - name: Build documentation
         run: |
-          modules=(VoiceComposer VoiceComposerProofreading)
+          modules=(VoiceComposer VoiceComposerDictation VoiceComposerProofreading)
           for platform in "iOS Simulator" macOS; do
             data=".derivedData/${platform%% *}"
             xcodebuild docbuild \
@@ -66,7 +66,7 @@ jobs:
               --hosting-base-path swift-voice-composer \
               --output-dir "$module.doccarchive"
           done
-          xcrun docc merge VoiceComposer.doccarchive VoiceComposerProofreading.doccarchive \
+          xcrun docc merge VoiceComposer.doccarchive VoiceComposerDictation.doccarchive VoiceComposerProofreading.doccarchive \
             --synthesized-landing-page-name VoiceComposer \
             --output-path site
 

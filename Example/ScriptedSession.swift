@@ -3,6 +3,7 @@
   import Foundation
 
   @testable import VoiceComposer
+  @testable import VoiceComposerDictation
 
   @MainActor
   func makeDemoSession() -> VoiceComposerSession {

@@ -1,7 +1,7 @@
 import CoreMedia
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct SpeechTranscriptTests {
   @Test

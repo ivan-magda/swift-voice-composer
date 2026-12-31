@@ -1,9 +1,18 @@
 import Foundation
 
+package enum RecognitionUpdate {
+  case downloadingModel(percent: Int)
+  case ready
+  case partial(String)
+  case final(String)
+  case failed(String, DictationError)
+  case timedOut
+}
+
 /// Follows the recognition of one take and gives up when its last words never arrive.
 /// The time spent downloading a speech model doesn't count, and every new word renews the limit.
 @MainActor
-final class RecognitionAttempt {
+package final class RecognitionAttempt {
   private let speech: SpeechPipeline
   private let timeLimit: @Sendable () async throws -> Void
   private let onUpdate: (RecognitionUpdate) -> Void
@@ -12,7 +21,7 @@ final class RecognitionAttempt {
   private var audioEnded = false
   private var awaitsModel = false
 
-  init(
+  package init(
     speech: SpeechPipeline,
     timeLimit: @escaping @Sendable () async throws -> Void = {
       try await Task.sleep(for: .seconds(8))
@@ -26,7 +35,7 @@ final class RecognitionAttempt {
   }
 
   /// The take has delivered all of its audio.
-  func finish() {
+  package func finish() {
     guard results != nil else {
       return
     }
@@ -36,7 +45,7 @@ final class RecognitionAttempt {
     updateTimeout()
   }
 
-  func cancel() {
+  package func cancel() {
     timeout?.cancel()
     results?.cancel()
     speech.cancel()

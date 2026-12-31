@@ -1,7 +1,22 @@
 import Foundation
 
+/// Why playback stopped without the user asking for it.
+package enum PlaybackEnd {
+  case finished
+  case interrupted
+  case failed(VoiceComposerError)
+
+  package init(_ error: any Error) {
+    if error is CancellationError {
+      self = .interrupted
+    } else {
+      self = .failed(error as? VoiceComposerError ?? .playbackFailed)
+    }
+  }
+}
+
 @MainActor
-final class DraftAudio {
+package final class DraftAudio {
   private let microphone = MicrophoneCapture()
 
   private final class Playback {
@@ -31,7 +46,11 @@ final class DraftAudio {
     segments.reduce(0) { $0 + $1.frames }
   }
 
-  init(segments: [AudioSegment] = []) {
+  package convenience init() {
+    self.init(segments: [])
+  }
+
+  init(segments: [AudioSegment]) {
     self.segments = segments
     _ = Self.cleanup
   }
@@ -40,14 +59,14 @@ final class DraftAudio {
     discard()
   }
 
-  func reserveInput(
+  package func reserveInput(
     onInterruption: (@MainActor @Sendable () -> Void)? = nil
   ) throws {
     stopPlayback()
     try microphone.reserveInput(onInterruption: onInterruption)
   }
 
-  func start(
+  package func start(
     maximumDuration: TimeInterval,
     management: AudioSessionManagement,
     onSamples: @escaping @Sendable ([Float]) -> Void = { _ in },
@@ -81,27 +100,27 @@ final class DraftAudio {
     }
   }
 
-  func pause() {
+  package func pause() {
     microphone.pause()
   }
 
-  func revokeAccess() {
+  package func revokeAccess() {
     microphone.revokeAccess()
     finishPlayback(with: .failed(.audioAccessDenied), reason: .audioAccessDenied)
   }
 
-  func interruptCapture() {
+  package func interruptCapture() {
     microphone.interruptCapture()
   }
 
-  func discard() {
+  package func discard() {
     microphone.discard()
     stopPlayback()
     segments.removeAll()
     complete = true
   }
 
-  func export() async throws -> AudioExport {
+  package func export() async throws -> AudioExport {
     guard complete, !microphone.isCapturing else {
       throw VoiceComposerError.exportFailed
     }
@@ -113,7 +132,7 @@ final class DraftAudio {
 // MARK: - Playback
 
 extension DraftAudio {
-  func play(
+  package func play(
     from position: TimeInterval,
     management: AudioSessionManagement,
     onProgress: @escaping @MainActor (TimeInterval) -> Void,
@@ -158,7 +177,7 @@ extension DraftAudio {
     }
   }
 
-  func stopPlayback() {
+  package func stopPlayback() {
     finishPlayback(with: nil)
   }
 

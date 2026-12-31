@@ -17,6 +17,7 @@ targetTemplates:
       - Vendor/TinyASRSwift/Sources/TinyASR/TinyASR.swift
     dependencies:
       - package: VoiceComposer
+        product: VoiceComposerDictation
       - framework: Vendor/TinyASRSwift/Vendor/CTinyASR.xcframework
         embed: false
       - sdk: Security.framework

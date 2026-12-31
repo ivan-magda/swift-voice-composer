@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 @Suite(.timeLimit(.minutes(1)))
 struct DictationModelTests {

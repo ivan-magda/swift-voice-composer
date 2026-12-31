@@ -3,7 +3,7 @@ import AudioToolbox
 import Foundation
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct AudioFileTests {
   @Test
@@ -17,9 +17,9 @@ struct AudioFileTests {
     let output = try await AudioExport.encode([first, second])
 
     // then
-    #expect(output.recording.duration == 2)
+    #expect(output.duration == 2)
     try withExtendedLifetime(output) {
-      let reader = try AVAudioFile(forReading: output.recording.fileURL)
+      let reader = try AVAudioFile(forReading: output.fileURL)
       #expect(reader.fileFormat.streamDescription.pointee.mFormatID == kAudioFormatMPEG4AAC)
       #expect(reader.length == 48_000)
 
@@ -51,7 +51,7 @@ struct AudioFileTests {
     let segment = try tone(frequency: 440, rate: 24_000, in: AudioWorkspace())
     let draft = DraftAudio(segments: [segment])
     var output: AudioExport? = try await draft.export()
-    let url = try #require(output?.recording.fileURL)
+    let url = try #require(output?.fileURL)
 
     // when
     draft.discard()

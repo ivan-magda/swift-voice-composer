@@ -44,21 +44,6 @@ enum PlayerEvent {
   case playbackEnded(id: UUID, end: PlaybackEnd)
 }
 
-/// Why playback stopped without the user asking for it.
-enum PlaybackEnd {
-  case finished
-  case interrupted
-  case failed(VoiceComposerError)
-
-  init(_ error: any Error) {
-    if error is CancellationError {
-      self = .interrupted
-    } else {
-      self = .failed(error as? VoiceComposerError ?? .playbackFailed)
-    }
-  }
-}
-
 enum EditorEvent {
   case openEditor(offset: Int)
   case edit(String, selection: NSRange, composing: Bool)
@@ -68,15 +53,6 @@ enum EditorEvent {
   case cancelEnhancement
   case revealed(id: UUID)
   case undoEnhancement
-}
-
-enum RecognitionUpdate {
-  case downloadingModel(percent: Int)
-  case ready
-  case partial(String)
-  case final(String)
-  case failed(String, DictationError)
-  case timedOut
 }
 
 enum SubmissionResult {

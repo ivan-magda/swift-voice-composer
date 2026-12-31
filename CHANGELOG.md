@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Link `VoiceComposerDictation` to dictate into your own editor without the panel or proofreader. Existing apps can keep importing `VoiceComposer`.
 - Proofread typed or dictated text with the standalone `VoiceComposerProofreading` product. Choose the on-device Apple model or your own service. The panel can use the same `Proofreader` through `configuration.defaultProofreader`.
 - The built-in proofreader and custom services using `.preserveWords` accept “Café-12” and equivalent minus signs between digits. They reject joining “5-3” into “53”.
 - Dictate into your own editor with `DictationSession`. Observe live revisions, stop for the final words or cancel without creating an audio file.

@@ -1,6 +1,6 @@
 import Foundation
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 enum ReplayError: Error {
   case invalidClip

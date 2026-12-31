@@ -31,7 +31,7 @@ Until then, the draft is locked: the user can't change it, and ``VoiceComposerSe
 
 The file stays readable while the handler runs, even if the user leaves the screen.
 
-If the composer can't prepare the file, it reports ``VoiceComposerError/exportFailed`` and doesn't call your handler.
+If the composer can't prepare the file, it reports `VoiceComposerError.exportFailed` and doesn't call your handler.
 
 ## Send the result to the right document
 
@@ -44,4 +44,4 @@ MessagesList(messages: conversation.messages)
 
 ## Observe errors
 
-The panel shows a message for every ``VoiceComposerError``, so you don't need to handle them. To log them, pass `onError` in SwiftUI or implement ``VoiceComposerViewDelegate/voiceComposerView(_:didEncounter:)``. Errors are reported only while a panel is on screen.
+The panel shows a message for every `VoiceComposerError`, so you don't need to handle them. To log them, pass `onError` in SwiftUI or implement ``VoiceComposerViewDelegate/voiceComposerView(_:didEncounter:)``. Errors are reported only while a panel is on screen.

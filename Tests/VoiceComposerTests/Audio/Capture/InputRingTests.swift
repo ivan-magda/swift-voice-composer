@@ -5,7 +5,7 @@ import Foundation
 import Testing
 import VoiceComposerAudioIO
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct InputRingTests {
   @Test(arguments: [true, false])

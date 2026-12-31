@@ -8,14 +8,14 @@ enum SpeechEvent: Equatable, Sendable {
   case failed(String, DictationError)
 }
 
-enum SpeechFailure: Error {
+package enum SpeechFailure: Error {
   case unavailable
   case accessDenied
   case failed
 }
 
 /// One recording segment. The recorder never waits for model installation or recognition.
-final class SpeechPipeline: Sendable {
+package final class SpeechPipeline: Sendable {
   typealias Samples = AsyncStream<[Float]>
 
   let events: AsyncStream<SpeechEvent>
@@ -60,7 +60,7 @@ final class SpeechPipeline: Sendable {
     cancel()
   }
 
-  func append(_ samples: [Float]) {
+  package func append(_ samples: [Float]) {
     guard !samples.isEmpty else {
       return
     }
@@ -72,7 +72,7 @@ final class SpeechPipeline: Sendable {
     input.finish()
   }
 
-  func cancel() {
+  package func cancel() {
     output.finish()
     worker.cancel()
     input.finish()

@@ -3,7 +3,7 @@ import CoreMedia
 import Speech
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct SpeechPipelineTests {
   @Test

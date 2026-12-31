@@ -67,8 +67,8 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
 
   /// Stops recording and playback so that your app can use audio.
   ///
-  /// The draft stays, and the panel reports ``VoiceComposerError/audioAccessDenied`` for an active
-  /// operation. A grant from ``AudioSessionManagement/manual(_:)`` is released shortly after this
+  /// The draft stays, and the panel reports `VoiceComposerError.audioAccessDenied` for an active
+  /// operation. A grant from `AudioSessionManagement.manual(_:)` is released shortly after this
   /// method returns, so wait for its release function before you reuse the session.
   ///
   /// This doesn't block later requests. The user can start the next operation at once.

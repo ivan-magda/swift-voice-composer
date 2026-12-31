@@ -35,12 +35,15 @@ flowchart TD
 | Layer | Folders in `Sources/VoiceComposer` |
 | --- | --- |
 | Rules and state | `Core` |
-| Session and its services | `Session`, `Audio`, `Speech` |
+| Panel session and media adapter | `Session` |
 | Shared visuals | `Presentation`, `Glow`, `TextMotion` |
 | Native panels | `UIKit`, `AppKit` |
 | SwiftUI wrapper | `SwiftUI` |
 
-The folders in the table are conventions within the `VoiceComposer` module. `VoiceComposerProofreading` is a separate SwiftPM target and library product. It has no dependency on the panel, speech recognition or audio.
+`VoiceComposer` uses two SwiftPM library products that apps can also link independently.
+
+- `VoiceComposerDictation` owns the microphone, shared audio session, draft audio services and speech engines. Its `Session` folder contains `DictationSession` and the shared `RecognitionAttempt`. Audio and speech processing live in `Audio` and `Speech`. The panel calls these services through package-scoped APIs and re-exports the public dictation types for existing apps.
+- `VoiceComposerProofreading` has no dependency on the panel, speech recognition or audio.
 
 ## Standalone proofreading
 

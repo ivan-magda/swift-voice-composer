@@ -1,7 +1,7 @@
 import AVFAudio
 import Foundation
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct Clip {
   let name: String

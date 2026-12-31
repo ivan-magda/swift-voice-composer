@@ -19,11 +19,7 @@ If transcription fails or takes too long, the words recognized so far stay. The 
 
 ## Use your own editor
 
-Check ``DictationModel/availability(for:)`` when the user selects a language. Keep the returned model for your mic button. On older systems, `systemManaged` means the recognizer can operate locally but the system doesn't expose installation status.
-
-If the model needs installation, show the resolved locale and ask the user before calling ``DictationModel/Installation/install(onProgress:)``. The system may retry a submitted request later. Checking the model and starting a ``DictationSession`` never request a download.
-
-Call ``DictationSession/start(using:)`` on a tap. Each update replaces the entire dictated part of your draft. Call ``DictationSession/stop()`` to receive the final words or ``DictationSession/cancel()`` to ignore pending results. Cancel any app-owned model lookup separately when switching documents.
+The `VoiceComposerDictation` product provides `DictationModel` and `DictationSession` for apps with their own controls. See the VoiceComposerDictation reference for model installation and live transcription. If you use the panel too, `import VoiceComposer` gives you the same types.
 
 ## Proofread text in your own editor
 
