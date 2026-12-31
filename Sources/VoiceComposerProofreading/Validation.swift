@@ -49,8 +49,8 @@ extension Proofreader.Validation {
       return false
     }
 
-    let original = words(in: text)
-    let edited = words(in: result)
+    let original = words(in: text, locale: locale)
+    let edited = words(in: result, locale: locale)
     let missing = Set(original).subtracting(edited)
     guard missing.isSubset(of: Self.hesitations(for: locale)) else {
       return false
@@ -92,8 +92,8 @@ extension Proofreader.Validation {
     return sign == "+" ? "+" : "-"
   }
 
-  private func words(in text: String) -> [String] {
-    let plain = text.lowercased().filter { $0 != "'" && $0 != "’" }
+  private func words(in text: String, locale: Locale) -> [String] {
+    let plain = text.lowercased(with: locale).filter { $0 != "'" && $0 != "’" }
     var words: [String] = []
 
     plain.enumerateSubstrings(in: plain.startIndex..., options: .byWords) { word, _, _, _ in

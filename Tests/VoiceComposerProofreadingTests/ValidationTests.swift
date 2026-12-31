@@ -72,4 +72,23 @@ struct ValidationTests {
     // then
     #expect(result == nil)
   }
+
+  @Test func turkishCapitalizationKeepsDottedAndDotlessLettersDistinct() throws {
+    // given
+    let turkish = Locale(identifier: "tr-TR")
+    let validation = Proofreader.Validation.preserveWords
+
+    // when
+    let result = try validation.verified(
+      "İyi. Işık açık.",
+      against: "iyi ışık açık",
+      locale: turkish
+    )
+
+    // then
+    #expect(result == "İyi. Işık açık.")
+    #expect(throws: ProofreadingError.invalidResult) {
+      try validation.verified("Kir.", against: "kır", locale: turkish)
+    }
+  }
 }
