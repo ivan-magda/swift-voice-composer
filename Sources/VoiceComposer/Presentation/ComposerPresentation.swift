@@ -87,7 +87,15 @@ extension ComposerState {
     }
 
     switch notice {
-    case .failure(let error): return error.label
+    case .failure(let error):
+      if error == .recognitionFailed || error == .recognitionTimedOut {
+        // The review prompt only makes sense if this draft has words to review.
+        if voice?.transcript.isBlank != false {
+          return .recognitionUnavailable
+        }
+      }
+
+      return error.label
     case .rejected: return .rejected
     case nil: break
     }
