@@ -27,7 +27,7 @@ MessagesList()
 
 In UIKit and AppKit, add a ``VoiceComposerView`` to your layout and set its delegate.
 
-For an existing editor, use ``DictationSession`` to receive live text without presenting a panel or keeping a recording file. The separate `VoiceComposerProofreading` product lets you proofread typed or dictated text without a dictation session.
+For an existing editor, use `DictationSession` from `VoiceComposerDictation` to receive live text without presenting a panel or keeping a recording file. The separate `VoiceComposerProofreading` product lets you proofread typed or dictated text without a dictation session.
 
 Nothing is sent automatically. If your app can't accept a result, throw an error, and the draft stays in the panel.
 
@@ -48,12 +48,6 @@ The package needs iOS 16, iPadOS 16 or macOS 13. The panel and its session run o
 - ``VoiceComposerView``
 - ``VoiceComposerViewDelegate``
 
-### Dictating into your own editor
-
-- ``DictationModel``
-- ``DictationSession``
-- ``DictationError``
-
 ### Keeping a draft
 
 - ``VoiceComposerSession``
@@ -68,12 +62,11 @@ The package needs iOS 16, iPadOS 16 or macOS 13. The panel and its session run o
 - ``SubmitAction``
 - ``VoiceComposerTheme``
 
-### Results and errors
+### Results
 
 - ``VoiceComposerOutput``
 - ``VoiceRecording``
 - ``MessageFormat``
-- ``VoiceComposerError``
 
 ### Speech and enhancement
 
@@ -83,9 +76,6 @@ The package needs iOS 16, iPadOS 16 or macOS 13. The panel and its session run o
 ### Audio session
 
 - <doc:SharingTheAudioSession>
-- ``AudioSessionManagement``
-- ``AudioSessionGrant``
-- ``AudioOperation``
 
 ### Behavior
 

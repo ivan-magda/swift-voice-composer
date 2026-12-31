@@ -151,6 +151,8 @@ configuration.theme = VoiceComposerTheme(
 
 ## Dictation without the panel
 
+For an editor with its own controls, add the `VoiceComposerDictation` product and `import VoiceComposerDictation`. It works without linking the panel or proofreader. If your app already imports `VoiceComposer`, keep that import. Both products provide the same dictation types.
+
 Use `DictationSession` with your own editor. A session transcribes one take at a time. The package keeps no recording file for that take. Your app controls insertion, editing, sending and any download prompt. See the [standalone example](../Example/App/Hosts/StandaloneDictation.swift) for a complete SwiftUI screen.
 
 ### Choose a language

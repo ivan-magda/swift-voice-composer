@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 #if os(macOS)
   import AppKit

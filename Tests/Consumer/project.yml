@@ -9,6 +9,7 @@ options:
 settings:
   SWIFT_VERSION: "6.0"
   GENERATE_INFOPLIST_FILE: YES
+  SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
 targetTemplates:
   App:
     type: application
@@ -18,6 +19,13 @@ targetTemplates:
       INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transcribe your voice on this device.
     dependencies:
       - package: VoiceComposer
+    scheme: {}
+  DictationApp:
+    type: application
+    sources: [Dictation]
+    dependencies:
+      - package: VoiceComposer
+        product: VoiceComposerDictation
     scheme: {}
   ProofreadingApp:
     type: application
@@ -52,3 +60,14 @@ targets:
     platform: macOS
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.proofreading.mac
+  Dictation:
+    templates: [DictationApp]
+    platform: iOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.dictation
+      SUPPORTS_MACCATALYST: YES
+  DictationMac:
+    templates: [DictationApp]
+    platform: macOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.dictation.mac

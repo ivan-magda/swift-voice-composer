@@ -3,9 +3,13 @@ import AudioToolbox
 import Foundation
 
 /// Keep this value alive across the host's async acceptance of the recording.
-struct AudioExport: Sendable {
+package struct AudioExport: Sendable {
   private let file: AudioScratchFile
-  let recording: VoiceRecording
+  package let duration: TimeInterval
+
+  package var fileURL: URL {
+    file.url
+  }
 
   @concurrent
   static func encode(_ segments: [AudioSegment]) async throws -> AudioExport {
@@ -31,11 +35,7 @@ struct AudioExport: Sendable {
       throw audioFileError(error, fallback: .exportFailed)
     }
 
-    let recording = VoiceRecording(
-      fileURL: file.url,
-      duration: Double(frames) / AudioSegment.sampleRate
-    )
-    return AudioExport(file: file, recording: recording)
+    return AudioExport(file: file, duration: Double(frames) / AudioSegment.sampleRate)
   }
 }
 

@@ -28,7 +28,7 @@ Add these keys to the Info.plist of your app and say what your app does with the
 
 A sandboxed or hardened Mac app also needs the **Audio Input** capability.
 
-The system asks the user when they start the first recording. If a key is missing or the user refuses, the panel explains the problem and reports a ``VoiceComposerError``.
+The system asks the user when they start the first recording. If a key is missing or the user refuses, the panel explains the problem and reports a `VoiceComposerError`.
 
 ## Add the panel
 

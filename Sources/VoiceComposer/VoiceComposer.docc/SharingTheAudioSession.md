@@ -10,7 +10,7 @@ This suits apps that don't use audio themselves. Native macOS has no shared audi
 
 ## Manage audio yourself
 
-If your app has calls or its own player, use ``AudioSessionManagement/manual(_:)``. The composer asks you before every take and every start of playback:
+If your app has calls or its own player, use `AudioSessionManagement.manual(_:)`. The composer asks you before every take and every start of playback:
 
 ```swift
 configuration.audioSessionManagement = .manual { operation in
@@ -24,7 +24,7 @@ configuration.audioSessionManagement = .manual { operation in
 }
 ```
 
-Activate your session for the ``AudioOperation`` and return a new ``AudioSessionGrant``. Return `nil` to refuse, for example during a call. The panel then says that audio isn't available.
+Activate your session for the `AudioOperation` and return a new `AudioSessionGrant`. Return `nil` to refuse, for example during a call. The panel then says that audio isn't available.
 
 Both closures run on the main actor. The composer calls the release closure once for each grant, after it stops using audio.
 
@@ -34,11 +34,11 @@ Requests can overlap: if the user cancels a take and starts another, the first r
 
 For the panel, call ``VoiceComposerSession/revokeAudioAccess()``. Recording or playback stops, and the draft stays.
 
-For standalone dictation, call ``DictationSession/stop()`` to keep the last words or ``DictationSession/cancel()`` to discard the take. In either workflow, wait until your release closure is called before you use the audio session for something else.
+For standalone dictation, call `DictationSession.stop()` to keep the last words or `DictationSession.cancel()` to discard the take. In either workflow, wait until your release closure is called before you use the audio session for something else.
 
 ## What interrupts a recording
 
-The composer stops recording and reports ``VoiceComposerError/recordingInterrupted`` when:
+The composer stops recording and reports `VoiceComposerError.recordingInterrupted` when:
 
 - another app or a phone call takes over audio
 - the microphone changes, for example when a headset disconnects
@@ -47,4 +47,4 @@ The composer stops recording and reports ``VoiceComposerError/recordingInterrupt
 
 The sound recorded so far stays in the draft. The user decides whether to continue.
 
-Only one composer in the app can use audio at a time. Starting a second recording reports ``VoiceComposerError/microphoneBusy``.
+Only one composer in the app can use audio at a time. Starting a second recording reports `VoiceComposerError.microphoneBusy`.

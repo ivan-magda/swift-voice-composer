@@ -1,7 +1,11 @@
 import Foundation
 import VoiceComposerProofreading
 
-extension AudioExport: RecordingLease {}
+extension AudioExport: RecordingLease {
+  var recording: VoiceRecording {
+    VoiceRecording(fileURL: fileURL, duration: duration)
+  }
+}
 
 extension VoiceComposerSession {
   /// Creates a session without a draft.

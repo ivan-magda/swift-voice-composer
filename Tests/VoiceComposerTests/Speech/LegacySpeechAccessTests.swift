@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 struct LegacySpeechAccessTests {
   @Test(arguments: [("ru-KZ", "ru-RU"), ("en-DE", "en-US")])

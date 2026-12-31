@@ -1,6 +1,6 @@
 import Foundation
 
-enum AudioEvent: Sendable {
+package enum AudioEvent: Sendable {
   case progress(duration: TimeInterval, level: Float)
   case stopped(duration: TimeInterval, complete: Bool, error: VoiceComposerError?)
 }

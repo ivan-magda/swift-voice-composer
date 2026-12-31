@@ -1,7 +1,7 @@
 import CTinyASR
 import Foundation
 
-@testable import VoiceComposer
+@testable import VoiceComposerDictation
 
 final class TinyEngine: Sendable {
   private let model: Model

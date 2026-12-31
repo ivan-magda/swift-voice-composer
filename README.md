@@ -35,7 +35,7 @@ MessagesList()
 
 The modifier adds a panel at the bottom of your view. It handles recording, live transcription, playback and editing. Your app gets either a string or an audio file. UIKit and AppKit apps use the same panel as a native view.
 
-Already have an editor? [Dictate into it](docs/Guide.md#dictation-without-the-panel) or [proofread typed or dictated text](docs/Guide.md#proofreading-without-the-panel) without showing the panel. For proofreading alone, add just the `VoiceComposerProofreading` product. It needs no microphone or speech permissions.
+Already have an editor? Add `VoiceComposerDictation` to [dictate into it](docs/Guide.md#dictation-without-the-panel) without linking the panel. For [proofreading alone](docs/Guide.md#proofreading-without-the-panel), add `VoiceComposerProofreading`. It needs no microphone or speech permissions.
 
 ```swift
 import VoiceComposerProofreading
