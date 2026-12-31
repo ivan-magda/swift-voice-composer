@@ -23,8 +23,8 @@
     private(set) var applying = false
     /// False until the panel has been laid out on screen. Nothing moves from an unseen state.
     var presented = false
-    /// A control of the panel had focus when it was disabled or hidden.
-    var returnsFocus = false
+    /// The control that had focus before it was disabled or hidden.
+    weak var deferredFocus: NSView?
     /// Without text the whole field starts a recording, not only its microphone.
     private let startClick = NSClickGestureRecognizer()
     private var backdropTop: CGFloat = 0
@@ -122,12 +122,12 @@
 
       motion.prepare(from: previous, in: self)
 
-      let hadFocus = containsFocus
+      let focused = window?.firstResponder as? NSView
       updateControls()
       updateField(from: previous)
 
-      if hadFocus && !containsFocus {
-        returnsFocus = true
+      if let focused, focused.isDescendant(of: self), !containsFocus {
+        deferredFocus = focused
       }
 
       if previous.stage == .recording && state.showsPlayer {

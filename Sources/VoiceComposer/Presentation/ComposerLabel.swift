@@ -24,6 +24,7 @@ enum ComposerLabel: String {
   case check
   case warning
   case enhance
+  case noChanges
   case enhancing
   case cancelEnhancement
   case preparing

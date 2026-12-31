@@ -220,6 +220,7 @@ extension VoiceComposerSession {
 
   private func improve(id: UUID, text: String) {
     let configuration = state.enhancementConfiguration
+    enhancement?.cancel()
     enhancement = Task { [weak self, media] in
       let result = try? await media.improve(text, configuration: configuration)
       guard !Task.isCancelled else {
@@ -227,6 +228,14 @@ extension VoiceComposerSession {
       }
 
       self?.send(.action(.editor(.enhanced(id: id, text: result))))
+      guard self?.state.editor.unchangedRequest == id else {
+        return
+      }
+
+      try? await Task.sleep(for: .seconds(2))
+      if !Task.isCancelled {
+        self?.send(.action(.editor(.dismissNoChanges(id: id))))
+      }
     }
   }
 

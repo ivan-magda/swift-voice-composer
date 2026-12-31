@@ -11,7 +11,7 @@
         return
       }
 
-      if previous.showsRecorder && state.stage == .editing {
+      if previous.showsRecorder && state.phase == .editing {
         focus(field)
         field.scrollRangeToVisible(state.editor.selection)
         return
@@ -19,26 +19,38 @@
 
       if let responder = window.firstResponder, responder !== window {
         // A deliberate focus change still wins.
-        returnsFocus = false
+        deferredFocus = nil
         guard containsFocus else {
           return
         }
       }
 
+      // Proofreading temporarily disables the player and submit buttons.
+      guard state.phase != .enhancing else {
+        return
+      }
+
+      if previous.phase == .enhancing, let control = deferredFocus as? NSControl,
+        control.isEnabled, !control.isHiddenOrHasHiddenAncestor
+      {
+        focus(control)
+        return
+      }
+
       let enteringReview = previous.stage != .reviewing || previous.voice?.isReadable != true
-      if state.offersPlayback && (enteringReview || returnsFocus) {
+      if state.offersPlayback && (enteringReview || deferredFocus != nil) {
         focus(buttons.play)
       } else if state.stage == .recording && previous.stage != .recording {
         focus(buttons.capture)
       } else if state.stage == .idle && (previous.showsRecorder || previous.isOpening) {
         focus(buttons.capture)
-      } else if returnsFocus && field.isEditable {
+      } else if deferredFocus != nil && field.isEditable {
         focus(field)
       }
     }
 
     private func focus(_ view: NSView) {
-      returnsFocus = false
+      deferredFocus = nil
       window?.makeFirstResponder(view)
     }
 

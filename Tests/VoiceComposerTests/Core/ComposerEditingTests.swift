@@ -142,6 +142,7 @@ struct ComposerEditingTests {
     let request = try #require(state.editor.request)
 
     // when
+    state.send(.action(.editor(.openEditor(offset: 0))))
     state.input("At eight.")
     state.input("At seven.")
     state.send(.action(.editor(.enhanced(id: request, text: "Wrong"))))

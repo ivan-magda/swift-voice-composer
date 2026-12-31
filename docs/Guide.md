@@ -316,6 +316,8 @@ The default candidate set is English, Russian and Ukrainian. Automatic mode iden
 
 With `textEnhancement = .automatic` (the default), the panel offers Enhance when `configuration.defaultProofreader` is available for the proofreading language. It starts with `.onDevice`. The Apple model fixes capitalization and punctuation and removes hesitations and accidental repetitions. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
 
+While a request runs, the button shows progress and lets the user cancel. If the result is identical, the panel briefly shows “No changes made”. The recording stays in the player or the editor keeps its selection and any previous Undo. Only a change opens the editor and animates the suggestion.
+
 To share a custom proofreader with your editor, link both products and pass the same value to the panel. Update the configuration when your service's availability changes.
 
 ```swift

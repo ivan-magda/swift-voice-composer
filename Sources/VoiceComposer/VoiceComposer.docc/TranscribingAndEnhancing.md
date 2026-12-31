@@ -45,6 +45,8 @@ By default, the panel offers an Enhance button on iOS 26, macOS 26 and later, wh
 
 The panel compares the result with the original. If the model added or reordered words or changed a digit, the panel keeps the original text. This check isn't complete: a word that also appears elsewhere in the text can still be lost. The user can undo the change.
 
+With any proofreader, an identical result briefly displays “No changes made”. The player stays in place for a paused recording. In the editor the selection and previous Undo stay intact.
+
 ## Share a custom proofreader with the panel
 
 With ``TextEnhancement/automatic``, the panel uses ``VoiceComposerConfiguration/defaultProofreader``. It starts with the Apple engine. To share your own proofreader, link both products.

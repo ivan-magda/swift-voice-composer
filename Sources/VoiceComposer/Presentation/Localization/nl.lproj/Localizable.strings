@@ -22,6 +22,7 @@
 "enhance" = "Verbeter";
 "enhancing" = "Verbeteren…";
 "cancelEnhancement" = "Annuleer verbetering";
+"noChanges" = "Geen wijzigingen";
 "preparing" = "Microfoon voorbereiden…";
 "listening" = "Luisteren…";
 "recording" = "Bezig met opnemen";

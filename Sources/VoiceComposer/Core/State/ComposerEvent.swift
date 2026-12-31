@@ -50,6 +50,7 @@ enum EditorEvent {
   case returnToRecording
   case enhance
   case enhanced(id: UUID, text: String?)
+  case dismissNoChanges(id: UUID)
   case cancelEnhancement
   case revealed(id: UUID)
   case undoEnhancement

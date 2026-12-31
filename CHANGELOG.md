@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When Enhance finds no changes, the panel briefly says so and keeps the player, cursor, selection and previous Undo in place.
 - Try the optional TinyASR package in the demo with the panel or standalone editor. Choose automatic language detection or fix English, Russian or Ukrainian for the next take.
 - Only ask people to review a failed transcription when the draft contains words.
 

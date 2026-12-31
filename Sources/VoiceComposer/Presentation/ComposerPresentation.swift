@@ -100,6 +100,10 @@ extension ComposerState {
     case nil: break
     }
 
+    if editor.unchangedRequest != nil {
+      return .noChanges
+    }
+
     switch stage {
     case .preparing:
       // The field itself says so before the first take.

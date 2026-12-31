@@ -22,6 +22,7 @@
 "enhance" = "تحسين";
 "enhancing" = "يجري التحسين…";
 "cancelEnhancement" = "إلغاء التحسين";
+"noChanges" = "لم تُجرَ أي تغييرات";
 "preparing" = "يجري تجهيز الميكروفون…";
 "listening" = "يجري الاستماع…";
 "recording" = "يجري التسجيل";
