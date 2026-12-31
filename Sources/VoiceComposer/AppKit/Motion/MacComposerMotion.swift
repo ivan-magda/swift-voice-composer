@@ -170,9 +170,13 @@
 
       if !previous.canEdit && state.canEdit {
         arriving.append((buttons.edit, 0.08))
-        if previous.showsRecorder && previous.submission == nil && !buttons.enhance.isHidden {
-          nextDrop = .enhancement
-        }
+      }
+
+      // The language check can finish after the transcript is already editable.
+      if state.phase == .reviewing, previous.showsRecorder, previous.submission == nil,
+        !buttons.enhance.isHidden, !visible.contains(buttons.enhance)
+      {
+        nextDrop = .enhancement
       }
 
       if previous.phase != .enhancing && state.phase == .enhancing {

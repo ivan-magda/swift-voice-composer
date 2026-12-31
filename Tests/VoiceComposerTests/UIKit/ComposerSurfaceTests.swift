@@ -203,33 +203,6 @@
       withExtendedLifetime(fixture) {}
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aRejectedDeliveryDoesNotReplayTheEnhancementEntrance() async throws {
-      // given
-      let fixture = try PanelFixture()
-      let session = fixture.session
-      let surface = fixture.surface
-      fixture.media.offersEnhancement = true
-      session.send(.action(.capture(.start)))
-      let id = try #require(session.state.voice?.attempt)
-      session.pause()
-      session.send(.recognized(attempt: id, update: .final("At seven.")))
-      session.send(.transcriptVisible(attempt: id))
-      surface.drop.stop()
-
-      // when
-      session.send(.action(.submit(.text) { _ in throw VoiceComposerError.exportFailed }))
-      while session.phase == .submitting {
-        try await Task.sleep(for: .milliseconds(10))
-      }
-
-      // then
-      #expect(session.state.notice == .rejected)
-      #expect(!surface.actions.enhance.isHidden)
-      #expect(surface.actions.enhance.alpha == 1)
-      withExtendedLifetime(fixture) {}
-    }
-
     @Test(.timeLimit(.minutes(1)), arguments: [true, false])
     func theSymbolTakesOffOnlyAfterAcceptance(accepts: Bool) async throws {
       // given
@@ -334,6 +307,59 @@
       #expect(surface.field.contentSize.height > surface.field.bounds.height)
     }
   }
+
+  // MARK: - Proofreading
+
+  extension ComposerSurfaceTests {
+    @Test func aLanguageCheckKeepsAnExistingButtonInPlaceWithoutAcceptingTaps() throws {
+      // given
+      let fixture = try PanelFixture()
+      let button = fixture.surface.actions.enhance
+      fixture.media.offersEnhancement = true
+      fixture.panel.text = "Please send me the document."
+      try #require(!button.isHidden)
+
+      // when
+      fixture.media.proofreading = DraftProofreading()
+      fixture.panel.text = "Please send me the document tomorrow."
+      fixture.session.send(.action(.editor(.enhance)))
+
+      // then
+      #expect(!button.isHidden)
+      #expect(!button.isEnabled)
+      #expect(fixture.session.phase == .editing)
+      #expect(fixture.session.state.canSubmit(.text))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aRejectedDeliveryDoesNotReplayTheEnhancementEntrance() async throws {
+      // given
+      let fixture = try PanelFixture()
+      let session = fixture.session
+      let surface = fixture.surface
+      fixture.media.offersEnhancement = true
+      session.send(.action(.capture(.start)))
+      let id = try #require(session.state.voice?.attempt)
+      session.pause()
+      session.send(.recognized(attempt: id, update: .final("At seven.")))
+      session.send(.transcriptVisible(attempt: id))
+      surface.drop.stop()
+
+      // when
+      session.send(.action(.submit(.text) { _ in throw VoiceComposerError.exportFailed }))
+      while session.phase == .submitting {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+
+      // then
+      #expect(session.state.notice == .rejected)
+      #expect(!surface.actions.enhance.isHidden)
+      #expect(surface.actions.enhance.alpha == 1)
+      withExtendedLifetime(fixture) {}
+    }
+  }
+
+  // MARK: - Fixtures
 
   @MainActor
   struct PanelFixture {

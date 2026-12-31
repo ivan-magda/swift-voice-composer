@@ -103,7 +103,7 @@ struct DraftProofreadingTests {
     session.send(.externalText(draft))
 
     // when
-    try #require(session.offersEnhancement)
+    try #require(session.enhancementOffer == .available)
     session.send(.action(.editor(.enhance)))
     try await panel.waitFor(.editing, in: session)
 

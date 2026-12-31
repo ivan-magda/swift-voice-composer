@@ -15,6 +15,7 @@
     let edit = ComposerButton(identifier: "review")
 
     init() {
+      enhance.isHidden = true
       glyph.frame = capture.bounds
       capture.addSubview(glyph)
     }
@@ -33,9 +34,9 @@
       [capture, remove, play, submitText, submitAudio, restore, undoEnhancement, enhance, edit]
     }
 
-    func update(_ state: ComposerState, hasDelegate: Bool, offersEnhancement: Bool) {
+    func update(_ state: ComposerState, hasDelegate: Bool, enhancement: EnhancementOffer) {
       updateCapture(state)
-      updateEditing(state, offersEnhancement: offersEnhancement)
+      updateEditing(state, enhancement: enhancement)
       updateSubmission(state, hasDelegate: hasDelegate)
 
       remove.configure("trash", label: ComposerLabel.delete.title, style: .quiet)
@@ -78,7 +79,7 @@
       capture.configure(symbol, label: offer.title, style: style)
     }
 
-    private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
+    private func updateEditing(_ state: ComposerState, enhancement: EnhancementOffer) {
       restore.isHidden = !state.canReturn
       restore.configure("waveform", label: ComposerLabel.restore.title)
 
@@ -89,7 +90,12 @@
       )
 
       let busy = state.phase == .enhancing
-      enhance.isHidden = !busy && !offersEnhancement
+      // Keep the button in place between keystrokes without accepting a stale request.
+      if enhancement != .checking {
+        enhance.isHidden = !busy && enhancement != .available
+      }
+
+      enhance.isEnabled = enhancement != .checking
       enhance.configure(
         busy ? "xmark" : "sparkles",
         label: busy ? ComposerLabel.cancelEnhancement.title : ComposerLabel.enhance.title,

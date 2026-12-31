@@ -1,6 +1,12 @@
 import Combine
 import Foundation
 
+enum EnhancementOffer {
+  case hidden
+  case checking
+  case available
+}
+
 /// The draft of one document in one window.
 ///
 /// Create a session to keep a draft while its panel goes away, for example during navigation. Store
@@ -84,12 +90,22 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     }
   }
 
-  var offersEnhancement: Bool {
-    guard state.canEnhance, let configuration = enhancementConfiguration else {
-      return false
+  var enhancementOffer: EnhancementOffer {
+    guard state.canEnhance else {
+      return .hidden
     }
 
-    return media.supportsEnhancement(configuration)
+    if state.stage == .editing, media.proofreading?.isChecking == true {
+      return .checking
+    }
+
+    guard let configuration = enhancementConfiguration,
+      media.supportsEnhancement(configuration)
+    else {
+      return .hidden
+    }
+
+    return .available
   }
 
   private var enhancementConfiguration: VoiceComposerConfiguration? {
@@ -132,7 +148,7 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     while !pending.isEmpty {
       refreshExplanation()
       let next = pending.removeFirst()
-      if case .action(.editor(.enhance)) = next, !offersEnhancement {
+      if case .action(.editor(.enhance)) = next, enhancementConfiguration == nil {
         continue
       }
 

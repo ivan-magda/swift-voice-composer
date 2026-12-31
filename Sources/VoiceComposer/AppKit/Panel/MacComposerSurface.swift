@@ -325,7 +325,7 @@
       buttons.update(
         state,
         hasDelegate: owner?.delegate != nil,
-        offersEnhancement: owner?.session.offersEnhancement == true
+        enhancement: owner?.session.enhancementOffer ?? .hidden
       )
 
       status.stringValue = state.statusText ?? ""

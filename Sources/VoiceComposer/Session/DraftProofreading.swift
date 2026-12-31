@@ -23,6 +23,10 @@ final class DraftProofreading {
   private var language: ProofreadingLanguage?
   private var task: Task<Void, Never>?
 
+  var isChecking: Bool {
+    task != nil
+  }
+
   func update(_ state: ComposerState?, render: @escaping @MainActor () -> Void) {
     // Keep the decision that authorized the request until it finishes.
     if state?.phase == .enhancing || state?.phase == .submitting {
@@ -32,6 +36,7 @@ final class DraftProofreading {
     guard let state, state.canEnhance, state.configuration.proofreader?.usesDraftLanguage == true
     else {
       task?.cancel()
+      task = nil
       draft = nil
       language = nil
       return
@@ -51,6 +56,7 @@ final class DraftProofreading {
         return
       }
 
+      task = nil
       language = result
       render()
     }

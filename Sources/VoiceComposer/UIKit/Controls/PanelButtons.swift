@@ -34,6 +34,7 @@
     var showsTitles = false
 
     func install(in surface: UIView, action: @escaping (PanelRole) -> Void) {
+      enhance.isHidden = true
       for role in PanelRole.allCases {
         let button = control(for: role)
         button.frame = CGRect(
@@ -58,14 +59,14 @@
       _ state: ComposerState,
       textSize: UIContentSizeCategory,
       canReceive: Bool,
-      offersEnhancement: Bool,
+      enhancement: EnhancementOffer,
       pending: PanelButton?
     ) {
       updateAppearance(textSize)
       updateCapture(state)
       updatePlayer(state)
       updateSubmission(state, canReceive: canReceive, pending: pending)
-      updateEditing(state, offersEnhancement: offersEnhancement)
+      updateEditing(state, enhancement: enhancement)
     }
   }
 
@@ -172,7 +173,7 @@
       }
     }
 
-    private func updateEditing(_ state: ComposerState, offersEnhancement: Bool) {
+    private func updateEditing(_ state: ComposerState, enhancement: EnhancementOffer) {
       restore.isHidden = !state.canReturn
       restore.apply("waveform", label: ComposerLabel.restore.title)
 
@@ -183,7 +184,12 @@
       let label: ComposerLabel = improving ? .cancelEnhancement : .enhance
       let title: ComposerLabel = improving ? .enhancing : .enhance
 
-      enhance.isHidden = !improving && !offersEnhancement
+      // Keep the button in place between keystrokes without accepting a stale request.
+      if enhancement != .checking {
+        enhance.isHidden = !improving && enhancement != .available
+      }
+
+      enhance.isEnabled = enhancement != .checking
       enhance.apply(
         improving ? "xmark" : "sparkles",
         label: label.title,

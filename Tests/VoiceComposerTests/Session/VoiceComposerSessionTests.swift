@@ -147,6 +147,7 @@ final class MediaScript: ComposerMedia {
 
   var emit: ((ComposerEvent) -> Void)?
   var failExport = false
+  var proofreading: DraftProofreading?
   var offersEnhancement = false
   var exportCount = 0
   weak var lease: Lease?
