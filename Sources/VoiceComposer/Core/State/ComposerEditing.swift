@@ -58,7 +58,10 @@ extension ComposerState {
     notice = nil
     stage = text.isEmpty ? .idle : .editing
     draftMode = text.isEmpty ? nil : mode
-    isSpoken = isSpoken && !text.isEmpty
+    if text.isEmpty {
+      isSpoken = false
+      detectedLocale = nil
+    }
 
     if let externalText, text.isEmpty {
       self.externalText = nil
@@ -101,6 +104,7 @@ extension ComposerState {
     stage = text.isEmpty ? .idle : .editing
     draftMode = text.isEmpty ? nil : configuration.submissionMode
     isSpoken = false
+    detectedLocale = nil
     notice = nil
   }
 }
