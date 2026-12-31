@@ -1,0 +1,41 @@
+name: TinyReplay
+packages:
+  VoiceComposer:
+    path: ../..
+options:
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+settings:
+  SWIFT_VERSION: "6.0"
+  SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+  OTHER_LDFLAGS: "$(inherited) -liconv"
+targetTemplates:
+  Replay:
+    sources:
+      - Sources
+      - Vendor/TinyASRSwift/Sources/TinyASR/TinyASR.swift
+    dependencies:
+      - package: VoiceComposer
+      - framework: Vendor/TinyASRSwift/Vendor/CTinyASR.xcframework
+        embed: false
+      - sdk: Security.framework
+    scheme: {}
+targets:
+  TinyReplay:
+    templates: [Replay]
+    type: application
+    platform: iOS
+    sources:
+      - path: Assets
+        type: folder
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.tinyreplay
+      GENERATE_INFOPLIST_FILE: YES
+      TARGETED_DEVICE_FAMILY: "1"
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  TinyReplayMac:
+    templates: [Replay]
+    type: tool
+    platform: macOS
