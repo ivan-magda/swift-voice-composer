@@ -7,8 +7,7 @@
 
   @MainActor
   func makeDemoSession() -> VoiceComposerSession {
-    let slowModel = ProcessInfo.processInfo.arguments.contains("-slow-model")
-    return VoiceComposerSession(media: ScriptedMedia(hasModel: !slowModel), defaults: .standard)
+    VoiceComposerSession(media: ScriptedMedia(), defaults: .standard)
   }
 
   @MainActor
@@ -18,6 +17,11 @@
     }
 
     session.send(.action(.capture(.start)))
+  }
+
+  @MainActor
+  func pendingDemoDownload(_ session: VoiceComposerSession) -> (() -> Void)? {
+    (session.media as? ScriptedMedia)?.finishHeldDownload
   }
 
   // MARK: - Prerecorded phrases
@@ -137,15 +141,16 @@
     private var capture: Task<Void, Never>?
     private var playback: Task<Void, Never>?
 
-    private var hasModel: Bool
+    private static let manualModel =
+      CommandLine.arguments.contains("-manual-model")
+      && !CommandLine.arguments.contains("-alternate")
+
+    private var hasModel = !manualModel && !CommandLine.arguments.contains("-slow-model")
+    private(set) var finishHeldDownload: (() -> Void)?
     private var download: Task<Void, Never>?
 
     private var duration: TimeInterval {
       segments.reduce(0) { $0 + $1.duration }
-    }
-
-    init(hasModel: Bool) {
-      self.hasModel = hasModel
     }
 
     isolated deinit {
@@ -166,6 +171,12 @@
           let samples = try await phrase.read()
           try Task.checkCancellation()
           self?.begin(Take(id: id, phrase: phrase, samples: samples, transcribes: transcribes))
+
+          // The UI test controls both pause and completion, even on a slow runner.
+          if self?.finishHeldDownload != nil {
+            self?.advance(to: samples.count / Phrase.framesPerTick)
+            return
+          }
 
           let start = ContinuousClock.now
           for tick in 1...Phrase.tickLimit {
@@ -190,6 +201,11 @@
 
       active = nil
       emit?(.action(.capture(.stopped(attempt: take.id))))
+
+      if finishHeldDownload != nil {
+        emit?(.recognized(attempt: take.id, update: .downloadingModel(percent: 40)))
+      }
+
       let workspace = segments.first?.file.workspace
 
       capture = Task { [weak self, download] in
@@ -215,6 +231,7 @@
     func discard() {
       capture?.cancel()
       download?.cancel()
+      finishHeldDownload = nil
       active = nil
       stopPlayback()
       audio.discard()
@@ -247,14 +264,9 @@
     private func begin(_ take: Take) {
       active = take
 
-      let recognition: RecognitionState = hasModel ? .listening : .preparing
-      emit?(
-        .action(
-          .capture(
-            .started(attempt: take.id, recognition: take.transcribes ? recognition : .disabled)
-          )
-        )
-      )
+      let model: RecognitionState = hasModel ? .listening : .preparing
+      let recognition = take.transcribes ? model : .disabled
+      emit?(.action(.capture(.started(attempt: take.id, recognition: recognition))))
 
       if take.transcribes && !hasModel {
         downloadModel(for: take.id)
@@ -262,9 +274,24 @@
     }
 
     private func downloadModel(for id: UUID) {
+      emit?(.recognized(attempt: id, update: .downloadingModel(percent: 0)))
+
+      if Self.manualModel {
+        let (steps, completion) = AsyncStream<Void>.makeStream()
+        finishHeldDownload = { completion.finish() }
+        download = Task { [weak self] in
+          var iterator = steps.makeAsyncIterator()
+          _ = await iterator.next()
+
+          if !Task.isCancelled {
+            self?.finishDownload(for: id)
+          }
+        }
+        return
+      }
+
       download = Task { [weak self] in
         do {
-          self?.emit?(.recognized(attempt: id, update: .downloadingModel(percent: 0)))
           try await Task.sleep(for: .seconds(1.5))
 
           for percent in stride(from: 4, through: 100, by: 4) {
@@ -281,6 +308,7 @@
     }
 
     private func finishDownload(for id: UUID) {
+      finishHeldDownload = nil
       hasModel = true
       emit?(.recognized(attempt: id, update: .ready))
 

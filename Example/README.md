@@ -30,6 +30,40 @@ Open the sliders menu and choose **Standalone dictation**. This [SwiftUI example
 
 **Done** closes the sheet. The text stays in this window, separate from Chat and Notes, until you close the window.
 
+## Try TinyASR
+
+The checked-in project uses Apple Speech. For a second project with both engines, put the
+[adapter](https://github.com/ivan-magda/swift-voice-composer-tinyasr) next to this checkout
+and run these commands from `Example` with XcodeGen installed. Keep the main checkout
+directory named `swift-voice-composer` so Xcode can match it to the adapter dependency.
+While the adapter PR is open, check out its `feature/tinyasr` branch.
+
+```sh
+VOICE_COMPOSER_TINYASR_PATH=../../swift-voice-composer-tinyasr xcodegen generate -s tinyasr.yml
+open VoiceComposerTinyDemo.xcodeproj
+```
+
+Set `VOICE_COMPOSER_TINYASR_PATH` to your adapter checkout if it lives elsewhere.
+Use the same iOS or native Mac scheme as above. The optional project disables Mac Catalyst
+because the TinyASR binary has no Catalyst slice. Only the optional Mac project adds
+the outgoing network entitlement needed for the download. Automatic mode downloads
+about 39 MB and fixed mode about 35 MB on an empty cache.
+
+- **Panel** — Switch to **Use microphone** in Debug. In the sliders menu, choose
+  **Recognition → TinyASR** on an empty draft. The menu shows the maximum download size
+  before you select TinyASR. The first recording downloads any missing files and shows
+  progress. Chat and Notes keep separate settings.
+- **Standalone dictation** — Open the sheet and choose **Recognition → TinyASR** there.
+  Choose **Install TinyASR** if needed. The confirmation shows the full download size for
+  the selected mode. Both the panel and the editor reuse files already installed by the
+  other. Tap **Dictate** after installation. The sheet reports the detected language after
+  the take when available.
+
+Both start with Apple Speech. Selecting TinyASR defaults to **Auto-detect** for English,
+Russian and Ukrainian. To keep a specific language throughout a take, change
+**Speech language**. Auto-detect chooses one main language per take. In a Russian sentence,
+English names may come out in Cyrillic.
+
 ## Reproduce a scenario
 
 Pass arguments under **Edit Scheme → Run → Arguments**. For example, `-notes -native -direct -record` opens Notes with native controls and starts the prerecorded sample.
@@ -42,6 +76,7 @@ Pass arguments under **Edit Scheme → Run → Arguments**. For example, `-notes
 | `-direct`, `-audio-first`, `-text-only`, `-audio-only` | Select one submission mode |
 | `-theme accent`, `intelligence`, `aurora`, `sunset` | Select the color theme. The demo starts with `intelligence` |
 | `-slow-model` | Pretend to download a speech model during the first take, for about ten seconds |
+| `-manual-model` | In the standard demo, hold the first sample until you pause. The download stays at 40% until you choose **Sample → Finish download**. |
 | `-slow-accept` | Take two seconds to accept or reject a result |
 | `-fail-first` | Reject the first result in each document |
 | `-record` | Start the scripted sample on appearance |

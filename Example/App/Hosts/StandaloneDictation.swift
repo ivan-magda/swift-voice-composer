@@ -15,7 +15,7 @@ struct StandaloneDictation: View {
   @State private var original: String?
   @State private var notice: String?
 
-  @State private var language: Locale?
+  @State private var speech = DemoSpeech()
   @State private var availability: DictationModel.Availability?
   @State private var confirmsInstallation = false
   @State private var progress: Double?
@@ -35,15 +35,14 @@ struct StandaloneDictation: View {
         }
 
         Section {
-          Picker("Speech language", selection: $language) {
-            Text("System default").tag(nil as Locale?)
-            Text("English (US)").tag(Locale(identifier: "en-US") as Locale?)
-            Text("German (Germany)").tag(Locale(identifier: "de-DE") as Locale?)
-            Text("Russian (Russia)").tag(Locale(identifier: "ru-RU") as Locale?)
-          }
-          .disabled(original != nil || progress != nil)
+          SpeechPickers(speech: $speech, standalone: true)
+            .disabled(original != nil || progress != nil)
 
           controls
+
+          if speech.detectsLanguage, let locale = session.detectedLocale {
+            LabeledContent("Detected language", value: name(of: locale))
+          }
         } footer: {
           if let notice {
             Text(notice)
@@ -72,8 +71,9 @@ struct StandaloneDictation: View {
     #endif
     .interactiveDismissDisabled(original != nil)
     .onReceive(session.$state, perform: updateDraft)
-    .task(id: language) {
+    .task(id: speech) {
       setup?.cancel()
+      session.cancel()
       await checkModel()
     }
     .onChange(of: scenePhase) { phase in
@@ -171,15 +171,23 @@ extension StandaloneDictation {
       case nil:
         ProgressView("Checking speech model…")
       case .installed(let model), .systemManaged(let model):
+        if speech.usesTinyASR {
+          LabeledContent("Language pack", value: "Installed")
+        }
+
         Button {
           start(using: model)
         } label: {
-          Label("Dictate in \(name(of: model.locale))", systemImage: "mic.fill")
+          if speech.detectsLanguage {
+            Label("Dictate", systemImage: "mic.fill")
+          } else {
+            Label("Dictate in \(name(of: model.locale))", systemImage: "mic.fill")
+          }
         }
       case .installationRequired(let installation):
         installButton(installation)
       case .installationPending(let installation):
-        Text("The system has a pending installation for \(name(of: installation.locale)).")
+        Text("Installation pending for \(modelName(installation.locale)).")
         Button("Check again") {
           setup = Task { await checkModel(installation) }
         }
@@ -199,6 +207,10 @@ extension StandaloneDictation {
     Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
   }
 
+  private func modelName(_ locale: Locale) -> String {
+    speech.usesTinyASR ? "TinyASR" : name(of: locale)
+  }
+
   private func checkModel(_ installation: DictationModel.Installation? = nil) async {
     availability = nil
     notice = nil
@@ -207,7 +219,7 @@ extension StandaloneDictation {
     if let installation {
       status = await installation.availability()
     } else {
-      status = await DictationModel.availability(for: language ?? .current)
+      status = await DictationModel.availability(for: speech.locale, using: speech.recognition)
     }
 
     if !Task.isCancelled {
@@ -219,14 +231,24 @@ extension StandaloneDictation {
     Button {
       confirmsInstallation = true
     } label: {
-      Label("Install \(name(of: installation.locale))", systemImage: "arrow.down.circle")
+      Label("Install \(modelName(installation.locale))", systemImage: "arrow.down.circle")
     }
     .confirmationDialog("Install speech model?", isPresented: $confirmsInstallation) {
       Button("Install") {
         setup = Task { await install(installation) }
       }
     } message: {
-      Text("The system may download a model for \(name(of: installation.locale)).")
+      if speech.usesTinyASR {
+        let size = speech.detectsLanguage ? 39 : 35
+        Text(
+          """
+          Download missing files for offline dictation in English, Russian and Ukrainian. \
+          The full download is about \(size) MB.
+          """
+        )
+      } else {
+        Text("The system may download a model for \(name(of: installation.locale)).")
+      }
     }
   }
 

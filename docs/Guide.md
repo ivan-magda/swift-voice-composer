@@ -298,6 +298,20 @@ An engine that identifies a language can report it with the transcript. Read `se
 
 To implement an adapter, use `SpeechRecognition.custom` to resolve one configuration without side effects. Bind the model's status, installation and recognition functions to the same assets. Consume the mono Float stream at `audio.sampleRate` on device, report each revision as a complete replacement and return the final string after draining input. Honor cancellation and keep synchronous decoding off the main actor. The adapter receives microphone samples, so only install one you trust.
 
+### Use TinyASR
+
+Link [VoiceComposerTinyASR](https://github.com/ivan-magda/swift-voice-composer-tinyasr) alongside `VoiceComposer` or `VoiceComposerDictation`. For the panel, set `configuration.speechRecognition = .tinyASR()`. For a standalone editor, check availability first.
+
+```swift
+import VoiceComposerDictation
+import VoiceComposerTinyASR
+
+let recognition = SpeechRecognition.tinyASR(languages: ["ru", "en"])
+let availability = await DictationModel.availability(using: recognition)
+```
+
+The default candidate set is English, Russian and Ukrainian. Automatic mode identifies one language per take and can revise early words when it switches. It may transcribe English names phonetically inside a Russian sentence. Use `.tinyASR(language: "uk")` to skip detection. Fixed mode needs about 35 MB to download the first time and automatic mode needs about 39 MB. Audio stays on the device. See the [demo setup](../Example/README.md#try-tinyasr).
+
 ### Enhance text
 
 With `textEnhancement = .automatic` (the default), the panel offers Enhance when `configuration.defaultProofreader` is available for the proofreading language. It starts with `.onDevice`. The Apple model fixes capitalization and punctuation and removes hesitations and accidental repetitions. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
