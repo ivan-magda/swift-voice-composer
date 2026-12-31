@@ -61,6 +61,20 @@ let corrected = try await Proofreader.onDevice.proofread(text, locale: locale)
 - **The built-in Enhance only proofreads.** It fixes punctuation and capital letters and removes ums and repeats. If the model adds words, reorders them or changes a digit, the panel keeps your original text.
 - **No networking code and no third-party dependencies.** Text goes to another service only if you plug one in.
 
+### Optional TinyASR
+
+[VoiceComposerTinyASR](https://github.com/ivan-magda/swift-voice-composer-tinyasr) adds offline English, Russian and Ukrainian recognition on iOS, iPadOS and native macOS. The optional package downloads its models on first use. The default Apple Speech integration has no dependency on it.
+
+```swift
+import VoiceComposer
+import VoiceComposerTinyASR
+
+var configuration = VoiceComposerConfiguration()
+configuration.speechRecognition = .tinyASR()
+```
+
+The adapter detects one main language per take. To choose it yourself, use `.tinyASR(language: "ru")`. The [optional demo](Example/README.md#try-tinyasr) shows both the panel and a standalone editor.
+
 ## Get started
 
 You need Xcode 26 or later. The [changelog](CHANGELOG.md) lists what changed in each version.

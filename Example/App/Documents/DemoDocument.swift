@@ -2,6 +2,48 @@ import Combine
 import Foundation
 import VoiceComposer
 
+#if canImport(VoiceComposerTinyASR)
+  import VoiceComposerTinyASR
+#endif
+
+struct DemoSpeech: Equatable {
+  #if canImport(VoiceComposerTinyASR)
+    // Keep the last detected language when SwiftUI rebuilds the panel configuration.
+    private let automatic = SpeechRecognition.tinyASR()
+  #endif
+
+  var usesTinyASR = false
+  var appleLanguage: Locale?
+  var tinyLanguage: Locale?
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.usesTinyASR == rhs.usesTinyASR && lhs.appleLanguage == rhs.appleLanguage
+      && lhs.tinyLanguage == rhs.tinyLanguage
+  }
+
+  var locale: Locale {
+    (usesTinyASR ? tinyLanguage : appleLanguage) ?? .current
+  }
+
+  var detectsLanguage: Bool {
+    usesTinyASR && tinyLanguage == nil
+  }
+
+  var recognition: SpeechRecognition {
+    #if canImport(VoiceComposerTinyASR)
+      if usesTinyASR {
+        if let code = tinyLanguage?.language.languageCode?.identifier {
+          return .tinyASR(language: code)
+        }
+
+        return automatic
+      }
+    #endif
+
+    return .apple
+  }
+}
+
 /// Every window has separate chat and notes documents, each with its own draft.
 @MainActor
 final class DemoDocument: ObservableObject {
@@ -54,7 +96,7 @@ final class DemoDocument: ObservableObject {
   @Published private(set) var session: VoiceComposerSession
   @Published private(set) var entries: [DemoEntry] = []
   @Published var draft = ""
-  @Published var locale: Locale?
+  @Published var speech = DemoSpeech()
   @Published var controls = Controls.textFirst
   @Published var theme = Theme.intelligence
   @Published var native = false
@@ -96,7 +138,8 @@ final class DemoDocument: ObservableObject {
 
   var configuration: VoiceComposerConfiguration {
     var configuration = VoiceComposerConfiguration()
-    configuration.locale = locale ?? .current
+    configuration.locale = speech.locale
+    configuration.speechRecognition = speech.recognition
     configuration.submissionMode = controls.mode
     configuration.submitButtonStyle = showsTitles ? .titleAndIcon : .iconOnly
     configuration.theme = theme.value

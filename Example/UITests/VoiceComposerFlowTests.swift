@@ -2,6 +2,31 @@ import XCTest
 
 @MainActor
 final class VoiceComposerFlowTests: XCTestCase {
+  #if TINYASR_DEMO
+    func testTinyASRSelection() {
+      // given
+      let app = launch()
+      app.buttons["demo.options"].tap()
+      app.buttons["Standalone dictation"].tap()
+
+      // when
+      let recognition = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recognition'"))
+      recognition.firstMatch.tap()
+      app.buttons["TinyASR"].tap()
+
+      // then
+      let language = app.buttons.matching(
+        NSPredicate(format: "label BEGINSWITH 'Speech language'")
+      ).firstMatch
+      XCTAssertTrue(
+        language.label.contains("Auto-detect") || language.value as? String == "Auto-detect"
+      )
+      language.tap()
+      app.buttons["Russian"].tap()
+      XCTAssertTrue(language.label.contains("Russian") || language.value as? String == "Russian")
+    }
+  #endif
+
   func testStandaloneDictationKeepsItsDraftSeparateFromThePanel() {
     // given
     let app = launch()

@@ -60,15 +60,9 @@ struct OptionsMenu: View {
       Toggle("Button titles", isOn: $document.showsTitles)
 
       if live {
-        Menu("Speech language") {
-          Picker("Speech language", selection: $document.locale) {
-            Text("System default").tag(nil as Locale?)
-            Text("English (US)").tag(Locale(identifier: "en-US") as Locale?)
-            Text("Russian (Russia)").tag(Locale(identifier: "ru-RU") as Locale?)
-          }
-          .pickerStyle(.inline)
-        }
-        .disabled(!canConfigure || document.controls == .audioOnly)
+        SpeechPickers(speech: $document.speech, standalone: false)
+          .pickerStyle(.menu)
+          .disabled(!canConfigure || document.controls == .audioOnly)
       }
 
       #if DEBUG
@@ -82,5 +76,39 @@ struct OptionsMenu: View {
         .labelStyle(.iconOnly)
     }
     .accessibilityIdentifier("demo.options")
+  }
+}
+
+// MARK: - Speech
+
+struct SpeechPickers: View {
+  @Binding var speech: DemoSpeech
+  let standalone: Bool
+
+  var body: some View {
+    #if canImport(VoiceComposerTinyASR)
+      Picker("Recognition", selection: $speech.usesTinyASR) {
+        Text("Apple Speech").tag(false)
+        Text("TinyASR").tag(true)
+      }
+    #endif
+
+    if speech.usesTinyASR {
+      Picker("Speech language", selection: $speech.tinyLanguage) {
+        Text("Auto-detect").tag(nil as Locale?)
+        Text("English").tag(Locale(identifier: "en-US") as Locale?)
+        Text("Russian").tag(Locale(identifier: "ru-RU") as Locale?)
+        Text("Ukrainian").tag(Locale(identifier: "uk-UA") as Locale?)
+      }
+    } else {
+      Picker("Speech language", selection: $speech.appleLanguage) {
+        Text("System default").tag(nil as Locale?)
+        Text("English (US)").tag(Locale(identifier: "en-US") as Locale?)
+        if standalone {
+          Text("German (Germany)").tag(Locale(identifier: "de-DE") as Locale?)
+        }
+        Text("Russian (Russia)").tag(Locale(identifier: "ru-RU") as Locale?)
+      }
+    }
   }
 }

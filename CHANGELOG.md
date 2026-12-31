@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Try the optional TinyASR package in the demo with the panel or standalone editor. Choose automatic language detection or fix English, Russian or Ukrainian for the next take.
+
 - Choose an on-device speech engine with `configuration.speechRecognition` or `DictationModel.availability(for:using:)`. Apple Speech remains the default. Recognizers can report the language of a finished take through `DictationSession.detectedLocale`.
 
 - Link `VoiceComposerDictation` to dictate into your own editor without the panel or proofreader. Existing apps can keep importing `VoiceComposer`.

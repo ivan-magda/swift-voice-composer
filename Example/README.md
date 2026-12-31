@@ -30,6 +30,37 @@ Open the sliders menu and choose **Standalone dictation**. This [SwiftUI example
 
 **Done** closes the sheet. The text stays in this window, separate from Chat and Notes, until you close the window.
 
+## Try TinyASR
+
+The checked-in project uses Apple Speech. For a second project with both engines, put the
+[adapter](https://github.com/ivan-magda/swift-voice-composer-tinyasr) next to this checkout
+and run these commands from `Example` with XcodeGen installed. Keep the main checkout
+directory named `swift-voice-composer` so Xcode can match it to the adapter dependency.
+While the adapter PR is open, check out its `feature/tinyasr` branch.
+
+```sh
+VOICE_COMPOSER_TINYASR_PATH=../../swift-voice-composer-tinyasr xcodegen generate -s tinyasr.yml
+open VoiceComposerTinyDemo.xcodeproj
+```
+
+Set `VOICE_COMPOSER_TINYASR_PATH` to your adapter checkout if it lives elsewhere.
+Use the same iOS or native Mac scheme as above. The optional project disables Mac Catalyst
+because the TinyASR binary has no Catalyst slice. Only the optional Mac project adds
+the outgoing network entitlement needed for the download. Automatic mode downloads
+about 39 MB and fixed mode about 35 MB on an empty cache.
+
+- **Panel** — Switch to **Use microphone** in Debug. In the sliders menu, choose
+  **Recognition → TinyASR** on an empty draft. The first recording downloads any missing
+  model files and shows progress. Chat and Notes keep separate settings.
+- **Standalone dictation** — Open the sheet and choose **Recognition → TinyASR** there.
+  Choose **Install TinyASR** and confirm if needed. Once the language pack is installed,
+  tap **Dictate**. The sheet reports the detected language after the take when available.
+
+Both start with Apple Speech. Selecting TinyASR defaults to **Auto-detect** for English,
+Russian and Ukrainian. To keep a specific language throughout a take, change
+**Speech language**. Auto-detect chooses one main language per take. In a Russian sentence,
+English names may come out in Cyrillic.
+
 ## Reproduce a scenario
 
 Pass arguments under **Edit Scheme → Run → Arguments**. For example, `-notes -native -direct -record` opens Notes with native controls and starts the prerecorded sample.
