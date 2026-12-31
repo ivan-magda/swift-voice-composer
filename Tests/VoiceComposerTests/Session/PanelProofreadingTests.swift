@@ -6,7 +6,8 @@ import VoiceComposerProofreading
 
 @MainActor
 struct PanelProofreadingTests {
-  @Test func mixedTakesReturnToTheConfiguredProofreadingLanguage() throws {
+  @Test(arguments: [false, true])
+  func mixedTakesReturnToTheConfiguredProofreadingLanguage(failed: Bool) throws {
     // given
     var state = ComposerState()
     let fallback = Locale(identifier: "en-US")
@@ -23,8 +24,13 @@ struct PanelProofreadingTests {
     let second = try state.record()
     state.stop(attempt: second)
     state.readyAudio(attempt: second)
-    let ukrainian = Locale(identifier: "uk-UA")
-    state.send(.recognized(attempt: second, update: .final("Привіт", detectedLocale: ukrainian)))
+    if failed {
+      state.send(.recognized(attempt: second, update: .partial("Привіт")))
+      state.send(.recognized(attempt: second, update: .timedOut))
+    } else {
+      let ukrainian = Locale(identifier: "uk-UA")
+      state.send(.recognized(attempt: second, update: .final("Привіт", detectedLocale: ukrainian)))
+    }
 
     // then
     #expect(state.enhancementConfiguration.locale == fallback)

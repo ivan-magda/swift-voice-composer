@@ -319,6 +319,8 @@ extension ComposerState {
   }
 
   private mutating func markIncomplete(error: VoiceComposerError?) -> [ComposerEffect] {
+    detectedLocale = nil
+
     voice?.recognition = .incomplete
     voice?.missingWords = true
     return report(error)
