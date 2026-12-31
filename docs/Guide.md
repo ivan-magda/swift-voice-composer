@@ -9,6 +9,7 @@ Everything beyond the [quick start](../README.md): keeping drafts, accepting res
 - [Choose a workflow](#choose-a-workflow)
 - [Themes](#themes)
 - [Dictation without the panel](#dictation-without-the-panel)
+- [Proofreading without the panel](#proofreading-without-the-panel)
 - [Speech and enhancement](#speech-and-enhancement)
 - [Audio ownership](#audio-ownership)
 - [Tested systems](#tested-systems)
@@ -207,6 +208,63 @@ In a multiwindow app, call `stop()` when the editor’s scene enters the backgro
 
 The session shares [audio ownership](#audio-ownership) with the panel. Its `maximumDuration` defaults to 300 seconds per take. This is a ceiling, and older recognizers may stop earlier. Pass `audioSessionManagement:` to use your app's audio coordinator.
 
+## Proofreading without the panel
+
+Add the `VoiceComposerProofreading` product to your app target. It works with plain text from any editor and needs no microphone or speech permissions. You can use it without linking `VoiceComposer`.
+
+```swift
+import VoiceComposerProofreading
+
+let proofreader = Proofreader.onDevice
+let canProofread = proofreader.isAvailable(for: locale)
+```
+
+Use `canProofread` to enable a button. Check `availability(for:)` if you want to explain why it's disabled. Both checks and the request default to `Locale.current`. Dictation and proofreading support different languages, so check them independently.
+
+| Availability | What to do |
+| --- | --- |
+| `.available` | Offer proofreading. The request checks again before it starts. |
+| `.unsupportedLocale` | Offer another language. |
+| `.unsupportedSystem`, `.unsupportedDevice` | Hide the on-device option. It requires iOS or macOS 26 or later and a compatible device. |
+| `.intelligenceDisabled` | Let the user know Apple Intelligence is off. |
+| `.modelNotReady`, `.unavailable` | Check again later. |
+
+When the user asks for a correction, keep a revision ID that changes with the document, text or language. Cancel the task when the user edits or switches documents. Apply the result only to the revision you submitted.
+
+```swift
+let revision = draftRevision
+let corrected = try await proofreader.proofread(draft, locale: locale)
+
+try Task.checkCancellation()
+guard revision == draftRevision else {
+  return
+}
+
+draft = corrected
+```
+
+An unchanged result is a success. Blank input returns unchanged without calling the engine. Handle `CancellationError` quietly. For `ProofreadingError.unavailable`, check availability again. For `.textTooLong`, offer to check a shorter passage. Keep the original if generation fails (`.generationFailed`) or the result fails validation (`.invalidResult`).
+
+### Use your own service
+
+Choose a custom proofreader explicitly. The on-device engine never switches to a server. A custom engine works independently of Apple Intelligence, including on older systems. If your service sends text off the device, tell users before they opt in.
+
+```swift
+let proofreader = Proofreader.custom(
+  availability: { locale in
+    supportedLocales.contains(locale) ? .available : .unsupportedLocale
+  }
+) { text, locale in
+  try await api.proofread(text, locale: locale)
+}
+```
+
+Here `supportedLocales` is the set of locales your service accepts and `api` is your client. The closures are `@Sendable`. The optional availability check runs synchronously, so use local state and avoid network requests. It defaults to `.available`. Errors thrown by the service reach the caller.
+
+By default, custom proofreading rejects only blank responses. Pass `validation: .preserveWords` to apply the same checks as the Apple engine. These checks compare word order, digits and signs at the start of numbers. For example, “3 pm” can become “3pm” but not “3am”. The check allows a hyphen in “COVID-19” and rejects a missing minus sign in “-5”.
+
+The checks allow punctuation and capitalization changes, and removal of repeated words and hesitations in the selected language. They reject many spelling corrections, including “recieved” to “received”. They can still miss a lost negation if it appears elsewhere in the text. Review the suggestion before sending.
+
 ## Speech and enhancement
 
 The panel doesn't detect the spoken language. It uses `configuration.locale`, which defaults to `Locale.current`. Many people speak a language other than their device's: with a US English locale, Russian speech goes to the English recognizer and comes out as nonsense. If that can happen in your app, let people choose the language and set the locale before recording:
@@ -217,15 +275,24 @@ configuration.locale = Locale(identifier: "ru-RU")
 
 On version 26 and later the package checks Apple SpeechAnalyzer modules and language assets. The first time someone dictates in a language, the system may need to download a model. The panel says that it's downloading and shows the percent. Recording doesn't wait for it, and the words appear when the model is ready. Older systems use SFSpeechRecognizer with on-device recognition required. The library doesn't fall back to server recognition. Missing or failed transcription leaves audio available when allowed. Review incomplete text manually before confirming it.
 
-`textEnhancement` defaults to `.automatic`. When the Apple Foundation Models runtime and language are available, the panel offers an explicit action. It fixes capitalization and punctuation and removes hesitations and accidental repetitions. If the model adds words, reorders them or changes a digit, the panel keeps the original text and reports a failure. The check is not complete: a word that also appears elsewhere in the text can still be lost. Check names, times and negations before accepting. Use `.disabled` to remove the action or supply your own provider.
+With `textEnhancement = .automatic` (the default), the panel offers Enhance when `configuration.defaultProofreader` is available for `configuration.locale`. It starts with `.onDevice`. The Apple model fixes capitalization and punctuation and removes hesitations and accidental repetitions. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
+
+To share a custom proofreader with your editor, link both products and pass the same value to the panel. Update the configuration when your service's availability changes.
+
+```swift
+import VoiceComposer
+import VoiceComposerProofreading
+
+configuration.defaultProofreader = proofreader
+```
+
+Use `textEnhancement = .disabled` to hide Enhance. The existing `.custom` option overrides `defaultProofreader` and accepts any nonblank response. Switch back to `.automatic` to use the configured default again.
 
 ```swift
 configuration.textEnhancement = .custom { text, locale in
   try await editor.proofread(text, locale: locale)
 }
 ```
-
-The custom function receives only text and locale. If it sends content off the device, explain that to your users before they opt in.
 
 ## Audio ownership
 

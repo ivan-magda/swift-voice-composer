@@ -12,13 +12,15 @@ let package = Package(
   defaultLocalization: "en",
   platforms: [.iOS(.v16), .macOS(.v13), .macCatalyst(.v16)],
   products: [
-    .library(name: "VoiceComposer", targets: ["VoiceComposer"])
+    .library(name: "VoiceComposer", targets: ["VoiceComposer"]),
+    .library(name: "VoiceComposerProofreading", targets: ["VoiceComposerProofreading"]),
   ],
   targets: [
     .target(name: "VoiceComposerAudioIO"),
+    .target(name: "VoiceComposerProofreading", swiftSettings: swiftSettings),
     .target(
       name: "VoiceComposer",
-      dependencies: ["VoiceComposerAudioIO"],
+      dependencies: ["VoiceComposerAudioIO", "VoiceComposerProofreading"],
       resources: [
         .process("Presentation/Localization"),
         .process("Presentation/Effects/VoiceDust.metal.txt"), .process("Glow/Shaders"),
@@ -27,8 +29,13 @@ let package = Package(
       swiftSettings: swiftSettings
     ),
     .testTarget(
+      name: "VoiceComposerProofreadingTests",
+      dependencies: ["VoiceComposerProofreading"],
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
       name: "VoiceComposerTests",
-      dependencies: ["VoiceComposer", "VoiceComposerAudioIO"],
+      dependencies: ["VoiceComposer", "VoiceComposerAudioIO", "VoiceComposerProofreading"],
       swiftSettings: swiftSettings
     ),
   ]
