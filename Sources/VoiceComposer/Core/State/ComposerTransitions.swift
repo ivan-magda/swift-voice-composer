@@ -310,8 +310,8 @@ extension ComposerState {
       return markIncomplete(error: nil)
     }
 
-    recordLanguage(locale)
     voice?.fragment = text
+    recordLanguage(locale)
     let complete = voice?.missingWords == false
     voice?.recognition = complete ? .ready : .incomplete
     voice?.awaitingPresentation = complete
@@ -319,8 +319,7 @@ extension ComposerState {
   }
 
   private mutating func markIncomplete(error: VoiceComposerError?) -> [ComposerEffect] {
-    detectedLocale = nil
-
+    recordLanguage(nil)
     voice?.recognition = .incomplete
     voice?.missingWords = true
     return report(error)
