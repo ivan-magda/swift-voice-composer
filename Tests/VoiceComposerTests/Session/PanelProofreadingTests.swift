@@ -36,6 +36,30 @@ struct PanelProofreadingTests {
     #expect(state.enhancementConfiguration.locale == fallback)
   }
 
+  @Test func aSilentContinuationKeepsTheLanguageOfTheTextInTheEditor() throws {
+    // given
+    var state = ComposerState()
+    state.configuration.locale = Locale(identifier: "en-US")
+    let russian = Locale(identifier: "ru-RU")
+    let spoken = try state.record()
+    state.stop(attempt: spoken)
+    state.readyAudio(attempt: spoken)
+    state.send(.recognized(attempt: spoken, update: .final("Привет", detectedLocale: russian)))
+    state.send(.transcriptVisible(attempt: spoken))
+
+    // when
+    let silent = try state.record()
+    state.stop(attempt: silent)
+    state.readyAudio(attempt: silent)
+    state.send(.recognized(attempt: silent, update: .final("")))
+    state.send(.action(.editor(.openEditor(offset: 0))))
+
+    // then
+    #expect(state.canEnhance)
+    #expect(state.editor.text == "Привет")
+    #expect(state.enhancementConfiguration.locale == russian)
+  }
+
   @Test func automaticUsesThePanelLanguageForAvailabilityAndCorrections() async throws {
     // given
     let media = SystemMedia()

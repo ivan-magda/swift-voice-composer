@@ -288,6 +288,10 @@ extension ComposerState {
   }
 
   mutating func recordLanguage(_ locale: Locale?) {
+    guard voice?.fragment.isBlank == false else {
+      return
+    }
+
     // A mixed or unidentified draft uses the app's proofreading language.
     if voice?.prefix.isEmpty == true {
       detectedLocale = locale

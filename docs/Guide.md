@@ -294,7 +294,7 @@ func configure(_ recognizer: SpeechRecognition, locale: Locale) async {
 
 The panel uses the selected engine from the next take and can start installing its files while it records. Audio-only mode skips recognition entirely. Checking availability or starting standalone dictation never starts a download. Your app calls `install()` after consent. A missing model at start requires a new availability check. Neither workflow silently switches between a custom engine and Apple.
 
-An engine that identifies a language can report it with the transcript. Read `session.detectedLocale` when the standalone session reaches `.finished`. Cancellation and the next start clear it. The panel uses a common reported locale for Enhance. If the takes disagree or a language is unknown, it uses the configured locale.
+An engine that identifies a language can report it with the transcript. Read `session.detectedLocale` when the standalone session reaches `.finished`. Cancellation and the next start clear it. The panel uses a common reported locale for Enhance. Only takes that contribute words count. If their languages differ or a language is unknown, it uses the configured locale.
 
 To implement an adapter, use `SpeechRecognition.custom` to resolve one configuration without side effects. Bind the model's status, installation and recognition functions to the same assets. Consume the mono Float stream at `audio.sampleRate` on device, report each revision as a complete replacement and return the final string after draining input. Honor cancellation and keep synchronous decoding off the main actor. The adapter receives microphone samples, so only install one you trust.
 

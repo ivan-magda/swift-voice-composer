@@ -59,11 +59,13 @@ public enum SubmitAction: Sendable, Equatable {
 
 /// How the Enhance button improves the text.
 ///
+/// Proofreading uses the reported language when all takes that contributed words agree.
+/// Otherwise it uses ``VoiceComposerConfiguration/locale``.
+///
 /// Enhancement runs only when the user asks for it, and they can undo it. If it fails, the panel
 /// keeps the original text and reports `VoiceComposerError.enhancementFailed`.
 public enum TextEnhancement: Sendable {
-  /// Uses ``VoiceComposerConfiguration/defaultProofreader`` when it's available for
-  /// ``VoiceComposerConfiguration/locale``.
+  /// Uses ``VoiceComposerConfiguration/defaultProofreader`` when it supports the draft's language.
   ///
   /// By default, the panel uses the on-device Apple model on iOS 26, macOS 26 and later.
   /// It fixes punctuation and capital letters and removes hesitations and repetitions.
@@ -73,7 +75,7 @@ public enum TextEnhancement: Sendable {
   /// Hides the button.
   case disabled
 
-  /// Calls your function with the current text and ``VoiceComposerConfiguration/locale``.
+  /// Calls your function with the current text and the proofreading locale.
   ///
   /// The function runs off the main actor unless you isolate it. The panel shows its result
   /// without checking it for lost or added words. Throwing an error or returning blank text
