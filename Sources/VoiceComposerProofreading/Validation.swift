@@ -68,24 +68,28 @@ extension Proofreader.Validation {
     return true
   }
 
-  /// Keep signs next to digits while allowing punctuation changes like "7 30" to "7:30".
   private func signedDigits(in text: String) -> String {
     var digits = ""
-    var previous: Character?
-
-    for character in text {
-      if character.isNumber {
-        if previous == "-" || previous == "−" {
-          digits.append("-")
-        } else if previous == "+" {
-          digits.append("+")
-        }
-        digits.append(character)
+    for index in text.indices where text[index].isNumber {
+      if let sign = sign(beforeNumberIn: text[..<index]) {
+        digits.append(sign)
       }
-      previous = character
+      digits.append(text[index])
+    }
+    return digits
+  }
+
+  /// Keep the minus in "-5" but allow a hyphen in "COVID-19" or a phone number.
+  private func sign(beforeNumberIn prefix: Substring) -> Character? {
+    guard let sign = prefix.last, sign == "+" || sign == "-" || sign == "−" else {
+      return nil
     }
 
-    return digits
+    if let previous = prefix.dropLast().last, previous.isLetter || previous.isNumber {
+      return nil
+    }
+
+    return sign == "+" ? "+" : "-"
   }
 
   private func words(in text: String) -> [String] {
@@ -94,7 +98,7 @@ extension Proofreader.Validation {
 
     plain.enumerateSubstrings(in: plain.startIndex..., options: .byWords) { word, _, _, _ in
       // Keep the letters in "3pm" and "A12". The digit check alone can't distinguish 3am.
-      if let letters = word?.filter({ !$0.isNumber }), letters.contains(where: \.isLetter) {
+      if let letters = word?.filter(\.isLetter), !letters.isEmpty {
         words.append(letters)
       }
     }

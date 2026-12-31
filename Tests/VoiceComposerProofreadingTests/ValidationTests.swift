@@ -11,6 +11,10 @@ struct ValidationTests {
     ("um it costs uh twenty five dollars", "It costs twenty-five dollars."),
     ("call me at 7 30", "Call me at 7:30."),
     ("call at 3 pm", "Call at 3pm."),
+    ("i had covid 19", "I had COVID-19."),
+    ("call 555 1234", "Call 555-1234."),
+    ("ran 1500km", "Ran 1,500km."),
+    ("meet at 3.30pm", "Meet at 3:30pm."),
     ("it is -5", "It is −5."),
     ("明日七時に駅で会いましょう", "明日、七時に駅で会いましょう。"),
   ])
