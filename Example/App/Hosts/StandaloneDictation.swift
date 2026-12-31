@@ -239,7 +239,13 @@ extension StandaloneDictation {
       }
     } message: {
       if speech.usesTinyASR {
-        Text("Download the files needed for English, Russian and Ukrainian on this device.")
+        let size = speech.detectsLanguage ? 39 : 35
+        Text(
+          """
+          Download missing files for offline dictation in English, Russian and Ukrainian. \
+          The full download is about \(size) MB.
+          """
+        )
       } else {
         Text("The system may download a model for \(name(of: installation.locale)).")
       }

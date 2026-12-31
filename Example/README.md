@@ -50,11 +50,14 @@ the outgoing network entitlement needed for the download. Automatic mode downloa
 about 39 MB and fixed mode about 35 MB on an empty cache.
 
 - **Panel** — Switch to **Use microphone** in Debug. In the sliders menu, choose
-  **Recognition → TinyASR** on an empty draft. The first recording downloads any missing
-  model files and shows progress. Chat and Notes keep separate settings.
+  **Recognition → TinyASR** on an empty draft. The menu shows the maximum download size
+  before you select TinyASR. The first recording downloads any missing files and shows
+  progress. Chat and Notes keep separate settings.
 - **Standalone dictation** — Open the sheet and choose **Recognition → TinyASR** there.
-  Choose **Install TinyASR** and confirm if needed. Once the language pack is installed,
-  tap **Dictate**. The sheet reports the detected language after the take when available.
+  Choose **Install TinyASR** if needed. The confirmation shows the full download size for
+  the selected mode. Both the panel and the editor reuse files already installed by the
+  other. Tap **Dictate** after installation. The sheet reports the detected language after
+  the take when available.
 
 Both start with Apple Speech. Selecting TinyASR defaults to **Auto-detect** for English,
 Russian and Ukrainian. To keep a specific language throughout a take, change

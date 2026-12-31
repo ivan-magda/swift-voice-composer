@@ -89,7 +89,13 @@ struct SpeechPickers: View {
     #if canImport(VoiceComposerTinyASR)
       Picker("Recognition", selection: $speech.usesTinyASR) {
         Text("Apple Speech").tag(false)
-        Text("TinyASR").tag(true)
+        if standalone {
+          Text("TinyASR").tag(true)
+        } else {
+          Text("TinyASR (download up to 40 MB)")
+            .accessibilityIdentifier("TinyASR")
+            .tag(true)
+        }
       }
     #endif
 
