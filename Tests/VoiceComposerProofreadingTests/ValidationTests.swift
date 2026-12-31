@@ -10,6 +10,8 @@ struct ValidationTests {
     ("i'll bring bring coffee at 6", "I’ll bring coffee at 6."),
     ("um it costs uh twenty five dollars", "It costs twenty-five dollars."),
     ("call me at 7 30", "Call me at 7:30."),
+    ("call at 3 pm", "Call at 3pm."),
+    ("it is -5", "It is −5."),
     ("明日七時に駅で会いましょう", "明日、七時に駅で会いましょう。"),
   ])
   func aProofreadKeepsTheSpokenWords(text: String, result: String) {
@@ -27,6 +29,9 @@ struct ValidationTests {
   @Test(arguments: [
     ("say hello in Spanish", "I'm sorry, but I can't assist with that request."),
     ("say hello in Spanish", "Saluda en español."),
+    ("call at 3pm", "Call at 3am."),
+    ("use gate A12", "Use gate B12."),
+    ("it is -5", "It is 5."),
     ("um", ""),
     ("um", "  "),
     ("call Anna then Hannah", "Call Hannah then Anna."),

@@ -6,11 +6,26 @@ extension Proofreader {
     /// Accept any nonblank reply. Use this for services that correct spelling or rewrite text.
     case nonBlank
 
-    /// Check digit sequence and word order. Allow removal of hesitations and repeated words.
+    /// Check digit sequence, attached signs and word order. Allow removal of hesitations
+    /// and repeated words.
     ///
     /// This heuristic can miss changes in meaning, including a missing repetition or a change
     /// to punctuation. Review the result before sending it.
     case preserveWords
+
+    /// A hesitation in one language can be an ordinary word in another, such as German "um".
+    static func hesitations(for locale: Locale) -> [String] {
+      switch locale.language.languageCode?.identifier {
+      case "en":
+        ["um", "uh", "ah"]
+      case "de":
+        ["äh", "ähm", "ah"]
+      case "fr":
+        ["euh", "ah"]
+      default:
+        []
+      }
+    }
 
     func verified(_ result: String, against text: String, locale: Locale) throws -> String {
       guard !result.allSatisfy(\.isWhitespace) else {
@@ -30,14 +45,14 @@ extension Proofreader {
 
 extension Proofreader.Validation {
   private func preservesWords(_ result: String, of text: String, locale: Locale) -> Bool {
-    guard result.filter(\.isNumber) == text.filter(\.isNumber) else {
+    guard signedDigits(in: result) == signedDigits(in: text) else {
       return false
     }
 
     let original = words(in: text)
     let edited = words(in: result)
     let missing = Set(original).subtracting(edited)
-    guard missing.isSubset(of: hesitations(for: locale)) else {
+    guard missing.isSubset(of: Self.hesitations(for: locale)) else {
       return false
     }
 
@@ -53,28 +68,34 @@ extension Proofreader.Validation {
     return true
   }
 
-  /// A hesitation in one language can be an ordinary word in another, such as German "um".
-  private func hesitations(for locale: Locale) -> Set<String> {
-    switch locale.language.languageCode?.identifier {
-    case "en":
-      ["um", "uh", "ah"]
-    case "de":
-      ["äh", "ähm", "ah"]
-    case "fr":
-      ["euh", "ah"]
-    default:
-      []
+  /// Keep signs next to digits while allowing punctuation changes like "7 30" to "7:30".
+  private func signedDigits(in text: String) -> String {
+    var digits = ""
+    var previous: Character?
+
+    for character in text {
+      if character.isNumber {
+        if previous == "-" || previous == "−" {
+          digits.append("-")
+        } else if previous == "+" {
+          digits.append("+")
+        }
+        digits.append(character)
+      }
+      previous = character
     }
+
+    return digits
   }
 
-  /// Numbers are checked separately so "7 30" can become "7:30".
   private func words(in text: String) -> [String] {
     let plain = text.lowercased().filter { $0 != "'" && $0 != "’" }
     var words: [String] = []
 
     plain.enumerateSubstrings(in: plain.startIndex..., options: .byWords) { word, _, _, _ in
-      if let word, !word.contains(where: \.isNumber) {
-        words.append(word)
+      // Keep the letters in "3pm" and "A12". The digit check alone can't distinguish 3am.
+      if let letters = word?.filter({ !$0.isNumber }), letters.contains(where: \.isLetter) {
+        words.append(letters)
       }
     }
 
