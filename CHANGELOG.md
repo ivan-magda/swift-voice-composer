@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Proofread typed or dictated text with the standalone `VoiceComposerProofreading` product. Choose the on-device Apple model or your own service. The panel can use the same `Proofreader` through `configuration.defaultProofreader`.
+- The built-in proofreader and custom services using `.preserveWords` accept “Café-12” and equivalent minus signs between digits. They reject joining “5-3” into “53”.
 - Dictate into your own editor with `DictationSession`. Observe live revisions, stop for the final words or cancel without creating an audio file.
 - Check on-device support with `DictationModel`. On version 26 and later your app can approve installation and show progress. The existing panel still sets up speech automatically.
 - A recording that reaches its time limit after losing audio now reports the gap. Dictation keeps the words recognized from the remaining audio for review.

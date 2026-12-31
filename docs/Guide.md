@@ -261,7 +261,7 @@ let proofreader = Proofreader.custom(
 
 Here `supportedLocales` is the set of locales your service accepts and `api` is your client. The closures are `@Sendable`. The optional availability check runs synchronously, so use local state and avoid network requests. It defaults to `.available`. Errors thrown by the service reach the caller.
 
-By default, custom proofreading rejects only blank responses. Pass `validation: .preserveWords` to apply the same checks as the Apple engine. These checks compare word order, digits and signs at the start of numbers. For example, “3 pm” can become “3pm” but not “3am”. The check allows a hyphen in “COVID-19” and rejects a missing minus sign in “-5”.
+By default, custom proofreading rejects only blank responses. Pass `validation: .preserveWords` to apply the same checks as the Apple engine. These checks compare word order, digits and signs at the start of numbers. For example, “3 pm” can become “3pm” but not “3am”. The check allows hyphens in Latin identifiers such as “Café-12” and keeps the minus in “-5”. It accepts “5-3” as “5−3” but rejects joining those digits into “53”.
 
 The checks allow punctuation and capitalization changes, and removal of repeated words and hesitations in the selected language. They reject many spelling corrections, including “recieved” to “received”. They can still miss a lost negation if it appears elsewhere in the text. Review the suggestion before sending.
 

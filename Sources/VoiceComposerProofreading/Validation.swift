@@ -6,8 +6,8 @@ extension Proofreader {
     /// Accept any nonblank reply. Use this for services that correct spelling or rewrite text.
     case nonBlank
 
-    /// Check digit sequence, attached signs and word order. Allow removal of hesitations
-    /// and repeated words.
+    /// Check digits, signs and word order. Keep digit groups separated across dashes.
+    /// Allow removal of hesitations and repeated words.
     ///
     /// This heuristic can miss changes in meaning, including a missing repetition or a change
     /// to punctuation. Review the result before sending it.
@@ -41,11 +41,11 @@ extension Proofreader {
   }
 }
 
-// MARK: - Words and numbers
+// MARK: - Words
 
 extension Proofreader.Validation {
   private func preservesWords(_ result: String, of text: String, locale: Locale) -> Bool {
-    guard signedDigits(in: result) == signedDigits(in: text) else {
+    guard preservesNumbers(result, of: text) else {
       return false
     }
 
@@ -68,39 +68,6 @@ extension Proofreader.Validation {
     return true
   }
 
-  private func signedDigits(in text: String) -> String {
-    var digits = ""
-    for index in text.indices where text[index].isNumber {
-      if let sign = sign(beforeNumberIn: text[..<index]) {
-        digits.append(sign)
-      }
-      digits.append(text[index])
-    }
-    return digits
-  }
-
-  /// Keep the minus in "-5" but allow a hyphen in "COVID-19" or a phone number.
-  private func sign(beforeNumberIn prefix: Substring) -> Character? {
-    guard let sign = prefix.last, sign == "+" || sign == "-" || sign == "−" else {
-      return nil
-    }
-
-    // A mathematical minus is unambiguous. Only treat a hyphen after a letter as
-    // punctuation in ASCII identifiers. Text such as "温度-5" needs no space before a sign.
-    if sign == "−" {
-      return "-"
-    }
-
-    if let previous = prefix.dropLast().last {
-      let identifierHyphen = sign == "-" && previous.isASCII && previous.isLetter
-      if previous.isNumber || identifierHyphen {
-        return nil
-      }
-    }
-
-    return sign
-  }
-
   private func words(in text: String, locale: Locale) -> [String] {
     let plain = text.lowercased(with: locale).filter { $0 != "'" && $0 != "’" }
     var words: [String] = []
@@ -113,5 +80,90 @@ extension Proofreader.Validation {
     }
 
     return words
+  }
+}
+
+// MARK: - Numbers
+
+extension Proofreader.Validation {
+  private enum DigitPrefix {
+    case joined
+    case separated
+    case dash
+
+    case minus
+    case plus
+
+    // Spaces can become hyphens in a phone number and commas can group thousands.
+    // A dash between numbers must never disappear into a single run of digits.
+    func matches(_ other: Self) -> Bool {
+      switch (self, other) {
+      case (.dash, .minus), (.minus, .dash),
+        (.dash, .separated), (.separated, .dash),
+        (.joined, .separated), (.separated, .joined):
+        true
+      default:
+        self == other
+      }
+    }
+  }
+
+  private func preservesNumbers(_ result: String, of text: String) -> Bool {
+    let original = digits(in: text)
+    let edited = digits(in: result)
+
+    return original.elementsEqual(edited) { before, after in
+      before.digit == after.digit && before.prefix.matches(after.prefix)
+    }
+  }
+
+  private func digits(in text: String) -> [(digit: Character, prefix: DigitPrefix)] {
+    var digits: [(Character, DigitPrefix)] = []
+    var start = text.startIndex
+
+    for index in text.indices where text[index].isNumber {
+      let gap = text[start..<index]
+      let prefix = digitPrefix(in: gap, followsDigit: !digits.isEmpty)
+      digits.append((text[index], prefix))
+      start = text.index(after: index)
+    }
+
+    return digits
+  }
+
+  private func digitPrefix(in gap: Substring, followsDigit: Bool) -> DigitPrefix {
+    guard let last = gap.last else {
+      return followsDigit ? .joined : .separated
+    }
+
+    // A dash between digits can represent subtraction or a separator, as in 555-1234.
+    if followsDigit, gap == "-" || gap == "–" {
+      return .dash
+    }
+
+    // A hyphen can join a Latin identifier such as Café-12. Preserve the minus
+    // in unspaced text like 温度-5 and the explicit mathematical sign in x−5.
+    if last == "-", let previous = gap.dropLast().last,
+      previous.isLetter && String(previous).wholeMatch(of: /\p{script=Latin}/) != nil
+    {
+      return .separated
+    }
+
+    // Also recognize a spaced operator such as the minus in "5 − 3".
+    let marker: String
+    if followsDigit, last.isWhitespace {
+      marker = gap.filter { !$0.isWhitespace }
+    } else {
+      marker = String(last)
+    }
+
+    switch marker {
+    case "-", "−":
+      return .minus
+    case "+":
+      return .plus
+    default:
+      return .separated
+    }
   }
 }
