@@ -27,6 +27,7 @@ public struct Proofreader: Sendable {
     case modelNotReady
   }
 
+  package let usesDraftLanguage: Bool
   private let check: @Sendable (Locale) -> Availability
   private let perform: @Sendable (String, Locale) async throws -> String
 
@@ -34,9 +35,26 @@ public struct Proofreader: Sendable {
   /// or later. Fixes capitalization and punctuation and removes hesitations and repetitions.
   /// Both generation attempts use ``Validation/preserveWords``.
   public static let onDevice = Proofreader(
+    usesDraftLanguage: true,
     check: AppleProofreading.availability,
-    perform: AppleProofreading.proofread
+    perform: { try await AppleProofreading.proofread($0, locale: $1) }
   )
+
+  /// Check all detected languages again at request time. No single language's filler
+  /// words are safe to drop from a multilingual message.
+  package static func onDevice(for language: ProofreadingLanguage) -> Proofreader {
+    guard language.locales.count > 1 else {
+      return .onDevice
+    }
+
+    return Proofreader(
+      usesDraftLanguage: true,
+      check: { _ in language.availability(using: AppleProofreading.availability) },
+      perform: { text, _ in
+        try await AppleProofreading.proofread(text, locale: nil)
+      }
+    )
+  }
 
   /// Creates a proofreader backed by your function, independent of Apple Intelligence.
   ///
@@ -48,7 +66,7 @@ public struct Proofreader: Sendable {
     validation: Validation = .nonBlank,
     proofread: @escaping @Sendable (String, Locale) async throws -> String
   ) -> Proofreader {
-    Proofreader(check: availability) { text, locale in
+    Proofreader(usesDraftLanguage: false, check: availability) { text, locale in
       let result = try await proofread(text, locale)
       try Task.checkCancellation()
 

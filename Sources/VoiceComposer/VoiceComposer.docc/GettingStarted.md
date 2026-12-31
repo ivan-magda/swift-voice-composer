@@ -59,7 +59,7 @@ Here `outbox` stands for your own code. The recording is a temporary file, so co
 
 ## Set the language
 
-Apple Speech uses the current locale unless you set another one. A custom engine can detect the spoken language and report it for proofreading.
+Apple Speech uses the current locale unless you set another one. The built-in proofreader identifies languages from the current text. A speech engine can also report the spoken language to a custom proofreader.
 
 ```swift
 var configuration = VoiceComposerConfiguration()

@@ -14,8 +14,8 @@ extension Proofreader {
     case preserveWords
 
     /// A hesitation in one language can be an ordinary word in another, such as German "um".
-    static func hesitations(for locale: Locale) -> [String] {
-      switch locale.language.languageCode?.identifier {
+    static func hesitations(for locale: Locale?) -> [String] {
+      switch locale?.language.languageCode?.identifier {
       case "en":
         ["um", "uh", "ah"]
       case "de":
@@ -27,7 +27,7 @@ extension Proofreader {
       }
     }
 
-    func verified(_ result: String, against text: String, locale: Locale) throws -> String {
+    func verified(_ result: String, against text: String, locale: Locale?) throws -> String {
       guard !result.allSatisfy(\.isWhitespace) else {
         throw ProofreadingError.invalidResult
       }
@@ -44,7 +44,7 @@ extension Proofreader {
 // MARK: - Words
 
 extension Proofreader.Validation {
-  private func preservesWords(_ result: String, of text: String, locale: Locale) -> Bool {
+  private func preservesWords(_ result: String, of text: String, locale: Locale?) -> Bool {
     guard preservesNumbers(result, of: text) else {
       return false
     }
@@ -68,8 +68,9 @@ extension Proofreader.Validation {
     return true
   }
 
-  private func words(in text: String, locale: Locale) -> [String] {
-    let plain = text.lowercased(with: locale).filter { $0 != "'" && $0 != "’" }
+  private func words(in text: String, locale: Locale?) -> [String] {
+    let lowercase = locale.map { text.lowercased(with: $0) } ?? text.lowercased()
+    let plain = lowercase.filter { $0 != "'" && $0 != "’" }
     var words: [String] = []
 
     plain.enumerateSubstrings(in: plain.startIndex..., options: .byWords) { word, _, _, _ in

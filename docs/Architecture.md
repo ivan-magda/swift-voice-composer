@@ -53,9 +53,11 @@ An app can call `Proofreader` directly. The panel's `SystemMedia` resolves the s
 
 Each call takes plain text and a locale. The selected engine handles the request from start to finish. The Apple model can retry with a plain string response, and both attempts must pass the same checks. Custom functions can opt into those checks. The editor owns the task, the draft revision and undo. In the panel, `VoiceComposerSession` cancels the task and `ComposerState` ignores results for an old request ID.
 
+For the built-in panel engine, `DraftProofreading` identifies the current text’s languages off the main actor. It caches the result for one draft and preferred locale, cancels obsolete work and refreshes the panel when the result arrives. The same set of languages controls the offer and the request. A multilingual request checks model support for each language and skips language-specific hesitation removal in both the prompt and validation. Standalone callers continue to choose their locale.
+
 ## Standalone dictation
 
-The host owns the text field. `SpeechRecognition` resolves the requested locale to an engine and a set of assets. It defaults to Apple Speech. A custom adapter receives PCM and reports complete transcript revisions. The pipeline publishes a single terminal event with the final text and optional locale. The panel proofreads in the common locale of takes that contributed words. If any of those takes lacks a locale or the locales differ, it uses the configured locale.
+The host owns the text field. `SpeechRecognition` resolves the requested locale to an engine and a set of assets. It defaults to Apple Speech. A custom adapter receives PCM and reports complete transcript revisions. The pipeline publishes a single terminal event with the final text and optional locale. Custom proofreaders receive the common locale of takes that contributed words, falling back to the configured locale if the takes differ or lack a language.
 
 `DictationModel` pins an engine and locale to a setup request or a usable model. Only an explicit installation can request a download for this workflow. The panel keeps its own automatic setup policy.
 

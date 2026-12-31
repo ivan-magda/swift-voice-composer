@@ -147,6 +147,7 @@ final class MediaScript: ComposerMedia {
 
   var emit: ((ComposerEvent) -> Void)?
   var failExport = false
+  var proofreading: DraftProofreading?
   var offersEnhancement = false
   var exportCount = 0
   weak var lease: Lease?
@@ -194,7 +195,7 @@ final class MediaScript: ComposerMedia {
 }
 
 @MainActor
-private final class Panel: ComposerObserver {
+final class Panel: ComposerObserver {
   private let updates = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
   var errors: [VoiceComposerError] = []
 

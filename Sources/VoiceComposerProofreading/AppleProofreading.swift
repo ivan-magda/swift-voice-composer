@@ -25,7 +25,7 @@ enum AppleProofreading {
     }
   }
 
-  static func proofread(_ text: String, locale: Locale) async throws -> String {
+  static func proofread(_ text: String, locale: Locale?) async throws -> String {
     guard #available(iOS 26, macOS 26, macCatalyst 26, *) else {
       throw ProofreadingError.unavailable
     }
@@ -40,7 +40,7 @@ enum AppleProofreading {
 
   static func suggestion(
     for text: String,
-    locale: Locale,
+    locale: Locale?,
     structured: () async throws -> String,
     plain: () async throws -> String
   ) async throws -> String {
@@ -75,17 +75,30 @@ extension AppleProofreading {
 
     #if compiler(>=6.4)
       if #available(iOS 27, macOS 27, macCatalyst 27, *),
-        let failure = error as? LanguageModelError, case .contextSizeExceeded = failure
+        let failure = error as? LanguageModelError
       {
-        throw ProofreadingError.textTooLong
+        switch failure {
+        case .contextSizeExceeded:
+          throw ProofreadingError.textTooLong
+        case .unsupportedLanguageOrLocale:
+          throw ProofreadingError.unavailable
+        default:
+          break
+        }
       }
     #endif
 
     if #available(iOS 26, macOS 26, macCatalyst 26, *),
-      let failure = error as? LanguageModelSession.GenerationError,
-      case .exceededContextWindowSize = failure
+      let failure = error as? LanguageModelSession.GenerationError
     {
-      throw ProofreadingError.textTooLong
+      switch failure {
+      case .exceededContextWindowSize:
+        throw ProofreadingError.textTooLong
+      case .unsupportedLanguageOrLocale:
+        throw ProofreadingError.unavailable
+      default:
+        break
+      }
     }
   }
 }
@@ -94,7 +107,7 @@ extension AppleProofreading {
 
 extension AppleProofreading {
   @available(iOS 26, macOS 26, macCatalyst 26, *)
-  private static func structuredReply(_ text: String, locale: Locale) async throws -> String {
+  private static func structuredReply(_ text: String, locale: Locale?) async throws -> String {
     let session = LanguageModelSession(
       model: SystemLanguageModel.default,
       instructions: instructions(for: locale)
@@ -114,7 +127,7 @@ extension AppleProofreading {
   @available(iOS 26, macOS 26, macCatalyst 26, *)
   private static func plainReply(
     _ text: String,
-    locale: Locale
+    locale: Locale?
   ) async throws -> String {
     let session = LanguageModelSession(
       model: SystemLanguageModel(guardrails: .permissiveContentTransformations),
@@ -139,7 +152,7 @@ extension AppleProofreading {
       .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  private static func instructions(for locale: Locale) -> String {
+  private static func instructions(for locale: Locale?) -> String {
     let sounds = Proofreader.Validation.hesitations(for: locale)
     let removal: String
     if sounds.isEmpty {
@@ -149,9 +162,13 @@ extension AppleProofreading {
         "Remove accidental repetitions and hesitation sounds (\(sounds.joined(separator: ", ")))."
     }
 
+    let language =
+      locale.map { "The person's locale is \($0.identifier)." }
+      ?? "The message contains several languages. Keep every passage in its original language."
+
     return """
-      The person's locale is \(locale.identifier).
-      Proofread the message in its original language. Fix capitalization and punctuation.
+      \(language)
+      Proofread the entire message in place. Fix capitalization and punctuation.
       \(removal)
       Preserve every other word, name, number, time, correction and negation as written,
       in the same order. Leave uncertain wording unchanged.

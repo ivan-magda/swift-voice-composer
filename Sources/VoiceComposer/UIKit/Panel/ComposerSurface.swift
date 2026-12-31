@@ -326,7 +326,7 @@
         state,
         textSize: traitCollection.preferredContentSizeCategory,
         canReceive: owner?.delegate != nil,
-        offersEnhancement: owner?.session.offersEnhancement == true,
+        enhancement: owner?.session.enhancementOffer ?? .hidden,
         pending: state.submission == nil ? nil : submission.source
       )
 

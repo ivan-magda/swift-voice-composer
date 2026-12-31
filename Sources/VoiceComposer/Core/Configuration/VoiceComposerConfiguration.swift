@@ -59,8 +59,9 @@ public enum SubmitAction: Sendable, Equatable {
 
 /// How the Enhance button improves the text.
 ///
-/// Proofreading uses the reported language when all takes that contributed words agree.
-/// Otherwise it uses ``VoiceComposerConfiguration/locale``.
+/// The built-in engine checks the current text and requires support for every language
+/// it identifies. Custom engines receive the reported locale when the takes that added
+/// words agree. Otherwise they receive ``VoiceComposerConfiguration/locale``.
 ///
 /// Enhancement runs only when the user asks for it, and they can undo it. If it fails, the panel
 /// keeps the original text and reports `VoiceComposerError.enhancementFailed`.
@@ -122,10 +123,11 @@ public struct VoiceComposerConfiguration: Sendable {
   /// A custom recognizer may install its assets while recording. Audio-only drafts skip setup.
   public var speechRecognition: SpeechRecognition = .apple
 
-  /// The requested language of dictation and enhancement. Defaults to the current locale.
+  /// The requested dictation language. Defaults to the current locale.
   ///
-  /// Apple Speech uses this language from the next take. A recognizer that detects the
-  /// language can override it for proofreading when the whole draft shares a locale.
+  /// Apple Speech uses this language from the next take. The built-in proofreader uses
+  /// its region when the text matches the language and script. Custom proofreaders use
+  /// it as a fallback when dictation supplies no common language.
   ///
   /// The system limits how many speech languages an app can reserve. At the limit, a new language
   /// replaces another one, which may have to download again later.

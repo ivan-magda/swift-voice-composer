@@ -22,6 +22,14 @@ extension VoiceComposerSession {
 final class SystemMedia: ComposerMedia {
   var emit: ((ComposerEvent) -> Void)?
 
+  let proofreading: DraftProofreading? = {
+    guard #available(iOS 26, macOS 26, macCatalyst 26, *) else {
+      return nil
+    }
+
+    return DraftProofreading()
+  }()
+
   private let audio = DraftAudio()
   private var starting: Task<Void, Never>?
   private var playing: Task<Void, Never>?

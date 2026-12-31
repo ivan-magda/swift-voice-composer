@@ -48,6 +48,70 @@
     }
 
     @Test
+    func aDelayedEnhanceButtonArrivesOnlyOnce() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let media = try #require(fixture.session.media as? MediaScript)
+      let surface = fixture.surface
+      let button = surface.buttons.enhance
+      let drop = try #require(surface.subviews.compactMap { $0 as? ComposerDrop }.first)
+      media.offersEnhancement = false
+      try fixture.review()
+      try #require(button.isHidden)
+
+      // when
+      media.offersEnhancement = true
+      fixture.bar.render()
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      #expect(!button.isHidden)
+      #expect(drop.isHidden == NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+      drop.stop()
+
+      fixture.bar.render()
+      fixture.content.layoutSubtreeIfNeeded()
+      #expect(drop.isHidden)
+
+      fixture.session.send(.action(.submit(.text) { _ in }))
+      let id = try #require(fixture.session.state.submission)
+      fixture.session.send(.submitted(id: id, result: .rejected))
+      fixture.content.layoutSubtreeIfNeeded()
+      #expect(!button.isHidden)
+      #expect(drop.isHidden)
+    }
+
+    @Test
+    func restoringTheRecordingKeepsEnhanceInPlaceWhileCheckingTheTranscript() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let media = try #require(fixture.session.media as? MediaScript)
+      let surface = fixture.surface
+      let button = surface.buttons.enhance
+      let drop = try #require(surface.subviews.compactMap { $0 as? ComposerDrop }.first)
+      media.offersEnhancement = true
+      try fixture.review()
+      surface.buttons.edit.performClick(nil)
+      try #require(!button.isHidden)
+
+      // when
+      media.proofreading = DraftProofreading()
+      surface.buttons.restore.performClick(nil)
+      fixture.content.layoutSubtreeIfNeeded()
+      #expect(!button.isHidden)
+      #expect(!button.isEnabled)
+
+      media.proofreading = nil
+      fixture.bar.render()
+      fixture.content.layoutSubtreeIfNeeded()
+
+      // then
+      #expect(button.isEnabled)
+      #expect(!button.isHidden)
+      #expect(drop.isHidden)
+    }
+
+    @Test
     func theIdleFieldExplainsTheWaitUntilAudioArrives() throws {
       // given
       let surface = try ComposerWindow().surface
