@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Only ask people to review a failed transcription when the draft contains words.
+
+- Choose an on-device speech engine with `configuration.speechRecognition` or `DictationModel.availability(for:using:)`. Apple Speech remains the default. Recognizers can report the language of a finished take through `DictationSession.detectedLocale`.
+
 - Link `VoiceComposerDictation` to dictate into your own editor without the panel or proofreader. Existing apps can keep importing `VoiceComposer`.
 - Proofread typed or dictated text with the standalone `VoiceComposerProofreading` product. Choose the on-device Apple model or your own service. The panel can use the same `Proofreader` through `configuration.defaultProofreader`.
 - The built-in proofreader and custom services using `.preserveWords` accept “Café-12” and equivalent minus signs between digits. They reject joining “5-3” into “53”.

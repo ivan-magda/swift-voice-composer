@@ -280,8 +280,8 @@ extension ComposerState {
     case .partial(let text):
       voice?.finishPreparation()
       voice?.fragment = text
-    case .final(let text):
-      return finishRecognition(text)
+    case .final(let text, let locale):
+      return finishRecognition(text, locale: locale)
     case .failed(let text, _):
       if !text.isBlank {
         voice?.fragment = text
@@ -299,7 +299,7 @@ extension ComposerState {
     return []
   }
 
-  private mutating func finishRecognition(_ text: String) -> [ComposerEffect] {
+  private mutating func finishRecognition(_ text: String, locale: Locale?) -> [ComposerEffect] {
     guard voice?.recognition == .finalizing else {
       return []
     }
@@ -311,6 +311,7 @@ extension ComposerState {
     }
 
     voice?.fragment = text
+    recordLanguage(locale)
     let complete = voice?.missingWords == false
     voice?.recognition = complete ? .ready : .incomplete
     voice?.awaitingPresentation = complete
@@ -318,6 +319,7 @@ extension ComposerState {
   }
 
   private mutating func markIncomplete(error: VoiceComposerError?) -> [ComposerEffect] {
+    recordLanguage(nil)
     voice?.recognition = .incomplete
     voice?.missingWords = true
     return report(error)

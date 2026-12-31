@@ -106,7 +106,7 @@ extension Replay {
     for await update in updates {
       let now = ContinuousClock.now
       switch update {
-      case .partial(let text), .final(let text):
+      case .partial(let text), .final(let text, _):
         if firstWord == nil, !text.isEmpty {
           firstWord = start.duration(to: now)
         }

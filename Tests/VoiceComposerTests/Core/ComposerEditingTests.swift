@@ -4,6 +4,33 @@ import Testing
 @testable import VoiceComposer
 
 struct ComposerEditingTests {
+  @Test func clearingASpokenDraftForgetsItsLanguageEvenWhenTheNextRecognizerCannotStart() throws {
+    // given
+    var state = ComposerState()
+    state.configuration.locale = Locale(identifier: "en-US")
+    let first = try state.record()
+    state.stop(attempt: first)
+    state.readyAudio(attempt: first)
+    let russian = Locale(identifier: "ru-RU")
+    state.send(.recognized(attempt: first, update: .final("Привет", detectedLocale: russian)))
+    state.send(.transcriptVisible(attempt: first))
+    state.send(.action(.editor(.openEditor(offset: 0))))
+    state.input("")
+
+    // when
+    state.send(.action(.capture(.start)))
+    let second = try #require(state.pendingStart)
+    state.send(.action(.capture(.started(attempt: second, recognition: .incomplete))))
+    state.stop(attempt: second)
+    state.readyAudio(attempt: second)
+    state.send(.action(.editor(.openEditor(offset: 0))))
+    state.input("Hello")
+
+    // then
+    #expect(state.canEnhance)
+    #expect(state.enhancementConfiguration.locale == Locale(identifier: "en-US"))
+  }
+
   @Test func cancellationDuringRevealRestoresTheOriginalSelection() throws {
     // given
     var state = ComposerState()

@@ -4,7 +4,7 @@ package enum RecognitionUpdate {
   case downloadingModel(percent: Int)
   case ready
   case partial(String)
-  case final(String)
+  case final(String, detectedLocale: Locale? = nil)
   case failed(String, DictationError)
   case timedOut
 }
@@ -85,9 +85,9 @@ extension RecognitionAttempt {
       onUpdate(.ready)
     case .partial(let text):
       onUpdate(.partial(text))
-    case .final(let text):
+    case .final(let text, let locale):
       cancel()
-      onUpdate(.final(text))
+      onUpdate(.final(text, detectedLocale: locale))
     case .failed(let text, let error):
       cancel()
       onUpdate(.failed(text, error))

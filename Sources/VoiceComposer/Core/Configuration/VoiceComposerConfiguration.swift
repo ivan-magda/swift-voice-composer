@@ -59,11 +59,13 @@ public enum SubmitAction: Sendable, Equatable {
 
 /// How the Enhance button improves the text.
 ///
+/// Proofreading uses the reported language when all takes that contributed words agree.
+/// Otherwise it uses ``VoiceComposerConfiguration/locale``.
+///
 /// Enhancement runs only when the user asks for it, and they can undo it. If it fails, the panel
 /// keeps the original text and reports `VoiceComposerError.enhancementFailed`.
 public enum TextEnhancement: Sendable {
-  /// Uses ``VoiceComposerConfiguration/defaultProofreader`` when it's available for
-  /// ``VoiceComposerConfiguration/locale``.
+  /// Uses ``VoiceComposerConfiguration/defaultProofreader`` when it supports the draft's language.
   ///
   /// By default, the panel uses the on-device Apple model on iOS 26, macOS 26 and later.
   /// It fixes punctuation and capital letters and removes hesitations and repetitions.
@@ -73,7 +75,7 @@ public enum TextEnhancement: Sendable {
   /// Hides the button.
   case disabled
 
-  /// Calls your function with the current text and ``VoiceComposerConfiguration/locale``.
+  /// Calls your function with the current text and the proofreading locale.
   ///
   /// The function runs off the main actor unless you isolate it. The panel shows its result
   /// without checking it for lost or added words. Throwing an error or returning blank text
@@ -115,10 +117,15 @@ public struct VoiceComposerConfiguration: Sendable {
   /// Each request uses the proofreader and locale selected when the user taps Enhance.
   public var defaultProofreader: Proofreader = .onDevice
 
-  /// The language of dictation and enhancement. Defaults to the current locale.
+  /// The on-device recognizer for the next take. Defaults to Apple Speech.
   ///
-  /// The panel doesn't detect the spoken language. If people may speak a language other than their
-  /// device's, let them choose it. A change applies from the next take.
+  /// A custom recognizer may install its assets while recording. Audio-only drafts skip setup.
+  public var speechRecognition: SpeechRecognition = .apple
+
+  /// The requested language of dictation and enhancement. Defaults to the current locale.
+  ///
+  /// Apple Speech uses this language from the next take. A recognizer that detects the
+  /// language can override it for proofreading when the whole draft shares a locale.
   ///
   /// The system limits how many speech languages an app can reserve. At the limit, a new language
   /// replaces another one, which may have to download again later.

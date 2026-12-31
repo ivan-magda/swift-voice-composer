@@ -9,7 +9,7 @@ extension SpeechProgress {
     install: @Sendable () async throws -> Void
   ) async throws {
     try await ModelDownload.follow(progress, pace: pace, install: install) { percent in
-      await self.downloadingModel(percent: percent)
+      self.downloadingModel(percent: percent)
     }
 
     downloadingModel(percent: 100)

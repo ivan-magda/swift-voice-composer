@@ -4,9 +4,11 @@ How speech becomes text on the device, and how the Enhance button proofreads it.
 
 ## Choose the language
 
-The panel transcribes speech in ``VoiceComposerConfiguration/locale``, which defaults to the current locale. It doesn't detect the language: with an English locale, Russian speech comes out as nonsense. If that can happen in your app, let the user choose the language before recording.
+By default, the panel transcribes speech in ``VoiceComposerConfiguration/locale``, which defaults to the current locale. It doesn't detect the language: with an English locale, Russian speech comes out as nonsense. If that can happen in your app, let the user choose the language before recording.
 
-## How speech is transcribed
+Set ``VoiceComposerConfiguration/speechRecognition`` to use another on-device engine. It can report the detected language. The panel uses it for proofreading if every take that added words reports the same locale. Otherwise it uses your configured locale.
+
+## How Apple Speech transcribes audio
 
 | System | Engine |
 | --- | --- |
@@ -15,7 +17,7 @@ The panel transcribes speech in ``VoiceComposerConfiguration/locale``, which def
 
 The package never sends audio to a server. If the device can't transcribe the language, the panel says so and keeps recording, except in ``SubmissionMode/textOnly``.
 
-If transcription fails or takes too long, the words recognized so far stay. The user has to open the text and check it before sending it. The recording isn't affected.
+If transcription fails or takes too long, the recording stays available. If the draft has no words, the panel reports that transcription is unavailable. Otherwise, open the text and review it before sending.
 
 ## Use your own editor
 

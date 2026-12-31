@@ -6,6 +6,60 @@ import VoiceComposerProofreading
 
 @MainActor
 struct PanelProofreadingTests {
+  @Test(arguments: [false, true])
+  func mixedTakesReturnToTheConfiguredProofreadingLanguage(failed: Bool) throws {
+    // given
+    var state = ComposerState()
+    let fallback = Locale(identifier: "en-US")
+    let russian = Locale(identifier: "ru-RU")
+    state.configuration.locale = fallback
+    let first = try state.record()
+    state.stop(attempt: first)
+    state.readyAudio(attempt: first)
+    state.send(.recognized(attempt: first, update: .final("Привет", detectedLocale: russian)))
+    state.send(.transcriptVisible(attempt: first))
+    #expect(state.enhancementConfiguration.locale == russian)
+
+    // when
+    let second = try state.record()
+    state.stop(attempt: second)
+    state.readyAudio(attempt: second)
+    if failed {
+      state.send(.recognized(attempt: second, update: .partial("Привіт")))
+      state.send(.recognized(attempt: second, update: .timedOut))
+    } else {
+      let ukrainian = Locale(identifier: "uk-UA")
+      state.send(.recognized(attempt: second, update: .final("Привіт", detectedLocale: ukrainian)))
+    }
+
+    // then
+    #expect(state.enhancementConfiguration.locale == fallback)
+  }
+
+  @Test func aSilentContinuationKeepsTheLanguageOfTheTextInTheEditor() throws {
+    // given
+    var state = ComposerState()
+    state.configuration.locale = Locale(identifier: "en-US")
+    let russian = Locale(identifier: "ru-RU")
+    let spoken = try state.record()
+    state.stop(attempt: spoken)
+    state.readyAudio(attempt: spoken)
+    state.send(.recognized(attempt: spoken, update: .final("Привет", detectedLocale: russian)))
+    state.send(.transcriptVisible(attempt: spoken))
+
+    // when
+    let silent = try state.record()
+    state.stop(attempt: silent)
+    state.readyAudio(attempt: silent)
+    state.send(.recognized(attempt: silent, update: .final("")))
+    state.send(.action(.editor(.openEditor(offset: 0))))
+
+    // then
+    #expect(state.canEnhance)
+    #expect(state.editor.text == "Привет")
+    #expect(state.enhancementConfiguration.locale == russian)
+  }
+
   @Test func automaticUsesThePanelLanguageForAvailabilityAndCorrections() async throws {
     // given
     let media = SystemMedia()

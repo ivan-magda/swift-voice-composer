@@ -153,7 +153,7 @@ extension SystemMedia {
     }
 
     do {
-      return try await AppleSpeech.prepare(locale: configuration.locale)
+      return try await configuration.speechRecognition.preparePanel(locale: configuration.locale)
     } catch {
       try Task.checkCancellation()
       let denied = error as? SpeechFailure == .accessDenied

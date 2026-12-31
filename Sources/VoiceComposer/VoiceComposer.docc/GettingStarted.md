@@ -59,7 +59,7 @@ Here `outbox` stands for your own code. The recording is a temporary file, so co
 
 ## Set the language
 
-The panel doesn't detect the spoken language. It uses the current locale unless you set another one:
+Apple Speech uses the current locale unless you set another one. A custom engine can detect the spoken language and report it for proofreading.
 
 ```swift
 var configuration = VoiceComposerConfiguration()

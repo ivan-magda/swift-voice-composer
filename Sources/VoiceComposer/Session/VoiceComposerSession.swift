@@ -85,7 +85,7 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
   }
 
   var offersEnhancement: Bool {
-    state.canEnhance && media.supportsEnhancement(state.configuration)
+    state.canEnhance && media.supportsEnhancement(state.enhancementConfiguration)
   }
 
   func attach(_ panel: any ComposerObserver, configuration: VoiceComposerConfiguration) {
@@ -219,7 +219,7 @@ extension VoiceComposerSession {
   }
 
   private func improve(id: UUID, text: String) {
-    let configuration = state.configuration
+    let configuration = state.enhancementConfiguration
     enhancement = Task { [weak self, media] in
       let result = try? await media.improve(text, configuration: configuration)
       guard !Task.isCancelled else {

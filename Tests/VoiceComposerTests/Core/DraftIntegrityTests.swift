@@ -4,6 +4,39 @@ import Testing
 @testable import VoiceComposer
 
 struct DraftIntegrityTests {
+  @Test func aFailedDownloadDoesNotAskForReviewOfNonexistentText() throws {
+    // given
+    var state = ComposerState()
+    let take = try state.record()
+    state.send(.recognized(attempt: take, update: .downloadingModel(percent: 5)))
+    state.stop(attempt: take)
+    state.readyAudio(attempt: take)
+
+    // when
+    state.send(.recognized(attempt: take, update: .failed("", .installationFailed)))
+
+    // then
+    #expect(state.status == .recognitionUnavailable)
+    #expect(state.canSubmit(.audio))
+    #expect(state.canEdit)
+  }
+
+  @Test func aTimeoutStillOffersReviewWhenWordsArrived() throws {
+    // given
+    var state = ComposerState()
+    let take = try state.record()
+    state.send(.recognized(attempt: take, update: .partial("Meet me")))
+    state.stop(attempt: take)
+    state.readyAudio(attempt: take)
+
+    // when
+    state.send(.recognized(attempt: take, update: .timedOut))
+
+    // then
+    #expect(state.voice?.transcript == "Meet me")
+    #expect(state.status == .recognitionTimedOut)
+  }
+
   @Test(arguments: ["", "   "])
   func emptyAppendRequiresManualReview(suffix: String) throws {
     // given

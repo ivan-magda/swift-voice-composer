@@ -9,6 +9,56 @@ import Testing
 struct DictationSessionTests {
   private let model = DictationModel(route: .legacy(Locale(identifier: "en-US")))
 
+  @Test func aCustomRecognizerRevisesTheTextAndDeliversTheLanguageOfThisTake() async throws {
+    // given
+    let detected = Locale(identifier: "uk-UA")
+    let recognition = SpeechRecognition.custom { locale in
+      .model(
+        SpeechRecognition.Model(
+          locale: locale,
+          status: { .installed },
+          install: { _ in Issue.record("A start must not install models") },
+          transcribe: { audio, progress in
+            #expect(audio.sampleRate == 24_000)
+            for await _ in audio.samples {
+              await progress.detected(detected)
+              await progress.update("Доброго")
+            }
+
+            return "Добрий день."
+          }
+        )
+      )
+    }
+    let availability = await DictationModel.availability(using: recognition)
+    guard case .installed(let selected) = availability else {
+      Issue.record("Expected a locally installed model")
+      return
+    }
+
+    let capture = ScriptedCapture()
+    let session = DictationSession(capture: capture) { try await $0.prepare() }
+    session.start(using: selected)
+    try await waitForListening(session)
+    capture.samples?([0.5])
+    try await wait(session) { $0 == .listening("Доброго") }
+
+    // when
+    session.stop()
+    capture.event?(.stopped(duration: 1, complete: true, error: nil))
+    try await waitForEnd(session)
+
+    // then
+    #expect(session.state == .finished("Добрий день.", reason: .stopped))
+    #expect(session.detectedLocale == detected)
+
+    // when
+    session.cancel()
+
+    // then
+    #expect(session.detectedLocale == nil)
+  }
+
   @Test func stopDrainsAcceptedAudioAndReplacesThePartialText() async throws {
     // given
     let capture = ScriptedCapture()
