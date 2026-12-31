@@ -13,8 +13,7 @@ targets:
       SUPPORTS_MACCATALYST: NO
   VoiceComposerDemoMac:
     settings:
-      base:
-        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: TinyASR.entitlements
+      CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: TinyASR.entitlements
   VoiceComposerUITests:
     settings:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TINYASR_DEMO"
