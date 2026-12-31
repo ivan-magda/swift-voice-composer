@@ -22,6 +22,7 @@
 "enhance" = "ปรับปรุง";
 "enhancing" = "กำลังปรับปรุง…";
 "cancelEnhancement" = "ยกเลิกการปรับปรุง";
+"noChanges" = "ไม่มีการเปลี่ยนแปลง";
 "preparing" = "กำลังเตรียมไมโครโฟน…";
 "listening" = "กำลังฟัง…";
 "recording" = "กำลังอัดเสียง";

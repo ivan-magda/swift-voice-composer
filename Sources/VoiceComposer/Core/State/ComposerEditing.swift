@@ -1,22 +1,65 @@
 import Foundation
 
+extension ComposerState {
+  mutating func handleEditor(_ event: EditorEvent) -> [ComposerEffect] {
+    switch event {
+    case .openEditor(let offset):
+      return openEditor(at: offset)
+    case .edit(let text, let selection, let composing):
+      return edit(text, selection: selection, composing: composing)
+    case .returnToRecording:
+      return returnToRecording()
+    case .undoEnhancement:
+      undoEnhancement()
+    case .enhance:
+      return enhance()
+    case .enhanced(let id, let result):
+      return applyEnhancement(id: id, result: result)
+    case .dismissNoChanges(let id):
+      if editor.unchangedRequest == id {
+        editor.unchangedRequest = nil
+      }
+    case .cancelEnhancement:
+      editor.request = nil
+      editor.reveal = nil
+      return [.cancelEnhancement]
+    case .revealed(let id):
+      editor.finishReveal(id: id)
+    }
+
+    return []
+  }
+}
+
 // MARK: - Text and selection
 
 extension ComposerState {
-  mutating func openEditor(at offset: Int) -> [ComposerEffect] {
+  private mutating func returnToRecording() -> [ComposerEffect] {
+    guard canReturn else {
+      return []
+    }
+
+    editor = EditorState()
+    stage = .reviewing
+    notice = nil
+    return [.cancelEnhancement]
+  }
+
+  private mutating func openEditor(at offset: Int) -> [ComposerEffect] {
     guard canEdit, let voice else {
       return []
     }
 
+    let cancel: [ComposerEffect] = editor.request == nil ? [] : [.cancelEnhancement]
     let text = voice.transcript
     let cursor = max(0, min(offset, text.utf16.count))
     editor = EditorState(text: text, selection: NSRange(location: cursor, length: 0))
     stage = .editing
     notice = nil
-    return stopPlayback()
+    return cancel + stopPlayback()
   }
 
-  mutating func edit(
+  private mutating func edit(
     _ text: String,
     selection: NSRange,
     composing: Bool
@@ -36,6 +79,7 @@ extension ComposerState {
       return []
     }
 
+    editor.unchangedRequest = nil
     var effects: [ComposerEffect] = []
     if editor.request != nil || editor.reveal != nil {
       editor.request = nil
@@ -112,7 +156,7 @@ extension ComposerState {
 // MARK: - Suggestions
 
 extension ComposerState {
-  mutating func undoEnhancement() {
+  private mutating func undoEnhancement() {
     guard canUndoEnhancement, let original = editor.beforeEnhancement else {
       return
     }
@@ -121,19 +165,19 @@ extension ComposerState {
     notice = nil
   }
 
-  mutating func enhance() -> [ComposerEffect] {
+  private mutating func enhance() -> [ComposerEffect] {
     guard canEnhance else {
       return []
     }
 
-    let effects = openEditor(at: 0)
     let id = UUID()
     editor.request = id
+    editor.unchangedRequest = nil
     notice = nil
-    return effects + [.enhance(id: id, text: editor.text)]
+    return stopPlayback() + [.enhance(id: id, text: draftText)]
   }
 
-  mutating func applyEnhancement(id: UUID, result: String?) -> [ComposerEffect] {
+  private mutating func applyEnhancement(id: UUID, result: String?) -> [ComposerEffect] {
     guard editor.request == id else {
       return []
     }
@@ -143,8 +187,14 @@ extension ComposerState {
       return report(.enhancementFailed)
     }
 
+    if result == draftText {
+      editor.unchangedRequest = id
+      return []
+    }
+
+    let effects = openEditor(at: 0)
     editor.reveal = Suggestion(id: id, text: result)
-    return []
+    return effects
   }
 }
 

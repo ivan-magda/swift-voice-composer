@@ -22,6 +22,7 @@
 "enhance" = "改善";
 "enhancing" = "改善中…";
 "cancelEnhancement" = "改善をキャンセル";
+"noChanges" = "変更はありません";
 "preparing" = "マイクを準備中…";
 "listening" = "聞き取り中…";
 "recording" = "録音中";

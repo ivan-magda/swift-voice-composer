@@ -82,7 +82,8 @@ stateDiagram-v2
     reviewing --> editing: Edit the transcript
     reviewing --> enhancing: Enhance
     editing --> enhancing: Enhance
-    enhancing --> editing: Done, cancelled or failed
+    enhancing --> reviewing: No edit to the paused recording
+    enhancing --> editing: Suggestion or return to existing editor
     editing --> reviewing: Restore the recording
     editing --> idle: Clear the text
     reviewing --> submitting: Confirm text or audio
@@ -92,6 +93,7 @@ stateDiagram-v2
 ```
 
 - **Deleting** a draft returns to `idle` from any state except `submitting`. The diagram leaves it out.
+- Enhance keeps the original stage while the request runs. Only a changed result enters the editor for a reveal. An identical result briefly sets a neutral status keyed to the request, so an earlier timer cannot dismiss newer feedback.
 - **`enhancing` and `submitting`** are layered over the stored stage. A rejected draft stays in `reviewing` or `editing`, wherever it was confirmed.
 - **Text and audio become ready separately.** `reviewing` starts when capture stops, while the last words may still be on their way.
 - **The recording can be restored** only until the first committed edit.

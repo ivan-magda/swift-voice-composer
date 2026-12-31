@@ -22,6 +22,7 @@
 "enhance" = "润色";
 "enhancing" = "正在润色…";
 "cancelEnhancement" = "取消润色";
+"noChanges" = "未作更改";
 "preparing" = "正在准备麦克风…";
 "listening" = "正在聆听…";
 "recording" = "正在录音";

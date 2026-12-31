@@ -22,6 +22,7 @@
 "enhance" = "다듬기";
 "enhancing" = "다듬는 중…";
 "cancelEnhancement" = "다듬기 취소";
+"noChanges" = "변경 사항 없음";
 "preparing" = "마이크 준비 중…";
 "listening" = "듣는 중…";
 "recording" = "녹음 중";

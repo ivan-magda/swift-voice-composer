@@ -4,13 +4,7 @@ extension ComposerState {
   mutating func transition(_ event: ComposerEvent) -> [ComposerEffect] {
     switch event {
     case .configure(let value):
-      configuration = value
-      if !allowsText {
-        editor.isComposing = false
-      }
-
-      applyDeferredText()
-      return []
+      return configure(value)
     case .externalText(let text):
       return receiveExternalText(text)
     case .submitted(let id, let result):
@@ -32,6 +26,23 @@ extension ComposerState {
 
       return handleAction(action)
     }
+  }
+
+  private mutating func configure(_ value: VoiceComposerConfiguration) -> [ComposerEffect] {
+    configuration = value
+    if allowsText {
+      applyDeferredText()
+      return []
+    }
+
+    editor.isComposing = false
+    editor.unchangedRequest = nil
+    guard editor.request != nil else {
+      return []
+    }
+
+    editor.request = nil
+    return [.cancelEnhancement]
   }
 }
 
@@ -106,40 +117,6 @@ extension ComposerState {
 
     return []
   }
-
-  private mutating func handleEditor(_ event: EditorEvent) -> [ComposerEffect] {
-    switch event {
-    case .openEditor(let offset):
-      return openEditor(at: offset)
-    case .edit(let text, let selection, let composing):
-      return edit(text, selection: selection, composing: composing)
-    case .returnToRecording:
-      guard canReturn else {
-        return []
-      }
-
-      editor = EditorState()
-      stage = .reviewing
-      notice = nil
-      return [.cancelEnhancement]
-    case .undoEnhancement:
-      undoEnhancement()
-    case .enhance:
-      return enhance()
-    case .enhanced(let id, let result):
-      return applyEnhancement(id: id, result: result)
-    case .cancelEnhancement:
-      editor.request = nil
-      editor.reveal = nil
-      return [.cancelEnhancement]
-    case .revealed(let id):
-      if editor.reveal?.id == id {
-        editor.finishReveal()
-      }
-    }
-
-    return []
-  }
 }
 
 // MARK: - Capture
@@ -155,6 +132,7 @@ extension ComposerState {
       draftMode = configuration.submissionMode
     }
 
+    editor.unchangedRequest = nil
     pendingStart = id
     stage = .preparing
     notice = nil
@@ -338,10 +316,12 @@ extension ComposerState {
     }
 
     let id = UUID()
-    let text = stage == .editing ? editor.text : voice?.transcript
+    editor.unchangedRequest = nil
     submission = id
     notice = nil
-    return stopPlayback() + [.submit(id: id, text: format == .text ? text : nil, handler: handler)]
+    return stopPlayback() + [
+      .submit(id: id, text: format == .text ? draftText : nil, handler: handler)
+    ]
   }
 
   private mutating func finishSubmission(
@@ -381,6 +361,7 @@ extension ComposerState {
 
   private mutating func detach() -> [ComposerEffect] {
     editor.request = nil
+    editor.unchangedRequest = nil
     editor.finishReveal()
     editor.isComposing = false
     applyDeferredText()
@@ -393,6 +374,7 @@ extension ComposerState {
       return []
     }
 
+    editor.unchangedRequest = nil
     notice = .failure(error)
     return [.report(error)]
   }

@@ -242,7 +242,6 @@
 
     private func updateField(from previous: ComposerState) {
       let recording = state.showsRecorder
-      let enteringEditor = previous.showsRecorder && state.stage == .editing
       let editable = !recording && !state.isOpening && state.allowsText
 
       if !state.editor.isComposing && field.markedTextRange != nil {
@@ -276,7 +275,8 @@
         )
       }
 
-      focusAfterLayout = enteringEditor && state.editor.request == nil
+      // Only opening the transcript by hand should bring up the keyboard.
+      focusAfterLayout = previous.showsRecorder && state.phase == .editing
       updatePrompt(from: previous)
       bubble.isHidden = !state.showsCard
       startTap.isEnabled = state.mode == .audioOnly && state.canStart

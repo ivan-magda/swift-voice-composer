@@ -22,6 +22,7 @@
 "enhance" = "潤飾";
 "enhancing" = "正在潤飾⋯";
 "cancelEnhancement" = "取消潤飾";
+"noChanges" = "未做任何更改";
 "preparing" = "正在準備麥克風⋯";
 "listening" = "正在聆聽⋯";
 "recording" = "正在錄音";

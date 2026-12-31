@@ -183,6 +183,75 @@
     }
   }
 
+  // MARK: - Proofreading
+
+  extension KeyboardFocusTests {
+    @Test
+    func unchangedTranscriptReturnsFocusToThePlayhead() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let surface = fixture.surface
+      let session = fixture.session
+      try fixture.review()
+      fixture.window.makeFirstResponder(surface.track)
+      try #require(fixture.window.firstResponder === surface.track)
+
+      // when
+      session.send(.action(.editor(.enhance)))
+      let id = try #require(session.state.editor.request)
+      #expect(!surface.playback.isHidden)
+      #expect(!surface.track.isEnabled)
+      #expect(!surface.buttons.enhance.isHidden)
+      session.send(.action(.editor(.enhanced(id: id, text: "Meet me at seven."))))
+
+      // then
+      #expect(fixture.window.firstResponder === surface.track)
+      #expect(surface.track.isEnabled)
+      #expect(!surface.field.isEditable)
+      #expect(!surface.status.isHidden)
+    }
+
+    @Test
+    func unchangedTextKeepsTheEditorSelection() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let field = fixture.surface.field
+      let session = fixture.session
+      fixture.bar.text = "At seven."
+      fixture.window.makeFirstResponder(field)
+      field.setSelectedRange(NSRange(location: 3, length: 5))
+
+      // when
+      session.send(.action(.editor(.enhance)))
+      let id = try #require(session.state.editor.request)
+      session.send(.action(.editor(.enhanced(id: id, text: "At seven."))))
+
+      // then
+      #expect(fixture.window.firstResponder === field)
+      #expect(field.selectedRange() == NSRange(location: 3, length: 5))
+      #expect(!fixture.surface.status.isHidden)
+    }
+
+    @Test
+    func aSuggestionRespectsFocusMovedToTheDocument() throws {
+      // given
+      let fixture = try ComposerWindow()
+      let document = addDocument(to: fixture)
+      let session = fixture.session
+      try fixture.review()
+      session.send(.action(.editor(.enhance)))
+      let id = try #require(session.state.editor.request)
+
+      // when
+      fixture.window.makeFirstResponder(document)
+      session.send(.action(.editor(.enhanced(id: id, text: "Meet me at 7."))))
+
+      // then
+      #expect(fixture.window.firstResponder === document)
+      #expect(fixture.surface.field.string == "Meet me at 7.")
+    }
+  }
+
   // MARK: - Host
 
   extension KeyboardFocusTests {

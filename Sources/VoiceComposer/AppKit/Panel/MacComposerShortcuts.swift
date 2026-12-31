@@ -8,7 +8,7 @@
   extension ComposerSurface {
     /// A control that was disabled under the focus has not given it away.
     private var ownsFocus: Bool {
-      containsFocus || (returnsFocus && window?.firstResponder === window)
+      containsFocus || (deferredFocus != nil && window?.firstResponder === window)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

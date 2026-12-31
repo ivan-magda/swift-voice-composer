@@ -22,6 +22,7 @@
 "enhance" = "Покращити";
 "enhancing" = "Покращення…";
 "cancelEnhancement" = "Скасувати покращення";
+"noChanges" = "Змін немає";
 "preparing" = "Підготовка мікрофона…";
 "listening" = "Слухання…";
 "recording" = "Триває запис";

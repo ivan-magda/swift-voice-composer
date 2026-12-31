@@ -22,6 +22,7 @@
 "enhance" = "Ulepsz";
 "enhancing" = "Ulepszam…";
 "cancelEnhancement" = "Anuluj ulepszanie";
+"noChanges" = "Bez zmian";
 "preparing" = "Przygotowuję mikrofon…";
 "listening" = "Słucham…";
 "recording" = "Trwa nagrywanie";

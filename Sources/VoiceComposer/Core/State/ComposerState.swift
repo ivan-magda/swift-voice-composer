@@ -104,6 +104,7 @@ struct EditorState {
   var selection = NSRange(location: 0, length: 0)
   var isComposing = false
   var request: UUID?
+  var unchangedRequest: UUID?
   var reveal: Suggestion?
   var beforeEnhancement: TextRevision?
 
@@ -111,15 +112,12 @@ struct EditorState {
     reveal?.text ?? text
   }
 
-  mutating func finishReveal() {
-    guard let reveal else {
+  mutating func finishReveal(id: UUID? = nil) {
+    guard let reveal, id == nil || reveal.id == id else {
       return
     }
 
-    if text != reveal.text {
-      beforeEnhancement = TextRevision(text: text, selection: selection)
-    }
-
+    beforeEnhancement = TextRevision(text: text, selection: selection)
     text = reveal.text
     selection = NSRange(location: text.utf16.count, length: 0)
     self.reveal = nil
@@ -204,11 +202,15 @@ struct ComposerState {
   }
 
   var canEdit: Bool {
-    guard allowsText, phase == .reviewing, let voice else {
+    guard allowsText, stage == .reviewing, submission == nil, let voice else {
       return false
     }
 
     return !voice.recognition.isPending && !voice.awaitingPresentation
+  }
+
+  var draftText: String {
+    stage == .reviewing ? voice?.transcript ?? "" : editor.text
   }
 
   var canEnhance: Bool {

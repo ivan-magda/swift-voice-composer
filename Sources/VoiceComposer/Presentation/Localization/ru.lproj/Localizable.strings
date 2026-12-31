@@ -22,6 +22,7 @@
 "enhance" = "Улучшить";
 "enhancing" = "Улучшаем…";
 "cancelEnhancement" = "Отменить улучшение";
+"noChanges" = "Изменений нет";
 "preparing" = "Готовим микрофон…";
 "listening" = "Слушаем…";
 "recording" = "Идёт запись";

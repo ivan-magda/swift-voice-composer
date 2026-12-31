@@ -22,6 +22,7 @@
 "enhance" = "İyileştir";
 "enhancing" = "İyileştiriliyor…";
 "cancelEnhancement" = "İyileştirmekten vazgeç";
+"noChanges" = "Değişiklik yapılmadı";
 "preparing" = "Mikrofon hazırlanıyor…";
 "listening" = "Dinliyor…";
 "recording" = "Kayıt yapılıyor";

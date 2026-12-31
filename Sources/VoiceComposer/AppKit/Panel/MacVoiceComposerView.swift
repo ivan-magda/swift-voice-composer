@@ -164,7 +164,7 @@
     func relinquishPanel() {
       commitInput()
       surface.presented = false
-      surface.returnsFocus = false
+      surface.deferredFocus = nil
       surface.field.cancelReveal()
       if let responder = window?.firstResponder as? NSView, responder.isDescendant(of: surface) {
         window?.makeFirstResponder(nil)
