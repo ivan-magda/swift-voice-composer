@@ -36,7 +36,7 @@ The checked-in project uses Apple Speech. For a second project with both engines
 [adapter](https://github.com/ivan-magda/swift-voice-composer-tinyasr) next to this checkout
 and run these commands from `Example` with XcodeGen installed. Keep the main checkout
 directory named `swift-voice-composer` so Xcode can match it to the adapter dependency.
-While the adapter PR is open, check out its `feature/tinyasr` branch.
+For VoiceComposer 1.3.0, use version 0.1.0 of the adapter.
 
 ```sh
 VOICE_COMPOSER_TINYASR_PATH=../../swift-voice-composer-tinyasr xcodegen generate -s tinyasr.yml

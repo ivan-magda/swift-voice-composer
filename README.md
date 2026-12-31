@@ -83,7 +83,7 @@ You need Xcode 26 or later. The [changelog](CHANGELOG.md) lists what changed in 
 
    ```swift
    // In the package dependencies:
-   .package(url: "https://github.com/ivan-magda/swift-voice-composer", from: "1.0.0")
+   .package(url: "https://github.com/ivan-magda/swift-voice-composer", from: "1.3.0")
 
    // In your target's dependencies:
    .product(name: "VoiceComposer", package: "swift-voice-composer")

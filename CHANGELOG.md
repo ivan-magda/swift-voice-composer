@@ -1,19 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-31)
 
-- The built-in Enhance button checks the current draft after dictation and edits. It appears when the on-device model supports every identified language. Custom proofreaders keep their own availability rules.
+### Dictation and proofreading in your own editor
+
+- Link `VoiceComposerDictation` to dictate into a field you control. `DictationSession` gives you live text and the final words without creating a recording file. Existing apps can keep importing `VoiceComposer`.
+- Check on-device support with `DictationModel`. On iOS and macOS 26 and later, your app can approve model installation and show progress. The panel still handles setup automatically.
+- Link `VoiceComposerProofreading` to proofread typed or dictated text with the on-device Apple model or your own service. The panel can use the same `Proofreader` through `configuration.defaultProofreader`.
+
+### Speech recognition
+
+- Choose a speech engine with `configuration.speechRecognition` or `DictationModel.availability(for:using:)`. Apple Speech remains the default. A recognizer can report the language of a finished take through `DictationSession.detectedLocale`.
+- Try the separate [VoiceComposerTinyASR](https://github.com/ivan-magda/swift-voice-composer-tinyasr) package in the demo. Choose English, Russian or Ukrainian, or let TinyASR detect the main language of each take.
+
+### Drafts and corrections
+
+- The built-in Enhance button checks the current text after dictation and edits. It appears when the on-device model is available for every language identified in the draft. Custom proofreaders keep their own availability rules.
 - When Enhance finds no changes, the panel briefly says so and keeps the player, cursor, selection and previous Undo in place.
-- Try the optional TinyASR package in the demo with the panel or standalone editor. Choose automatic language detection or fix English, Russian or Ukrainian for the next take.
-- Only ask people to review a failed transcription when the draft contains words.
-
-- Choose an on-device speech engine with `configuration.speechRecognition` or `DictationModel.availability(for:using:)`. Apple Speech remains the default. Recognizers can report the language of a finished take through `DictationSession.detectedLocale`.
-
-- Link `VoiceComposerDictation` to dictate into your own editor without the panel or proofreader. Existing apps can keep importing `VoiceComposer`.
-- Proofread typed or dictated text with the standalone `VoiceComposerProofreading` product. Choose the on-device Apple model or your own service. The panel can use the same `Proofreader` through `configuration.defaultProofreader`.
 - The built-in proofreader and custom services using `.preserveWords` accept “Café-12” and equivalent minus signs between digits. They reject joining “5-3” into “53”.
-- Dictate into your own editor with `DictationSession`. Observe live revisions, stop for the final words or cancel without creating an audio file.
-- Check on-device support with `DictationModel`. On version 26 and later your app can approve installation and show progress. The existing panel still sets up speech automatically.
+- The panel only asks people to review a failed transcription when the draft contains words.
 - A recording that reaches its time limit after losing audio now reports the gap. Dictation keeps the words recognized from the remaining audio for review.
 
 ## 1.2.0 (2026-12-27)
