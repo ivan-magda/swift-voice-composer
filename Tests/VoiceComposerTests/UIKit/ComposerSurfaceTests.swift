@@ -326,7 +326,8 @@
 
       // then
       #expect(!button.isHidden)
-      #expect(!button.isEnabled)
+      #expect(!button.isUserInteractionEnabled)
+      #expect(button.accessibilityTraits.contains(.notEnabled))
       #expect(fixture.session.phase == .editing)
       #expect(fixture.session.state.canSubmit(.text))
     }

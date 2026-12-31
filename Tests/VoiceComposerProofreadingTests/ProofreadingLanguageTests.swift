@@ -5,6 +5,12 @@ import Testing
 
 struct ProofreadingLanguageTests {
   @Test(arguments: [
+    ("No problem. I can do that for you tomorrow.", "en-US", "en-US"),
+    ("In general, I agree with your plan.", "en-US", "en-US"),
+    ("We need eggs, some bread, orange juice, and olive oil.", "en-US", "en-US"),
+    ("Vielen Dank.", "en-US", "de"),
+    ("iOS SDK と API を更新しました。", "ja-JP", "ja-JP"),
+    ("我用 iOS SDK 和 REST API 写了一个应用。", "zh-CN", "zh-CN"),
     ("I will ask Иван Петров to review the pull request on GitHub.", "en-GB", "en-GB"),
     ("Я использую SwiftUI и GitHub для работы каждый день.", "en-US", "ru"),
     ("Ми зустрінемося завтра вранці біля нашого офісу.", "en-US", "uk"),
@@ -59,6 +65,8 @@ struct ProofreadingLanguageTests {
     ),
     ("I will send you the document after our meeting давай обсудим завтра", "en-US", "ru"),
     ("The meeting is scheduled for tomorrow at six. Так, хорошо, спасибо.", "en-US", "ru"),
+    ("Please call me tomorrow Я НЕ БУДУ ТАМ", "en-US", "ru"),
+    ("Please send me the document. Vielen Dank.", "en-US", "de"),
     ("I will be there in the morning, mañana te llamo por teléfono.", "en-US", "es"),
     ("Wir treffen uns um 10 Uhr. Please remember to bring the form tomorrow.", "de", "en-US"),
   ])

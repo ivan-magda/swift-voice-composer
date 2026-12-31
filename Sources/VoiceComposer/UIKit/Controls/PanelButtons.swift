@@ -189,7 +189,7 @@
         enhance.isHidden = !improving && enhancement != .available
       }
 
-      enhance.isEnabled = enhancement != .checking
+      enhance.isPending = enhancement == .checking
       enhance.apply(
         improving ? "xmark" : "sparkles",
         label: label.title,

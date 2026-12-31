@@ -17,11 +17,29 @@ package struct ProofreadingLanguage: Equatable, Sendable {
   }
 
   package static func resolve(_ text: String, preferred: Locale) -> Self? {
-    let recognizer = NLLanguageRecognizer()
-    var locales: [Locale] = []
+    var samples = Samples()
+    let tagger = NLTagger(tagSchemes: [.script])
 
-    for phrase in phrases(in: text) {
-      guard !Task.isCancelled, let language = identify(phrase, with: recognizer) else {
+    // A language switch can happen at a comma. Keep URLs, versions and decimals together.
+    let clauses = text.split(separator: /[.!?,;:](?=\s)|[。！？\r\n]/)
+    for (index, clause) in clauses.enumerated() {
+      guard !Task.isCancelled else {
+        return nil
+      }
+
+      let groups = groups(in: String(clause), tagger: tagger)
+      for (script, words) in groups {
+        if groups.count > 1, words.count == 1 || isName(words, script: script) {
+          continue
+        }
+
+        samples.add(words, script: script, index: index)
+      }
+    }
+
+    var locales: [Locale] = []
+    for language in samples.languages {
+      guard let language else {
         return nil
       }
 
@@ -38,40 +56,44 @@ package struct ProofreadingLanguage: Equatable, Sendable {
 // MARK: - Language evidence
 
 extension ProofreadingLanguage {
-  private static func phrases(in text: String) -> [String] {
-    let tagger = NLTagger(tagSchemes: [.script])
+  private struct Samples {
+    private let recognizer = NLLanguageRecognizer()
+    private var phrases: [(index: Int, language: NLLanguage?)] = []
+    private var knownScripts: Set<NLTag?> = []
+    private var fragments: [NLTag?: (index: Int, words: [String])] = [:]
 
-    // A language switch can happen at a comma. Keep URLs, versions and decimals together.
-    let clauses = text.split(separator: /[.!?,;:](?=\s)|[。！？\r\n]/)
-    var knownScripts: Set<NLTag?> = []
-    var fragments: [NLTag?: (index: Int, words: [String])] = [:]
-    var phrases: [(index: Int, text: String)] = []
-
-    for (index, clause) in clauses.enumerated() {
-      guard !Task.isCancelled else {
-        return []
+    mutating func add(_ words: [Substring], script: NLTag?, index: Int) {
+      // Short phrases such as “In general” can look like another language out of context.
+      // Keep confident switches like “Vielen Dank” and pool weaker clues by script.
+      let short = words.count < 4
+      let language = words.count > 1 ? identify(words, threshold: short ? 0.8 : 0.5) : nil
+      if short && language == nil {
+        fragments[script, default: (index, [])].words.append(contentsOf: words.map(String.init))
+        return
       }
 
-      let groups = groups(in: String(clause), tagger: tagger)
-      for (script, words) in groups {
-        if words.count == 1, groups.count == 1 {
-          fragments[script, default: (index, [])].words.append(String(words[0]))
-        } else if words.count > 1, !isName(words) {
-          knownScripts.insert(script)
-          phrases.append((index, words.joined(separator: " ")))
+      knownScripts.insert(script)
+      phrases.append((index, language))
+    }
+
+    var languages: [NLLanguage?] {
+      var samples = phrases
+      for (script, fragment) in fragments where !knownScripts.contains(script) {
+        if fragment.words.count > 1 {
+          let language = identify(fragment.words, threshold: 0.5)
+          samples.append((fragment.index, language))
         }
       }
+
+      return samples.sorted { $0.index < $1.index }.map(\.language)
     }
 
-    // Short answers separated by punctuation can reveal a second script together.
-    // Prefer a longer sample when we already have one for that script.
-    for (script, fragment) in fragments where !knownScripts.contains(script) {
-      if fragment.words.count > 1 {
-        phrases.append((fragment.index, fragment.words.joined(separator: " ")))
-      }
+    private func identify(_ words: [some StringProtocol], threshold: Double) -> NLLanguage? {
+      recognizer.reset()
+      recognizer.processString(words.joined(separator: " "))
+      let scores = recognizer.languageHypotheses(withMaximum: 2)
+      return scores.first { $0.value > threshold }?.key
     }
-
-    return phrases.sorted { $0.index < $1.index }.map(\.text)
   }
 
   // Group by script even without punctuation. A product name in another script can
@@ -93,23 +115,17 @@ extension ProofreadingLanguage {
     return scripts.sorted { $0.value[0].startIndex < $1.value[0].startIndex }
   }
 
-  private static func isName(_ words: [Substring]) -> Bool {
-    words.count <= 3
-      && words.allSatisfy { word in
-        word.contains(where: \.isUppercase) && word.contains(where: \.isLowercase)
-      }
-  }
+  private static func isName(_ words: [Substring], script: NLTag?) -> Bool {
+    // Allow names and short Latin product terms such as “iOS SDK” and “REST API”.
+    let latin = script?.rawValue == "Latn"
+    guard words.count <= 4 else {
+      return false
+    }
 
-  private static func identify(
-    _ phrase: String,
-    with recognizer: NLLanguageRecognizer
-  ) -> NLLanguage? {
-    recognizer.reset()
-    recognizer.processString(phrase)
-
-    // Require a majority even if the runner-up would also be supported.
-    let scores = recognizer.languageHypotheses(withMaximum: 2)
-    return scores.first { $0.value > 0.5 }?.key
+    return words.allSatisfy { word in
+      word.contains(where: \.isUppercase)
+        && (word.contains(where: \.isLowercase) || (latin && word.count <= 4))
+    }
   }
 
   private static func locale(for language: NLLanguage, preferred: Locale) -> Locale {

@@ -95,7 +95,7 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
       return .hidden
     }
 
-    if state.stage == .editing, media.proofreading?.isChecking == true {
+    if media.proofreading?.isChecking == true {
       return .checking
     }
 
