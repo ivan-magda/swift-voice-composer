@@ -37,6 +37,22 @@ struct AppleProofreadingTests {
     }
   }
 
+  @Test func multilingualValidationKeepsWordsThatCouldBeHesitationsInEnglish() async throws {
+    // given
+    let text = "Please call me tomorrow. Wir treffen uns um zehn Uhr."
+
+    // when
+    let result = try await AppleProofreading.suggestion(
+      for: text,
+      locale: nil,
+      structured: { text.replacingOccurrences(of: " um ", with: " ") },
+      plain: { text }
+    )
+
+    // then
+    #expect(result == text)
+  }
+
   @Test func cancellationNeverStartsTheSecondRequest() async {
     // given
     let text = "hello"

@@ -6,7 +6,7 @@ How speech becomes text on the device, and how the Enhance button proofreads it.
 
 By default, the panel transcribes speech in ``VoiceComposerConfiguration/locale``, which defaults to the current locale. It doesn't detect the language: with an English locale, Russian speech comes out as nonsense. If that can happen in your app, let the user choose the language before recording.
 
-Set ``VoiceComposerConfiguration/speechRecognition`` to use another on-device engine. It can report the detected language. The panel uses it for proofreading if every take that added words reports the same locale. Otherwise it uses your configured locale.
+Set ``VoiceComposerConfiguration/speechRecognition`` to use another on-device engine. It can report the detected language. A custom proofreader receives it if every take that added words reports the same locale. Otherwise the custom proofreader receives your configured locale.
 
 ## How Apple Speech transcribes audio
 
@@ -41,7 +41,9 @@ Cancel the task when the user edits the text. An unchanged result is a success. 
 
 ## Proofread with the Apple model
 
-By default, the panel offers an Enhance button on iOS 26, macOS 26 and later, where the Apple Intelligence model is available and supports the language. It fixes punctuation and capital letters, and removes hesitations and repetitions.
+On iOS 26, macOS 26 and later, the panel identifies languages from the draft after dictation and edits. It offers Enhance when the Apple Intelligence model is available for every language it identifies. Short or ambiguous drafts may have no button. Detection can miss a switch between languages that share a script.
+
+The model proofreads the entire message together. It fixes punctuation and capital letters and removes repetitions. For a single language it can also remove hesitations. Custom proofreaders keep their own availability checks and receive the full text.
 
 The panel compares the result with the original. If the model added or reordered words or changed a digit, the panel keeps the original text. This check isn't complete: a word that also appears elsewhere in the text can still be lost. The user can undo the change.
 

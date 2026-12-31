@@ -294,7 +294,7 @@ func configure(_ recognizer: SpeechRecognition, locale: Locale) async {
 
 The panel uses the selected engine from the next take and can start installing its files while it records. Audio-only mode skips recognition entirely. Checking availability or starting standalone dictation never starts a download. Your app calls `install()` after consent. A missing model at start requires a new availability check. Neither workflow silently switches between a custom engine and Apple.
 
-An engine that identifies a language can report it with the transcript. Read `session.detectedLocale` when the standalone session reaches `.finished`. Cancellation and the next start clear it. The panel uses a common reported locale for Enhance. Only takes that contribute words count. If their languages differ or a language is unknown, it uses the configured locale.
+An engine that identifies a language can report it with the transcript. Read `session.detectedLocale` when the standalone session reaches `.finished`. Cancellation and the next start clear it. Custom proofreaders receive that locale when all takes that contributed words agree. Otherwise they receive the configured locale.
 
 To implement an adapter, use `SpeechRecognition.custom` to resolve one configuration without side effects. Bind the model's status, installation and recognition functions to the same assets. Consume the mono Float stream at `audio.sampleRate` on device, report each revision as a complete replacement and return the final string after draining input. Honor cancellation and keep synchronous decoding off the main actor. The adapter receives microphone samples, so only install one you trust.
 
@@ -314,7 +314,13 @@ The default candidate set is English, Russian and Ukrainian. Automatic mode iden
 
 ### Enhance text
 
-With `textEnhancement = .automatic` (the default), the panel offers Enhance when `configuration.defaultProofreader` is available for the proofreading language. It starts with `.onDevice`. The Apple model fixes capitalization and punctuation and removes hesitations and accidental repetitions. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
+With `textEnhancement = .automatic` (the default), the panel uses `configuration.defaultProofreader`. It starts with `.onDevice`. The built-in engine identifies languages locally from the current draft after dictation and edits. It uses the configured region when the language and script match. While the check runs you can still edit or send the draft.
+
+Enhance appears when the Apple model is available for every language identified in the draft. For example, an English and German message can qualify when both languages are supported. The model receives the entire message in one request. A supported language pair still might produce no changes.
+
+Detection is an estimate. The panel hides Enhance for uncertain text such as “OK”. It ignores isolated names and product terms in another script. It can miss a switch between languages that share a script, especially without punctuation. Custom proofreaders skip detection and decide availability themselves.
+
+The Apple model fixes capitalization and punctuation and removes accidental repetitions. For a single language it can also remove hesitations. In a multilingual draft it keeps words such as German “um” that could sound like a hesitation in English. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
 
 While a request runs, the button shows progress and lets the user cancel. If the result is identical, the panel briefly shows “No changes made”. The recording stays in the player or the editor keeps its selection and any previous Undo. Only a change opens the editor and animates the suggestion.
 

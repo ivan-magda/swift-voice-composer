@@ -22,6 +22,7 @@ extension VoiceComposerSession {
 final class SystemMedia: ComposerMedia {
   var emit: ((ComposerEvent) -> Void)?
 
+  let proofreading: DraftProofreading? = DraftProofreading()
   private let audio = DraftAudio()
   private var starting: Task<Void, Never>?
   private var playing: Task<Void, Never>?

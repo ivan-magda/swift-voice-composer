@@ -326,7 +326,7 @@
     let content: NSView
     let surface: ComposerSurface
     let bar: VoiceComposerView
-    let session = VoiceComposerSession(media: MediaScript())
+    let session: VoiceComposerSession
 
     init() throws {
       _ = NSApplication.shared
@@ -337,6 +337,9 @@
         defer: false
       )
       content = try #require(window.contentView)
+      let media = MediaScript()
+      media.offersEnhancement = true
+      session = VoiceComposerSession(media: media)
       bar = VoiceComposerView(overlayContainer: content, session: session)
       bar.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(bar)

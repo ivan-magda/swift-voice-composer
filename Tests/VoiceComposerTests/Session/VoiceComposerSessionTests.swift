@@ -194,7 +194,7 @@ final class MediaScript: ComposerMedia {
 }
 
 @MainActor
-private final class Panel: ComposerObserver {
+final class Panel: ComposerObserver {
   private let updates = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
   var errors: [VoiceComposerError] = []
 

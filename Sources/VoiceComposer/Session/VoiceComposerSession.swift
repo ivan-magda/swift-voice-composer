@@ -85,7 +85,19 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
   }
 
   var offersEnhancement: Bool {
-    state.canEnhance && media.supportsEnhancement(state.enhancementConfiguration)
+    guard state.canEnhance, let configuration = enhancementConfiguration else {
+      return false
+    }
+
+    return media.supportsEnhancement(configuration)
+  }
+
+  private var enhancementConfiguration: VoiceComposerConfiguration? {
+    guard let proofreading = media.proofreading else {
+      return state.enhancementConfiguration
+    }
+
+    return proofreading.configuration(for: state)
   }
 
   func attach(_ panel: any ComposerObserver, configuration: VoiceComposerConfiguration) {
@@ -119,7 +131,12 @@ public final class VoiceComposerSession: @MainActor ObservableObject {
     defer { processingEvents = false }
     while !pending.isEmpty {
       refreshExplanation()
-      var effects = state.transition(pending.removeFirst())
+      let next = pending.removeFirst()
+      if case .action(.editor(.enhance)) = next, !offersEnhancement {
+        continue
+      }
+
+      var effects = state.transition(next)
       // Freeze the timestamp before a panel redraw can move the recording boundary.
       if case .pause? = effects.first {
         perform(effects.removeFirst())
@@ -151,6 +168,10 @@ extension VoiceComposerSession {
 
     if hasDraft != state.hasDraft {
       hasDraft = state.hasDraft
+    }
+
+    media.proofreading?.update(observer == nil ? nil : state) { [weak self] in
+      self?.observer?.render()
     }
 
     observer?.render()
@@ -219,7 +240,11 @@ extension VoiceComposerSession {
   }
 
   private func improve(id: UUID, text: String) {
-    let configuration = state.enhancementConfiguration
+    guard let configuration = enhancementConfiguration else {
+      send(.action(.editor(.cancelEnhancement)))
+      return
+    }
+
     enhancement?.cancel()
     enhancement = Task { [weak self, media] in
       let result = try? await media.improve(text, configuration: configuration)

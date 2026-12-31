@@ -21,8 +21,14 @@ protocol ComposerMedia: AnyObject {
   func stopPlayback()
   func export() async throws -> any RecordingLease
 
+  var proofreading: DraftProofreading? { get }
   func supportsEnhancement(_ configuration: VoiceComposerConfiguration) -> Bool
   func improve(_ text: String, configuration: VoiceComposerConfiguration) async throws -> String
+}
+
+extension ComposerMedia {
+  /// Scripted demos and tests can provide their own enhancement behavior.
+  var proofreading: DraftProofreading? { nil }
 }
 
 @MainActor
