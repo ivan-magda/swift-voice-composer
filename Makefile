@@ -13,7 +13,7 @@ lint:
 	swiftlint --strict --quiet
 
 test:
-	xcodebuild test -scheme swift-voice-composer -destination '$(DESTINATION)' -quiet
+	xcodebuild test -scheme swift-voice-composer-Package -destination '$(DESTINATION)' -quiet
 
 test-mac:
 	$(MAKE) test DESTINATION='platform=macOS'

@@ -26,7 +26,10 @@ flowchart TD
     System --> Speech["RecognitionAttempt and SpeechPipeline"]
     Dictation --> Speech
     Speech --> Engines
-    System --> Enhancement["Text enhancement"]
+    System --> Proofreader["Proofreader"]
+    Host --> Proofreader
+    Proofreader --> Apple["Foundation Models"]
+    Proofreader --> Custom["App function"]
 ```
 
 | Layer | Folders in `Sources/VoiceComposer` |
@@ -37,7 +40,13 @@ flowchart TD
 | Native panels | `UIKit`, `AppKit` |
 | SwiftUI wrapper | `SwiftUI` |
 
-The Swift code is one module, so these boundaries are a convention. The compiler doesn't enforce them.
+The folders in the table are conventions within the `VoiceComposer` module. `VoiceComposerProofreading` is a separate SwiftPM target and library product. It has no dependency on the panel, speech recognition or audio.
+
+## Standalone proofreading
+
+An app can call `Proofreader` directly. The panel's `SystemMedia` resolves the same proofreader for availability and execution. With `.automatic` it uses `configuration.defaultProofreader`, initially `.onDevice`. The panel's `.custom` case overrides that choice and `.disabled` hides the action.
+
+Each call takes plain text and a locale. The selected engine handles the request from start to finish. The Apple model can retry with a plain string response, and both attempts must pass the same checks. Custom functions can opt into those checks. The editor owns the task, the draft revision and undo. In the panel, `VoiceComposerSession` cancels the task and `ComposerState` ignores results for an old request ID.
 
 ## Standalone dictation
 

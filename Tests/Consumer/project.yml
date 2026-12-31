@@ -9,14 +9,22 @@ options:
 settings:
   SWIFT_VERSION: "6.0"
   GENERATE_INFOPLIST_FILE: YES
-  INFOPLIST_KEY_NSMicrophoneUsageDescription: Record your voice for a local note.
-  INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transcribe your voice on this device.
 targetTemplates:
   App:
     type: application
     sources: [App]
+    settings:
+      INFOPLIST_KEY_NSMicrophoneUsageDescription: Record your voice for a local note.
+      INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transcribe your voice on this device.
     dependencies:
       - package: VoiceComposer
+    scheme: {}
+  ProofreadingApp:
+    type: application
+    sources: [Proofreading]
+    dependencies:
+      - package: VoiceComposer
+        product: VoiceComposerProofreading
     scheme: {}
 targets:
   Consumer:
@@ -33,3 +41,14 @@ targets:
     platform: macOS
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.consumer.mac
+  Proofreading:
+    templates: [ProofreadingApp]
+    platform: iOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.proofreading
+      SUPPORTS_MACCATALYST: YES
+  ProofreadingMac:
+    templates: [ProofreadingApp]
+    platform: macOS
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.voicecomposer.proofreading.mac

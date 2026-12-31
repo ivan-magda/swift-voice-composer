@@ -1,4 +1,5 @@
 import Foundation
+import VoiceComposerProofreading
 
 /// The form in which the user sends a draft.
 public enum MessageFormat: Sendable, Equatable {
@@ -61,12 +62,12 @@ public enum SubmitAction: Sendable, Equatable {
 /// Enhancement runs only when the user asks for it, and they can undo it. If it fails, the panel
 /// keeps the original text and reports ``VoiceComposerError/enhancementFailed``.
 public enum TextEnhancement: Sendable {
-  /// Proofreads with the on-device Apple model.
+  /// Uses ``VoiceComposerConfiguration/defaultProofreader`` when it's available for
+  /// ``VoiceComposerConfiguration/locale``.
   ///
-  /// The button appears only on iOS 26, macOS 26 or later, when the model is available and
-  /// supports ``VoiceComposerConfiguration/locale``. The model fixes punctuation and capital
-  /// letters, and removes hesitations and repetitions. A result that adds or reorders words or
-  /// changes a digit counts as a failure.
+  /// By default, the panel uses the on-device Apple model on iOS 26, macOS 26 and later.
+  /// It fixes punctuation and capital letters and removes hesitations and repetitions.
+  /// A result that adds or reorders words or changes a digit counts as a failure.
   case automatic
 
   /// Hides the button.
@@ -174,6 +175,13 @@ public struct VoiceComposerConfiguration: Sendable {
   /// How the Enhance button improves the text. Defaults to ``TextEnhancement/automatic``.
   public var textEnhancement: TextEnhancement = .automatic
 
+  /// The proofreader for ``TextEnhancement/automatic``. Defaults to the on-device Apple model.
+  ///
+  /// Assign the same `Proofreader` you use in your own editor to share its availability check
+  /// and corrections with the panel. ``TextEnhancement/custom(_:)`` overrides this choice.
+  /// Each request uses the proofreader and locale selected when the user taps Enhance.
+  public var defaultProofreader: Proofreader = .onDevice
+
   /// The language of dictation and enhancement. Defaults to the current locale.
   ///
   /// The panel doesn't detect the spoken language. If people may speak a language other than their
@@ -202,4 +210,19 @@ public struct VoiceComposerConfiguration: Sendable {
 
   /// Creates a configuration with the default options.
   public init() {}
+}
+
+// MARK: - Proofreading
+
+extension VoiceComposerConfiguration {
+  var proofreader: Proofreader? {
+    switch textEnhancement {
+    case .automatic:
+      defaultProofreader
+    case .disabled:
+      nil
+    case .custom(let improve):
+      .custom(proofread: improve)
+    }
+  }
 }

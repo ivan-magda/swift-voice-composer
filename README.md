@@ -35,7 +35,13 @@ MessagesList()
 
 The modifier adds a panel at the bottom of your view. It handles recording, live transcription, playback and editing. Your app gets either a string or an audio file. UIKit and AppKit apps use the same panel as a native view.
 
-Already have an editor? [Use dictation without the panel](docs/Guide.md#dictation-without-the-panel) to receive live text and control when to install speech models.
+Already have an editor? [Dictate into it](docs/Guide.md#dictation-without-the-panel) or [proofread typed or dictated text](docs/Guide.md#proofreading-without-the-panel) without showing the panel. For proofreading alone, add just the `VoiceComposerProofreading` product. It needs no microphone or speech permissions.
+
+```swift
+import VoiceComposerProofreading
+
+let corrected = try await Proofreader.onDevice.proofread(text, locale: locale)
+```
 
 ## What people can do
 
@@ -49,7 +55,7 @@ Already have an editor? [Use dictation without the panel](docs/Guide.md#dictatio
 | | iOS 26, macOS 26 and later | Older systems |
 | --- | --- | --- |
 | **Transcription** | SpeechAnalyzer | SFSpeechRecognizer, on-device only |
-| **Proofreading** (the Enhance button) | Foundation Models, where [Apple Intelligence is available](https://support.apple.com/121115) | Your own function |
+| **Proofreading** | Foundation Models, where [Apple Intelligence is available](https://support.apple.com/121115), or your own function | Your own function |
 
 - **No server fallback.** If the device can't transcribe a language, the panel says so and keeps the recording. The system may download a speech model the first time.
 - **The built-in Enhance only proofreads.** It fixes punctuation and capital letters and removes ums and repeats. If the model adds words, reorders them or changes a digit, the panel keeps your original text.
@@ -91,7 +97,7 @@ If the closure throws, the draft stays in the panel. In UIKit and AppKit, add `V
 
 The [integration guide](docs/Guide.md) covers [drafts across navigation](docs/Guide.md#swiftui), [UIKit and AppKit](docs/Guide.md#uikit-and-appkit), [dictation languages](docs/Guide.md#speech-and-enhancement) and [apps that manage their own audio session](docs/Guide.md#audio-ownership).
 
-For the full API, read the [documentation](https://ivan-magda.github.io/swift-voice-composer/documentation/voicecomposer/).
+For the full API, read the [documentation](https://ivan-magda.github.io/swift-voice-composer/documentation/).
 
 ### Try the sample
 

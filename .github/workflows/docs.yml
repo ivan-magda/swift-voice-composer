@@ -30,42 +30,51 @@ jobs:
       # one of them. The site is built from the symbols of both.
       - name: Build documentation
         run: |
+          modules=(VoiceComposer VoiceComposerProofreading)
           for platform in "iOS Simulator" macOS; do
             data=".derivedData/${platform%% *}"
             xcodebuild docbuild \
-              -scheme swift-voice-composer \
+              -scheme swift-voice-composer-Package \
               -destination "generic/platform=$platform" \
               -derivedDataPath "$data" \
               -quiet
 
             # Xcode 27 adds "-t" to the name of the target's build folder.
-            mkdir -p "symbols/${platform%% *}"
-            find "$data/Build/Intermediates.noindex" -type d -name symbol-graph \
-              \( -path '*/VoiceComposer.build/*' -o -path '*/VoiceComposer-t.build/*' \) \
-              -exec cp -R {} "symbols/${platform%% *}/" \;
+            for module in "${modules[@]}"; do
+              output="symbols/$module/${platform%% *}"
+              mkdir -p "$output"
+              find "$data/Build/Intermediates.noindex" -type d -name symbol-graph \
+                \( -path "*/$module.build/*" -o -path "*/$module-t.build/*" \) \
+                -exec cp -R {} "$output/" \;
 
-            if ! find "symbols/${platform%% *}" -name 'VoiceComposer.symbols.json' | grep -q .; then
-              echo "::error::No symbol graph for $platform. Found:"
-              find "$data/Build" -name '*.symbols.json'
-              exit 1
-            fi
+              if ! find "$output" -name "$module.symbols.json" | grep -q .; then
+                echo "::error::No symbol graph for $module on $platform. Found:"
+                find "$data/Build" -name '*.symbols.json'
+                exit 1
+              fi
+            done
           done
 
-          # The repository already has a docs folder, so the site goes to its own one.
-          "$(xcrun --find docc)" convert Sources/VoiceComposer/VoiceComposer.docc \
-            --additional-symbol-graph-dir symbols \
-            --fallback-display-name VoiceComposer \
-            --fallback-bundle-identifier swift-voice-composer.VoiceComposer \
-            --warnings-as-errors \
-            --transform-for-static-hosting \
-            --hosting-base-path swift-voice-composer \
-            --output-dir site
+          # DocC converts one module at a time, then merges the archives for the site.
+          for module in "${modules[@]}"; do
+            xcrun docc convert "Sources/$module/$module.docc" \
+              --additional-symbol-graph-dir "symbols/$module" \
+              --fallback-display-name "$module" \
+              --fallback-bundle-identifier "swift-voice-composer.$module" \
+              --warnings-as-errors \
+              --transform-for-static-hosting \
+              --hosting-base-path swift-voice-composer \
+              --output-dir "$module.doccarchive"
+          done
+          xcrun docc merge VoiceComposer.doccarchive VoiceComposerProofreading.doccarchive \
+            --synthesized-landing-page-name VoiceComposer \
+            --output-path site
 
       - name: Add redirect
         run: |
           cat > site/index.html << 'HTML'
           <!DOCTYPE html><html><head>
-            <meta http-equiv="refresh" content="0; url=documentation/voicecomposer/">
+            <meta http-equiv="refresh" content="0; url=documentation/">
           </head></html>
           HTML
 

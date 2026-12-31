@@ -1,4 +1,5 @@
 import Foundation
+import VoiceComposerProofreading
 
 extension AudioExport: RecordingLease {}
 
@@ -204,25 +205,15 @@ extension SystemMedia {
 
 extension SystemMedia {
   func supportsEnhancement(_ configuration: VoiceComposerConfiguration) -> Bool {
-    switch configuration.textEnhancement {
-    case .automatic:
-      return AppleEnhancement.isAvailable(for: configuration.locale)
-    case .custom:
-      return true
-    case .disabled:
-      return false
-    }
+    configuration.proofreader?.isAvailable(for: configuration.locale) == true
   }
 
   @concurrent
   func improve(_ text: String, configuration: VoiceComposerConfiguration) async throws -> String {
-    switch configuration.textEnhancement {
-    case .automatic:
-      return try await AppleEnhancement.improve(text, locale: configuration.locale)
-    case .custom(let improve):
-      return try await improve(text, configuration.locale)
-    case .disabled:
+    guard let proofreader = configuration.proofreader else {
       throw VoiceComposerError.enhancementFailed
     }
+
+    return try await proofreader.proofread(text, locale: configuration.locale)
   }
 }
