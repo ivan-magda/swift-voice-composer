@@ -17,7 +17,7 @@ Set ``VoiceComposerConfiguration/speechRecognition`` to use another on-device en
 
 The package never sends audio to a server. If the device can't transcribe the language, the panel says so and keeps recording, except in ``SubmissionMode/textOnly``.
 
-If transcription fails or takes too long, the words recognized so far stay. The user has to open the text and check it before sending it. The recording isn't affected.
+If transcription fails or takes too long, the recording stays available. If the draft has no words, the panel reports that transcription is unavailable. Otherwise, open the text and review it before sending.
 
 ## Use your own editor
 
