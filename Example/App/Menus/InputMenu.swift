@@ -5,9 +5,17 @@
   struct InputMenu: View {
     @ObservedObject var document: DemoDocument
     @ObservedObject var session: VoiceComposerSession
+    @State private var finishDownload: (() -> Void)?
 
     var body: some View {
       Menu {
+        if let finishDownload {
+          Button("Finish download") {
+            self.finishDownload = nil
+            finishDownload()
+          }
+        }
+
         if document.usesSample {
           Text("Sample audio and scripted words. The microphone is off.")
         } else {
@@ -27,6 +35,9 @@
           .font(.subheadline.weight(.medium))
       }
       .accessibilityIdentifier("demo.input")
+      .onReceive(session.$phase) { phase in
+        finishDownload = phase == .reviewing ? pendingDemoDownload(session) : nil
+      }
     }
   }
 #endif
