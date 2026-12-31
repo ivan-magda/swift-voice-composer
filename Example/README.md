@@ -76,6 +76,7 @@ Pass arguments under **Edit Scheme → Run → Arguments**. For example, `-notes
 | `-direct`, `-audio-first`, `-text-only`, `-audio-only` | Select one submission mode |
 | `-theme accent`, `intelligence`, `aurora`, `sunset` | Select the color theme. The demo starts with `intelligence` |
 | `-slow-model` | Pretend to download a speech model during the first take, for about ten seconds |
+| `-manual-model` | In the standard demo, hold the first sample until you pause. The download stays at 40% until you choose **Sample → Finish download**. |
 | `-slow-accept` | Take two seconds to accept or reject a result |
 | `-fail-first` | Reject the first result in each document |
 | `-record` | Start the scripted sample on appearance |
