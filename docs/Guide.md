@@ -318,7 +318,7 @@ With `textEnhancement = .automatic` (the default), the panel uses `configuration
 
 Enhance appears when the Apple model is available for every language identified in the draft. For example, an English and German message can qualify when both languages are supported. The model receives the entire message in one request. A supported language pair still might produce no changes.
 
-Detection is an estimate. The panel hides Enhance for uncertain text such as “OK”. It ignores isolated names and product terms in another script. It can miss a switch between languages that share a script, especially without punctuation. Custom proofreaders skip detection and decide availability themselves.
+Detection is an estimate. The panel hides Enhance for uncertain text such as “OK”. It tries to ignore isolated names and product terms in another script. A short capitalized phrase can look like a name. It can also miss a switch between languages that share a script, especially without punctuation. Custom proofreaders skip detection and decide availability themselves.
 
 The Apple model fixes capitalization and punctuation and removes accidental repetitions. For a single language it can also remove hesitations. In a multilingual draft it keeps words such as German “um” that could sound like a hesitation in English. The [word and digit checks](#proofreading-without-the-panel) help catch unintended edits. On failure the panel keeps the original and reports `.enhancementFailed`.
 

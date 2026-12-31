@@ -29,11 +29,7 @@ package struct ProofreadingLanguage: Equatable, Sendable {
 
       let groups = groups(in: String(clause), tagger: tagger)
       for (script, words) in groups {
-        if groups.count > 1, words.count == 1 || isName(words, script: script) {
-          continue
-        }
-
-        samples.add(words, script: script, index: index)
+        samples.add(words, script: script, index: index, mixed: groups.count > 1)
       }
     }
 
@@ -62,11 +58,19 @@ extension ProofreadingLanguage {
     private var knownScripts: Set<NLTag?> = []
     private var fragments: [NLTag?: (index: Int, words: [String])] = [:]
 
-    mutating func add(_ words: [Substring], script: NLTag?, index: Int) {
+    mutating func add(_ words: [Substring], script: NLTag?, index: Int, mixed: Bool) {
+      if mixed && words.count == 1 {
+        return
+      }
+
       // Short phrases such as “In general” can look like another language out of context.
       // Keep confident switches like “Vielen Dank” and pool weaker clues by script.
       let short = words.count < 4
       let language = words.count > 1 ? identify(words, threshold: short ? 0.8 : 0.5) : nil
+      if mixed, isName(words, script: script, language: language) {
+        return
+      }
+
       if short && language == nil {
         fragments[script, default: (index, [])].words.append(contentsOf: words.map(String.init))
         return
@@ -112,20 +116,42 @@ extension ProofreadingLanguage {
       scripts[script, default: []].append(clause[range])
     }
 
-    return scripts.sorted { $0.value[0].startIndex < $1.value[0].startIndex }
+    return scripts.sorted { $0.value[0].startIndex < $1.value[0].startIndex }.map { script, words in
+      // When the surrounding text is English, NLTagger can return a whole Japanese
+      // or Chinese sentence as one token. Check its word boundaries in isolation.
+      guard words.count == 1, let token = words.first else {
+        return (script, words)
+      }
+
+      var parts: [Substring] = []
+      let options: String.EnumerationOptions = [.byWords, .substringNotRequired]
+      token.enumerateSubstrings(in: token.startIndex..., options: options) { _, range, _, _ in
+        parts.append(token[range])
+      }
+
+      return (script, parts.isEmpty ? words : parts)
+    }
   }
 
-  private static func isName(_ words: [Substring], script: NLTag?) -> Bool {
-    // Allow names and short Latin product terms such as “iOS SDK” and “REST API”.
-    let latin = script?.rawValue == "Latn"
-    guard words.count <= 4 else {
+  private static func isName(
+    _ words: [Substring],
+    script: NLTag?,
+    language: NLLanguage?
+  ) -> Bool {
+    guard words.count <= 4, words.allSatisfy({ $0.contains(where: \.isUppercase) }) else {
       return false
     }
 
-    return words.allSatisfy { word in
-      word.contains(where: \.isUppercase)
-        && (word.contains(where: \.isLowercase) || (latin && word.count <= 4))
+    if script?.rawValue == "Latn" {
+      // “Vielen Dank” can be a language switch. “GitHub Actions” and “iOS SDK”
+      // use capitals inside words, and names like “Apple Watch” give weaker evidence.
+      let product =
+        words.allSatisfy { $0.count <= 4 || $0.contains(where: \.isLowercase) }
+        && words.contains { $0.dropFirst().contains(where: \.isUppercase) }
+      return language == nil || product
     }
+
+    return words.count == 2 && words.allSatisfy { $0.contains(where: \.isLowercase) }
   }
 
   private static func locale(for language: NLLanguage, preferred: Locale) -> Locale {
